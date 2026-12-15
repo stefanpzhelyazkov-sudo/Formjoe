@@ -31,6 +31,7 @@ const STARTERS = [
   'Add our drinks list: beers, wines, cocktails. Count them toward the minimum drink spend.',
   'Create a new hall from these photos.',
   'Add a Brunch category with two set menus per person.',
+  'Fill in every missing Bulgarian translation.',
 ]
 
 async function toAttachment(file: File): Promise<Attachment> {
@@ -59,7 +60,9 @@ export function Setup() {
     if (!tenant) return
     supabase.from('setup_messages').select('*').eq('tenant_id', tenant.id).order('id').limit(100).then(({ data }) => setMsgs((data as Msg[]) ?? []))
   }, [tenant])
-  useEffect(() => end.current?.scrollIntoView({ behavior: 'smooth' }), [msgs.length, busy])
+  useEffect(() => {
+    end.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [msgs.length, busy])
 
   const send = async (message = text) => {
     if (!tenant || (!message.trim() && !files.length)) return

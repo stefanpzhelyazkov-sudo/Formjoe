@@ -204,7 +204,7 @@ export function ClientFlow() {
             <div ref={bottom} />
           </section>
           <aside className="hidden lg:block pt-6">
-            <div className="sticky top-6">
+            <div className="sticky top-20">
               <Summary catalog={catalog} flow={flow} quote={quote} />
             </div>
           </aside>

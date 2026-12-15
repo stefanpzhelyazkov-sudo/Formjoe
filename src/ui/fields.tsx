@@ -32,7 +32,9 @@ export function LField({ label, value, onChange, multiline }: { label: string; v
 export function PriceField({ label, value, onChange, vatRates = [20, 9] }: { label: string; value?: Price; onChange: (p: Price) => void; vatRates?: number[] }) {
   const p = value ?? { amount: 0, vatRate: vatRates[0], includesVat: true }
   const [text, setText] = useState((p.amount / 100).toFixed(2))
-  useEffect(() => setText((p.amount / 100).toFixed(2)), [p.amount])
+  useEffect(() => {
+    setText((p.amount / 100).toFixed(2))
+  }, [p.amount])
   return (
     <div>
       <Label>{label}</Label>

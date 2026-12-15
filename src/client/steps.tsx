@@ -109,7 +109,7 @@ function Photos({ images, alt }: { images: string[]; alt: string }) {
   if (!pics.length) return <div className="aspect-[4/3] bg-cream rounded-t-[17px]" />
   return (
     <div className="relative aspect-[4/3] overflow-hidden rounded-t-[17px] bg-cream group">
-      <img src={pics[i]} alt={alt} className="h-full w-full object-cover transition-opacity duration-300" loading="lazy" />
+      <img src={pics[i]} alt={alt} className="h-full w-full object-cover transition-opacity duration-300" loading="lazy" onError={(e) => (e.currentTarget.style.visibility = 'hidden')} />
       {pics.length > 1 && (
         <div className="absolute bottom-2 inset-x-0 flex justify-center gap-1.5">
           {pics.map((_, j) => (
@@ -192,7 +192,7 @@ export function SetupPicker({ catalog, flow, act, busy }: StepProps) {
               onClick={() => act({ type: 'choose_setup', setupStyleId: x.setupStyleId })}
               className={`card overflow-hidden text-left transition ${on ? 'ring-2 ring-ink' : 'hover:border-sand'} ${tooSmall ? 'opacity-60' : ''}`}
             >
-              {x.imageUrl ? <img src={x.imageUrl} alt="" className="aspect-[4/3] w-full object-cover" loading="lazy" /> : <div className="aspect-[4/3] bg-cream" />}
+              {x.imageUrl ? <img src={x.imageUrl} alt="" className="aspect-[4/3] w-full object-cover bg-cream" loading="lazy" onError={(e) => (e.currentTarget.style.visibility = 'hidden')} /> : <div className="aspect-[4/3] bg-cream" />}
               <div className="p-3">
                 <div className="font-medium">{l(st?.name)}</div>
                 <div className={`text-sm ${tooSmall ? 'text-bad' : 'text-soft'}`}>{t('upTo')} {x.capacity}</div>
