@@ -71,6 +71,8 @@ const legacy = {
   },
   extraServices: [
     { id: 'mic', name: 'Wireless Microphones', complimentary: true, complimentaryVenues: ['v_vitosha', 'v_roof'], price: 0, maxQty: 2, unit: 'unit', vatSetting: 'incl_20' },
+    { id: 'flip_free', name: 'Smart Flipchart', complimentary: true, complimentaryVenues: ['v_green'], price: 0, maxQty: 1, unit: 'event', vatSetting: 'excl_20', venueRestricted: true },
+    { id: 'flip_paid', name: 'Smart Flipchart', complimentary: false, complimentaryVenues: ['v_vitosha'], price: 160, maxQty: 1, unit: 'event', vatSetting: 'incl_20', venueRestricted: true },
     { id: 'dj', name: 'DJ', complimentary: false, complimentaryVenues: ['v_roof'], price: 450, maxQty: 1, unit: 'event', vatSetting: 'incl_20', venueRestricted: true },
   ],
   accommodation: [{ id: 'r1', name: 'KING', priceSingle: 79, priceDouble: 79, originalPriceSingle: 90.85, breakfastPriceSingle: 13 }],
@@ -161,8 +163,25 @@ describe('importLegacyConfig', () => {
     expect(dj.complimentaryInSpaceIds).toEqual([])
   })
 
-  it('imports rooms at 9% VAT and cleans policy HTML', () => {
-    expect(catalog.roomTypes[0]).toMatchObject({ priceSingle: { amount: 7900, vatRate: 9 }, rackSingle: { amount: 9085 }, breakfastPerPerson: { amount: 1300 } })
+  it('merges a free + paid duplicate extra into one add-on, included where it was free', () => {
+    const flips = catalog.extras.filter((e) => e.name.en === 'Smart Flipchart')
+    expect(flips).toHaveLength(1)
+    expect(flips[0]).toMatchObject({ price: { amount: 16000 }, spaceIds: ['v_green', 'v_vitosha'], complimentaryInSpaceIds: ['v_green'] })
+  })
+
+  it('enforces the VAT policy: 20% everywhere, rooms 9%, breakfast 20%', () => {
+    expect(catalog.roomTypes[0]).toMatchObject({ priceSingle: { amount: 7900, vatRate: 9 }, rackSingle: { amount: 9085, vatRate: 9 }, breakfastPerPerson: { amount: 1300, vatRate: 20 } })
+    const rates = new Set(JSON.stringify({ s: catalog.spaces, i: catalog.fnbItems, m: catalog.presetMenus, e: catalog.extras }).match(/"vatRate":\d+/g))
+    expect([...rates]).toEqual(['"vatRate":20'])
+  })
+
+  it('imports a space with no setups as an inactive draft', () => {
+    const { catalog: c } = importLegacyConfig({ ...legacy, venues: [...legacy.venues, { id: 'v_talents', name: 'Talents', capacity: 70, pricingMode: 'flat', price: 0 }] }, tenant)
+    expect(c.spaces.find((s) => s.id === 'v_talents')!.active).toBe(false)
+    expect(space('v_green').active).toBe(true)
+  })
+
+  it('cleans policy HTML', () => {
     expect(catalog.policies[0].body.en).toBe('<p>Confirmed upon payment of a <strong>50% deposit</strong>.</p>')
     expect(catalog.policies[0].depositPercent).toBe(50)
     expect(catalog.eventTypes[0].policyId).toBe('pol1')

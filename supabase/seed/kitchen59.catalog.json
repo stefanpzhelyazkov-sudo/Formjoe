@@ -628,7 +628,7 @@
       "exclusivity": "unspecified",
       "tags": [],
       "sort": 5,
-      "active": true
+      "active": false
     }
   ],
   "setupStyles": [
@@ -2420,7 +2420,7 @@
       "pricing": "per_person",
       "price": {
         "amount": 2800,
-        "vatRate": 9,
+        "vatRate": 20,
         "includesVat": false
       },
       "courses": [],
@@ -2439,7 +2439,7 @@
       "pricing": "per_person",
       "price": {
         "amount": 4200,
-        "vatRate": 9,
+        "vatRate": 20,
         "includesVat": false
       },
       "courses": [],
@@ -2558,9 +2558,12 @@
       "options": [],
       "spaceIds": [
         "v_1774942863812",
-        "v_1783952969998"
+        "v_1783952969998",
+        "v_1774878922902"
       ],
-      "complimentaryInSpaceIds": [],
+      "complimentaryInSpaceIds": [
+        "v_1774878922902"
+      ],
       "sort": 4
     },
     {
@@ -2584,28 +2587,6 @@
       ],
       "complimentaryInSpaceIds": [],
       "sort": 5
-    },
-    {
-      "id": "svc_1776767144961",
-      "tenantId": "t_kitchen59",
-      "name": {
-        "en": "Smart Samsung Flipchart Interactive Screen"
-      },
-      "price": {
-        "amount": 0,
-        "vatRate": 20,
-        "includesVat": false
-      },
-      "unit": "event",
-      "maxQty": 1,
-      "options": [],
-      "spaceIds": [
-        "v_1774878922902"
-      ],
-      "complimentaryInSpaceIds": [
-        "v_1774878922902"
-      ],
-      "sort": 6
     },
     {
       "id": "svc_1784037326176",
@@ -2709,7 +2690,7 @@
       },
       "price": {
         "amount": 12800,
-        "vatRate": 9,
+        "vatRate": 20,
         "includesVat": true
       },
       "unit": "event",
@@ -2762,7 +2743,7 @@
       },
       "breakfastPerPerson": {
         "amount": 1300,
-        "vatRate": 9,
+        "vatRate": 20,
         "includesVat": true
       },
       "sort": 0
@@ -2806,7 +2787,7 @@
       },
       "breakfastPerPerson": {
         "amount": 1300,
-        "vatRate": 9,
+        "vatRate": 20,
         "includesVat": true
       },
       "sort": 1
@@ -2850,7 +2831,7 @@
       },
       "breakfastPerPerson": {
         "amount": 1300,
-        "vatRate": 9,
+        "vatRate": 20,
         "includesVat": true
       },
       "sort": 2
@@ -2894,7 +2875,7 @@
       },
       "breakfastPerPerson": {
         "amount": 1300,
-        "vatRate": 9,
+        "vatRate": 20,
         "includesVat": true
       },
       "sort": 3

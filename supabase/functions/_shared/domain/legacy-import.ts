@@ -96,10 +96,32 @@ function mapCategoryKind(legacyKind: string): FnbKind {
   }
 }
 
+export interface ImportOptions {
+  /**
+   * Tenant VAT policy. The legacy app let every line carry its own (often wrong)
+   * rate; v2 enforces the venue's real rules. Kitchen59: everything 20%,
+   * accommodation 9%, breakfast 20%.
+   */
+  vat?: { standard: number; accommodation: number; breakfast: number }
+}
+
+/** Walk any value and set vatRate on every Price object found. */
+function forceVat<T>(value: T, rate: number): T {
+  if (Array.isArray(value)) value.forEach((v) => forceVat(v, rate))
+  else if (value && typeof value === 'object') {
+    const o = value as Any
+    if (typeof o.amount === 'number' && typeof o.includesVat === 'boolean' && 'vatRate' in o) o.vatRate = rate
+    else for (const k of Object.keys(o)) forceVat(o[k], rate)
+  }
+  return value
+}
+
 export function importLegacyConfig(
   config: Any,
   tenant: Tenant,
+  options: ImportOptions = {},
 ): ImportResult {
+  const vatPolicy = options.vat ?? { standard: 20, accommodation: 9, breakfast: 20 }
   const warnings: string[] = []
   const L = tenant.defaultLocale
   const tid = tenant.id
@@ -342,17 +364,18 @@ export function importLegacyConfig(
       exclusivity: tagText.includes('exclusive') && !tagText.includes('non-exclusive') ? 'exclusive' : tagText.includes('shared') || tagText.includes('non-exclusive') ? 'shared' : 'unspecified',
       tags,
       sort: i,
-      active: !v.addonOnly,
+      // A space with no setups was never configured: import it as an inactive draft.
+      active: !v.addonOnly && setupKeys.length > 0,
     }
   })
   for (const s of spaces) {
-    if (s.setups.length === 0) warnings.push(`Space "${s.name[L]}" has no setups/capacities defined.`)
-    if (s.pricing.mode === 'flat' && !isPrice(s.pricing.rent) && !s.weekdayRules)
+    if (s.setups.length === 0) warnings.push(`Space "${s.name[L]}" has no setups — imported as an inactive draft to configure.`)
+    else if (s.pricing.mode === 'flat' && !isPrice(s.pricing.rent) && !s.weekdayRules)
       warnings.push(`Space "${s.name[L]}" has a rent of 0 — confirm it is really free.`)
   }
 
   // ── Extras ──
-  const extras: Extra[] = arr(config.extraServices).map((x, i) => {
+  const rawExtras: Extra[] = arr(config.extraServices).map((x, i) => {
     const offered = arr<string>(x.complimentaryVenues).filter((id) => venueIds.has(id))
     return {
       id: str(x.id),
@@ -372,9 +395,24 @@ export function importLegacyConfig(
       sort: i,
     }
   })
-  const extraNames = extras.map((e) => e.name[L])
-  const dupes = extraNames.filter((n, i) => extraNames.indexOf(n) !== i)
-  for (const d of new Set(dupes)) warnings.push(`Extra "${d}" exists more than once (likely one free + one paid variant); review.`)
+  // The legacy app could not express "included in space A, paid add-on elsewhere",
+  // so admins duplicated the extra (one free, one paid). Merge those back into one.
+  const extras: Extra[] = []
+  for (const x of rawExtras) {
+    const twin = extras.find((e) => e.name[L]?.toLowerCase() === x.name[L]?.toLowerCase())
+    if (!twin) {
+      extras.push(x)
+      continue
+    }
+    const paid = x.price.amount >= twin.price.amount ? x : twin
+    const freeSpaces = [twin, x].flatMap((v) => [...v.complimentaryInSpaceIds, ...(v.price.amount === 0 ? v.spaceIds : [])])
+    twin.price = paid.price
+    twin.options = paid.options.length ? paid.options : twin.options
+    twin.maxQty = Math.max(twin.maxQty, x.maxQty)
+    twin.spaceIds = [...new Set([...twin.spaceIds, ...x.spaceIds])]
+    twin.complimentaryInSpaceIds = [...new Set(freeSpaces)]
+    warnings.push(`Extra "${x.name[L]}" was duplicated (free + paid); merged into one add-on, included free where it was free.`)
+  }
 
   // ── Rooms ──
   const roomTypes: RoomType[] = arr(config.accommodation).map((r, i) => ({
@@ -387,10 +425,17 @@ export function importLegacyConfig(
     priceDouble: legacyPrice(r.priceDouble ?? r.price, 'incl_9'),
     rackSingle: Number(r.originalPriceSingle) > 0 ? legacyPrice(r.originalPriceSingle, 'incl_9') : undefined,
     rackDouble: Number(r.originalPriceDouble) > 0 ? legacyPrice(r.originalPriceDouble, 'incl_9') : undefined,
-    breakfastPerPerson: Number(r.breakfastPriceSingle) > 0 ? legacyPrice(r.breakfastPriceSingle, 'incl_9') : undefined,
+    breakfastPerPerson: Number(r.breakfastPriceSingle) > 0 ? legacyPrice(r.breakfastPriceSingle, 'incl_20') : undefined,
     sort: i,
   }))
-  if (roomTypes.length) warnings.push('Room prices imported as VAT-inclusive at 9% — confirm.')
+
+  // ── Enforce the tenant VAT policy ──
+  const nonRoom = { spaces, fnbItems, presetMenus, extras }
+  forceVat(nonRoom, vatPolicy.standard)
+  for (const r of roomTypes) {
+    forceVat([r.priceSingle, r.priceDouble, r.rackSingle, r.rackDouble], vatPolicy.accommodation)
+    forceVat(r.breakfastPerPerson, vatPolicy.breakfast)
+  }
 
   return {
     catalog: { tenant, spaces, setupStyles, eventTypes, fnbCategories, fnbItems, presetMenus, extras, roomTypes, policies },
