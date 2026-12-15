@@ -4,7 +4,7 @@
  * Usage: node scripts/e2e.ts [baseUrl]
  */
 const BASE = process.argv[2] ?? 'http://localhost:8787'
-const F = `${BASE}/functions/v1`
+const F = process.env.FN_BASE ?? `${BASE}/functions/v1`
 // A dev JWT for the seeded owner (dev-stack accepts any token with a `sub`).
 const JWT = `x.${Buffer.from(JSON.stringify({ sub: '11111111-1111-1111-1111-111111111111' })).toString('base64url')}.x`
 

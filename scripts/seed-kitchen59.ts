@@ -3,9 +3,9 @@
  * Usage: npm run seed:kitchen59
  */
 import { readFileSync, writeFileSync } from 'node:fs'
-import { importLegacyConfig } from '../supabase/functions/_shared/domain/legacy-import.ts'
+import { importLegacyConfig } from '../backend/_shared/domain/legacy-import.ts'
 
-const legacy = JSON.parse(readFileSync('supabase/seed/kitchen59.legacy.json', 'utf8'))
+const legacy = JSON.parse(readFileSync('db/seed/kitchen59.legacy.json', 'utf8'))
 const { catalog, warnings } = importLegacyConfig(legacy, {
   id: 't_kitchen59',
   slug: 'kitchen59',
@@ -25,4 +25,4 @@ catalog.fnbItems = catalog.fnbItems.filter((i) => !drop.has(i.id))
 
 for (const w of warnings) console.error('⚠', w)
 console.error(`dropped ${drop.size} test item(s)`)
-writeFileSync('supabase/seed/kitchen59.catalog.json', JSON.stringify(catalog, null, 2) + '\n')
+writeFileSync('db/seed/kitchen59.catalog.json', JSON.stringify(catalog, null, 2) + '\n')

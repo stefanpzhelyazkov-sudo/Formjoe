@@ -12,8 +12,8 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import type { Catalog } from '../supabase/functions/_shared/domain/types.ts'
-import { categoryToRow, eventTypeToRow, extraToRow, itemToRow, menuToRow, policyToRow, roomToRow, setupStyleToRow, spaceToRows } from '../supabase/functions/_shared/domain/db.ts'
+import type { Catalog } from '../backend/_shared/domain/types.ts'
+import { categoryToRow, eventTypeToRow, extraToRow, itemToRow, menuToRow, policyToRow, roomToRow, setupStyleToRow, spaceToRows } from '../backend/_shared/domain/db.ts'
 
 const PORT = Number(process.env.PORT ?? 8787)
 process.env.SUPABASE_URL = `http://localhost:${PORT}`
@@ -26,7 +26,7 @@ const T: Record<string, Row[]> = {}
 const tbl = (n: string) => (T[n] ??= [])
 
 // ── seed ──
-const c: Catalog = JSON.parse(readFileSync('supabase/seed/kitchen59.catalog.json', 'utf8'))
+const c: Catalog = JSON.parse(readFileSync('db/seed/kitchen59.catalog.json', 'utf8'))
 const tid = c.tenant.id
 tbl('tenants').push({ id: tid, slug: c.tenant.slug, name: c.tenant.name, currency: 'EUR', locales: ['en', 'bg'], default_locale: 'en', timezone: 'Europe/Sofia', vat: c.tenant.vat, branding: {}, embed_origins: [], notify_emails: ['events@kitchen59.test'], kitchen_emails: ['kitchen@kitchen59.test'], ops_emails: ['ops@kitchen59.test'], plan: 'trial' })
 for (const s of c.setupStyles) tbl('setup_styles').push(setupStyleToRow(s, tid))
@@ -177,10 +177,10 @@ async function rest(req: IncomingMessage, res: ServerResponse, url: URL) {
 
 // ── functions ──
 const handlers: Record<string, (r: Request) => Promise<Response>> = {
-  public: (await import('../supabase/functions/public/handler.ts')).handler,
-  staff: (await import('../supabase/functions/staff/handler.ts')).handler,
-  api: (await import('../supabase/functions/api/handler.ts')).handler,
-  mcp: (await import('../supabase/functions/mcp/handler.ts')).handler,
+  public: (await import('../backend/public/handler.ts')).handler,
+  staff: (await import('../backend/staff/handler.ts')).handler,
+  api: (await import('../backend/api/handler.ts')).handler,
+  mcp: (await import('../backend/mcp/handler.ts')).handler,
 }
 
 createServer(async (req, res) => {

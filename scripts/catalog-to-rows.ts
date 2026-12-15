@@ -4,8 +4,8 @@
  * (see docs/DEPLOY.md → "Load Kitchen59").
  */
 import { readFileSync } from 'node:fs'
-import type { Catalog } from '../supabase/functions/_shared/domain/types.ts'
-import { categoryToRow, eventTypeToRow, extraToRow, itemToRow, menuToRow, policyToRow, roomToRow, setupStyleToRow, spaceToRows } from '../supabase/functions/_shared/domain/db.ts'
+import type { Catalog } from '../backend/_shared/domain/types.ts'
+import { categoryToRow, eventTypeToRow, extraToRow, itemToRow, menuToRow, policyToRow, roomToRow, setupStyleToRow, spaceToRows } from '../backend/_shared/domain/db.ts'
 
 const c: Catalog = JSON.parse(readFileSync(process.argv[2], 'utf8'))
 const t = c.tenant

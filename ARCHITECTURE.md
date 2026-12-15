@@ -4,7 +4,7 @@ FormJoe is a multi-tenant SaaS. A client describes their event in their own word
 
 ## Principles
 
-1. **The AI never does math.** The LLM interprets the brief and decides which UI step to show next. Every price comes from the deterministic pricing engine in `supabase/functions/_shared/domain/`, which is covered by tests.
+1. **The AI never does math.** The LLM interprets the brief and decides which UI step to show next. Every price comes from the deterministic pricing engine in `backend/_shared/domain/`, which is covered by tests.
 2. **The conversation uses real UI.** Each assistant turn is text plus at most one typed UI block (`space_carousel`, `setup_picker`, `fnb_picker`, `extras_picker`, `rooms_picker`, `offer_summary`). The components are designed and fixed, and the AI only chooses one and fills it.
 3. **There is one domain, used everywhere.** The browser, the edge functions, the public API and the MCP server all import the same pure TypeScript domain.
 4. **Tenant isolation lives in the database.** RLS keys every staff read and write on `tenant_members`. Public traffic never touches tables directly.
@@ -14,9 +14,9 @@ FormJoe is a multi-tenant SaaS. A client describes their event in their own word
 
 | Layer | Choice |
 |---|---|
-| Web app | Vite + React + TypeScript + Tailwind (Lovable-compatible) |
+| Web app | Lovable's TanStack Start template (Vite, React, Tailwind v4). The FormJoe UI is a client-only app under `src/formjoe`, mounted by `src/routes/$.tsx` |
 | Data | Supabase Postgres (Lovable Cloud), RLS |
-| Server | Supabase edge functions (Deno) |
+| Server | Web-standard handlers in `backend/`, served as same-origin server routes at `/fn/*` (`src/routes/fn.$.tsx`) on Lovable's hosting |
 | AI | Tool-calling LLM inside the `converse` edge function. It sees only the catalog, the selection so far and typed tools, and never sees prices it could misquote. |
 | Hosting, domain, email | Lovable (formjoe.com) |
 | Source of truth | GitHub. Lovable syncs from it. Code is written here, not in the Lovable editor. |
@@ -27,10 +27,10 @@ FormJoe is a multi-tenant SaaS. A client describes their event in their own word
 |---|---|---|
 | Private client link | A client invited by staff | `formjoe.com/{tenant}/i/{token}` |
 | Public link | Anyone, from the venue's website or socials | `formjoe.com/{tenant}` |
-| Embed | Widget on a venue website | `<script src="formjoe.com/embed.js" data-tenant="…">` → iframe of the public link; origins allow-listed per tenant |
+| Embed | Widget on a venue website | `<script src="formjoe.com/embed.js" data-venue="…">` → iframe of the public link; origins allow-listed per tenant |
 | Staff app | Owner, managers, sales | `formjoe.com/app` — inquiries, catalog editor, team, API keys |
-| REST API | Venue's own systems | `/functions/v1/api/*`, API key per tenant (hashed) |
-| MCP server | AI agents (Claude, ChatGPT…) | `/functions/v1/mcp`. Tools include `search_spaces`, `check_availability`, `price_event` and `create_inquiry`. |
+| REST API | Venue's own systems | `/fn/api/v1/*`, API key per tenant (hashed) |
+| MCP server | AI agents (Claude, ChatGPT…) | `/fn/mcp`. Tools include `search_spaces`, `check_availability`, `price_event` and `create_inquiry`. |
 
 ## Client flow (conversational)
 
@@ -44,16 +44,15 @@ FormJoe is a multi-tenant SaaS. A client describes their event in their own word
 ## Repository layout
 
 ```
-src/                         web app (client flow + staff app)
-supabase/
-  migrations/                SQL — schema, RLS
-  functions/
-    _shared/domain/          pure TS: types, money, pricing engine, legacy importer (+ tests)
-    converse/                AI orchestration (phase 3)
-    api/                     public REST API
-    mcp/                     MCP server
-  seed/                      Kitchen59 catalog (imported from legacy FormJoe)
-scripts/                     one-off tooling (legacy import, seed generation)
+src/formjoe/                 the FormJoe UI: client flow, staff app, offer page
+src/routes/                  TanStack routes: $.tsx (UI), fn.$.tsx (server API), __root.tsx
+backend/
+  _shared/domain/            pure TS: types, money, pricing engine, flow, patches, documents (+ tests)
+  _shared/                   store, AI, email, concierge, setup assistant, workflows
+  public/ staff/ api/ mcp/   request handlers behind /fn/<name>
+db/migrations/               SQL schema + RLS (applied to Lovable Cloud)
+db/seed/                     Kitchen59 catalog, imported from legacy FormJoe
+scripts/                     legacy import, seed tools, dev stack, end-to-end check
 ```
 
 ## Status

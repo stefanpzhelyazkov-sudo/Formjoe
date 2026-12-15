@@ -2,7 +2,7 @@
 
 Every venue owner creates API keys in **API, MCP and embed**. Each key belongs to one venue.
 
-## REST — `https://<project>.supabase.co/functions/v1/api/v1`
+## REST — `https://<your FormJoe domain>/fn/api/v1`
 Header: `x-api-key: fj_live_…` (or `Authorization: Bearer fj_live_…`)
 
 | Method | Path | Body | Returns |
@@ -25,7 +25,7 @@ Selection:
 Amounts in responses are in currency units (e.g. 12.5 = €12.50). The pricing engine is the
 same one the client flow uses.
 
-## MCP — `https://<project>.supabase.co/functions/v1/mcp`
+## MCP — `https://<your FormJoe domain>/fn/mcp`
 Streamable HTTP (stateless), with the API key as the Bearer token. Tools: `get_venue_catalog`,
 `search_spaces`, `quote_event`, `create_inquiry`, `get_inquiry_status`. Agents are told to
 price only through `quote_event`.

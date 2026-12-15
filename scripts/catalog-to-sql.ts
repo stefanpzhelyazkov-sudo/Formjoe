@@ -3,7 +3,7 @@
  * Emits idempotent INSERTs (upsert on id) for one tenant's catalog.
  */
 import { readFileSync } from 'node:fs'
-import type { Catalog } from '../supabase/functions/_shared/domain/types.ts'
+import type { Catalog } from '../backend/_shared/domain/types.ts'
 
 const c: Catalog = JSON.parse(readFileSync(process.argv[2], 'utf8'))
 

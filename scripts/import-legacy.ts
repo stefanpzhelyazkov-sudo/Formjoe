@@ -3,7 +3,7 @@
  * Converts a legacy FormJoe config into a v2 Catalog and prints warnings to stderr.
  */
 import { readFileSync } from 'node:fs'
-import { importLegacyConfig } from '../supabase/functions/_shared/domain/legacy-import.ts'
+import { importLegacyConfig } from '../backend/_shared/domain/legacy-import.ts'
 
 const [file, slug, name] = process.argv.slice(2)
 if (!file || !slug) {
