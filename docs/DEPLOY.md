@@ -1,7 +1,7 @@
 # Deploying FormJoe on Lovable
 
 GitHub (`stefanpzhelyazkov-sudo/Formjoe`) is the source of truth. The Lovable project
-"Formjoe" (id `a17ac56b-050f-4f79-ba6f-4d1f420ecf4e`, Kitchen59 workspace)
+"formjoe v2" (id `a17ac56b-050f-4f79-ba6f-4d1f420ecf4e`, Kitchen59 workspace)
 hosts it on Lovable's TanStack Start template with Lovable Cloud.
 
 ## How code gets into Lovable
