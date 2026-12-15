@@ -14,8 +14,7 @@
     "verbatimModuleSyntax": true,
     "moduleDetection": "force",
     "noEmit": true,
-    "baseUrl": ".",
-    "paths": { "@/*": ["src/*"], "@domain/*": ["supabase/functions/_shared/domain/*"] },
+    "paths": { "@/*": ["./src/*"], "@domain/*": ["./supabase/functions/_shared/domain/*"] },
     "jsx": "react-jsx",
 
     /* Linting */
