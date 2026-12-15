@@ -124,6 +124,11 @@ export function renderOffer(ctx: DocContext): string {
   body += `<tr><td style="padding:10px 0;font-size:18px;font-family:Georgia,serif">${esc(l(T.grand))}</td><td style="text-align:right;font-size:18px;font-family:Georgia,serif">${m(totals.gross)}</td></tr></table>`
   const policy = catalog.policies.find((p) => p.eventTypeIds.includes(ctx.inquiry.eventTypeId ?? '')) ?? (catalog.policies.length === 1 ? catalog.policies[0] : undefined)
   if (policy) body += `<h2 style="font-family:Georgia,serif;font-weight:normal;font-size:16px;margin:26px 0 6px">${esc(l(T.policy))}</h2><div style="font-size:12px;color:#6b6259;line-height:1.55">${tx(policy.body, locale)}</div>`
+  const lg = catalog.tenant.legal
+  if (lg?.legalName) {
+    const parts = [lg.legalName, lg.companyId && `ID ${lg.companyId}`, lg.vatNumber && `VAT ${lg.vatNumber}`, lg.address, lg.representative].filter(Boolean)
+    body += `<p style="margin-top:24px;font-size:11px;color:#8a7f73">${parts.map((p) => esc(String(p))).join(' · ')}</p>`
+  }
   if (ctx.offerUrl) body += `<p style="margin-top:24px"><a href="${esc(ctx.offerUrl)}" style="display:inline-block;background:#2b2621;color:#fffdf9;padding:12px 18px;border-radius:6px;text-decoration:none">${esc(l(T.view))}</a></p>`
   return wrap(body)
 }

@@ -26,8 +26,8 @@ function publicCatalog(c: Catalog): Catalog {
 
 async function venueProfile(slug: string) {
   const c = await loadCatalog({ slug })
-  const { data: t } = await db().from('tenants').select('embed_origins').eq('id', c.tenant.id).single()
-  return { catalog: publicCatalog(c), embedOrigins: t?.embed_origins ?? [] }
+  const { data: t } = await db().from('tenants').select('embed_origins, live').eq('id', c.tenant.id).single()
+  return { catalog: publicCatalog(c), embedOrigins: t?.embed_origins ?? [], live: t?.live !== false }
 }
 
 function view(c: Catalog, inq: Row, flow: FlowState) {
@@ -61,6 +61,10 @@ export const handler = wrap(async (req) => {
     if (req.method === 'POST' && action === 'start') {
       const b = await body<{ locale?: string; preview?: boolean; embed?: boolean }>(req)
       const c = await loadCatalog({ slug: key })
+      if (!b.preview) {
+        const { data: t } = await db().from('tenants').select('live').eq('id', c.tenant.id).single()
+        if (t && t.live === false) throw new HttpError(403, 'This venue is not taking requests yet.', 'not_live')
+      }
       const { data, error } = await db()
         .from('inquiries')
         .insert({ tenant_id: c.tenant.id, source: b.embed ? 'embed' : 'public', locale: asLocale(b.locale, c), is_preview: !!b.preview })

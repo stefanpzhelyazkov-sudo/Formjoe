@@ -1,4 +1,5 @@
-import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useSession } from './session'
 
@@ -14,6 +15,16 @@ const NAV = [
 export function StaffLayout() {
   const { session, tenants, tenant, setTenant, ready } = useSession()
   const loc = useLocation()
+  const [onboardingStep, setOnboardingStep] = useState<string | null>(null)
+  const [me, setMe] = useState<{ name: string; email: string } | null>(null)
+  useEffect(() => {
+    if (!tenant) return
+    supabase.from('tenants').select('onboarding').eq('id', tenant.id).single().then(({ data }) => setOnboardingStep((data?.onboarding as { step?: string } | null)?.step ?? null))
+  }, [tenant, loc.pathname])
+  useEffect(() => {
+    if (!session) return
+    supabase.from('profiles').select('full_name').eq('user_id', session.user.id).maybeSingle().then(({ data }) => setMe({ name: data?.full_name ?? '', email: session.user.email ?? '' }))
+  }, [session])
   if (!ready) return null
   if (!session) return <Navigate to={`/app/login?next=${encodeURIComponent(loc.pathname)}`} replace />
   if (!tenants.length && loc.pathname !== '/app/onboarding') return <Navigate to="/app/onboarding" replace />
@@ -37,10 +48,17 @@ export function StaffLayout() {
         </nav>
         <div className="lg:mt-auto flex lg:flex-col gap-2 text-sm">
           {tenant && <a className="text-soft hover:text-ink" href={`/${tenant.slug}`} target="_blank" rel="noreferrer">Open public page ↗</a>}
+          {me && <div className="text-xs text-soft truncate" title={me.email}>{me.name || me.email}</div>}
           <button className="text-left text-soft hover:text-ink" onClick={() => supabase.auth.signOut()}>Sign out</button>
         </div>
       </aside>
       <main className="p-5 lg:p-10 max-w-6xl w-full">
+        {onboardingStep && onboardingStep !== 'done' && loc.pathname !== '/app/onboarding' && (
+          <div className="mb-6 rounded-2xl bg-accent-soft text-accent px-5 py-3 flex items-center justify-between gap-3">
+            <span>Your venue setup isn't finished yet.</span>
+            <Link to="/app/onboarding" className="btn btn-primary !py-1.5">Continue setup →</Link>
+          </div>
+        )}
         <Outlet />
       </main>
     </div>

@@ -1,46 +1,172 @@
 import { useState } from 'react'
-import { Navigate, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { signInWithGoogle } from '../lib/oauth'
 import { supabase } from '../lib/supabase'
+import { Label } from '../ui/fields'
 import { useSession } from './session'
+
+type Mode = 'signin' | 'signup' | 'forgot'
+
+function GoogleButton({ label }: { label: string }) {
+  const [err, setErr] = useState<string | null>(null)
+  return (
+    <div>
+      <button
+        type="button"
+        className="btn btn-ghost w-full"
+        onClick={async () => {
+          setErr(null)
+          try {
+            await signInWithGoogle()
+          } catch (e) {
+            setErr((e as Error).message)
+          }
+        }}
+      >
+        <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.7 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.9 6.2C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C.9 16.5 0 20.1 0 24s.9 7.5 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>
+        {label}
+      </button>
+      {err && <p className="text-xs text-bad mt-1">{err}</p>}
+    </div>
+  )
+}
 
 export function Login() {
   const { session } = useSession()
   const [params] = useSearchParams()
-  const [mode, setMode] = useState<'signin' | 'signup'>('signin')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [msg, setMsg] = useState<string | null>(null)
+  const loc = useLocation()
+  const [mode, setMode] = useState<Mode>(loc.pathname.endsWith('/signup') ? 'signup' : 'signin')
+  const [f, setF] = useState({ fullName: '', company: '', email: '', phone: '', password: '', locale: 'en', terms: false })
+  const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
   if (session) return <Navigate to={params.get('next') || '/app'} replace />
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+    setF({ ...f, [k]: e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value })
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
-    setBusy(true)
     setMsg(null)
-    const res = mode === 'signin' ? await supabase.auth.signInWithPassword({ email, password }) : await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${location.origin}/app` } })
-    setBusy(false)
-    if (res.error) setMsg(res.error.message)
-    else if (mode === 'signup' && !res.data.session) setMsg('Check your email to confirm your account.')
+    if (mode === 'signup' && !f.terms) return setMsg({ kind: 'err', text: 'Please accept the terms to continue.' })
+    setBusy(true)
+    try {
+      if (mode === 'signin') {
+        const { error } = await supabase.auth.signInWithPassword({ email: f.email, password: f.password })
+        if (error) throw error
+      } else if (mode === 'signup') {
+        const { data, error } = await supabase.auth.signUp({
+          email: f.email,
+          password: f.password,
+          options: {
+            emailRedirectTo: `${location.origin}/app`,
+            data: { full_name: f.fullName.trim(), company_name: f.company.trim(), phone: f.phone.trim(), locale: f.locale, accepted_terms: true },
+          },
+        })
+        if (error) throw error
+        if (!data.session) setMsg({ kind: 'ok', text: `We sent a confirmation link to ${f.email}. Open it to continue setting up your venue.` })
+      } else {
+        const { error } = await supabase.auth.resetPasswordForEmail(f.email, { redirectTo: `${location.origin}/app/reset-password` })
+        if (error) throw error
+        setMsg({ kind: 'ok', text: 'If that email has an account, a reset link is on its way.' })
+      }
+    } catch (e) {
+      setMsg({ kind: 'err', text: (e as Error).message })
+    } finally {
+      setBusy(false)
+    }
   }
-  const magic = async () => {
-    if (!email) return setMsg('Enter your email first.')
-    const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: `${location.origin}/app` } })
-    setMsg(error ? error.message : 'Check your email for a sign-in link.')
-  }
+
   return (
-    <div className="min-h-full grid place-items-center p-6">
-      <form onSubmit={submit} className="card p-8 w-full max-w-sm space-y-4">
-        <div>
-          <div className="font-display text-3xl">FormJoe</div>
-          <p className="text-soft text-sm mt-1">{mode === 'signin' ? 'Sign in to your venue.' : 'Create your account.'}</p>
+    <div className="min-h-screen grid lg:grid-cols-2">
+      <aside className="hidden lg:flex flex-col justify-between bg-ink text-paper p-12">
+        <div className="font-display text-3xl">FormJoe</div>
+        <div className="space-y-5 max-w-md">
+          <p className="font-display text-4xl leading-tight">Your clients describe the event. FormJoe builds the offer.</p>
+          <ul className="space-y-2 text-paper/80">
+            <li>• A conversational booking flow on your own link or website</li>
+            <li>• Instant, exact prices from your real catalog</li>
+            <li>• Offers, kitchen sheets and ops checklists that never disagree</li>
+          </ul>
         </div>
-        <input className="field" type="email" placeholder="you@venue.com" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
-        <input className="field" type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} />
-        {msg && <p className="text-sm text-accent">{msg}</p>}
-        <button className="btn btn-primary w-full" disabled={busy}>{mode === 'signin' ? 'Sign in' : 'Create account'}</button>
-        <div className="flex justify-between text-sm text-soft">
-          <button type="button" onClick={magic} className="hover:text-ink">Email me a link</button>
-          <button type="button" onClick={() => setMode(mode === 'signin' ? 'signup' : 'signin')} className="hover:text-ink">{mode === 'signin' ? 'Create account' : 'I have an account'}</button>
-        </div>
+        <div className="text-paper/50 text-sm">© FormJoe</div>
+      </aside>
+      <main className="grid place-items-center p-6">
+        <form onSubmit={submit} className="w-full max-w-md space-y-4">
+          <div className="lg:hidden font-display text-3xl mb-2">FormJoe</div>
+          <div>
+            <h1 className="font-display text-3xl">{mode === 'signup' ? 'Create your account' : mode === 'forgot' ? 'Reset your password' : 'Welcome back'}</h1>
+            <p className="text-soft mt-1">
+              {mode === 'signup' ? 'Set up your venue in a few guided steps.' : mode === 'forgot' ? "We'll email you a reset link." : 'Sign in to your venue.'}
+            </p>
+          </div>
+
+          {mode !== 'forgot' && (
+            <>
+              <GoogleButton label={mode === 'signup' ? 'Sign up with Google' : 'Continue with Google'} />
+              <div className="flex items-center gap-3 text-xs text-mute"><span className="h-px flex-1 bg-line" />or with email<span className="h-px flex-1 bg-line" /></div>
+            </>
+          )}
+
+          {mode === 'signup' && (
+            <div className="grid grid-cols-2 gap-3">
+              <label className="col-span-2"><Label>Full name</Label><input className="field" value={f.fullName} onChange={set('fullName')} autoComplete="name" required /></label>
+              <label className="col-span-2"><Label hint="the business that operates the venue">Company name</Label><input className="field" value={f.company} onChange={set('company')} autoComplete="organization" required /></label>
+              <label><Label>Phone</Label><input className="field" type="tel" value={f.phone} onChange={set('phone')} autoComplete="tel" placeholder="+359 …" /></label>
+              <label><Label>Language</Label><select className="field" value={f.locale} onChange={set('locale')}><option value="en">English</option><option value="bg">Български</option></select></label>
+            </div>
+          )}
+          <label className="block"><Label>{mode === 'signup' ? 'Work email' : 'Email'}</Label><input className="field" type="email" value={f.email} onChange={set('email')} required autoComplete="email" /></label>
+          {mode !== 'forgot' && (
+            <label className="block">
+              <Label hint={mode === 'signup' ? 'at least 8 characters' : undefined}>Password</Label>
+              <input className="field" type="password" value={f.password} onChange={set('password')} required minLength={8} autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} />
+            </label>
+          )}
+          {mode === 'signup' && (
+            <label className="flex items-start gap-2 text-sm text-soft">
+              <input type="checkbox" className="mt-1" checked={f.terms} onChange={set('terms')} />
+              <span>I agree to the <a className="underline" href="/terms" target="_blank" rel="noreferrer">Terms</a> and <a className="underline" href="/privacy" target="_blank" rel="noreferrer">Privacy Policy</a>.</span>
+            </label>
+          )}
+          {msg && <p className={`text-sm rounded-xl px-3 py-2 ${msg.kind === 'ok' ? 'bg-ok-soft text-ok' : 'bg-bad-soft text-bad'}`}>{msg.text}</p>}
+          <button className="btn btn-primary w-full" disabled={busy}>
+            {busy ? '…' : mode === 'signup' ? 'Create account' : mode === 'forgot' ? 'Send reset link' : 'Sign in'}
+          </button>
+          <div className="flex justify-between text-sm text-soft">
+            {mode === 'signin' ? (
+              <>
+                <button type="button" className="hover:text-ink" onClick={() => setMode('forgot')}>Forgot password?</button>
+                <button type="button" className="hover:text-ink" onClick={() => setMode('signup')}>Create an account</button>
+              </>
+            ) : (
+              <button type="button" className="hover:text-ink" onClick={() => setMode('signin')}>I already have an account</button>
+            )}
+          </div>
+        </form>
+      </main>
+    </div>
+  )
+}
+
+export function ResetPassword() {
+  const nav = useNavigate()
+  const [pw, setPw] = useState('')
+  const [msg, setMsg] = useState<string | null>(null)
+  return (
+    <div className="min-h-screen grid place-items-center p-6">
+      <form
+        className="w-full max-w-sm space-y-4"
+        onSubmit={async (e) => {
+          e.preventDefault()
+          const { error } = await supabase.auth.updateUser({ password: pw })
+          if (error) return setMsg(error.message)
+          nav('/app')
+        }}
+      >
+        <h1 className="font-display text-3xl">Choose a new password</h1>
+        <input className="field" type="password" minLength={8} required value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" />
+        {msg && <p className="text-sm text-bad">{msg}</p>}
+        <button className="btn btn-primary w-full">Save password</button>
+        <Link to="/app/login" className="block text-center text-sm text-soft">Back to sign in</Link>
       </form>
     </div>
   )

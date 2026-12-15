@@ -95,6 +95,11 @@ describe('documents from one offer', () => {
     expect(html).toContain('Flipchart')
   })
 
+  it('prints the venue legal entity on the offer', () => {
+    const withLegal = { ...ctx, catalog: { ...catalog, tenant: { ...catalog.tenant, legal: { legalName: 'Kitchen 59 EOOD', vatNumber: 'BG123456789' } } } }
+    expect(renderOffer(withLegal)).toContain('Kitchen 59 EOOD · VAT BG123456789')
+  })
+
   it('renders in Bulgarian', () => {
     expect(renderOffer({ ...ctx, locale: 'bg' })).toContain('Общо с ДДС')
   })

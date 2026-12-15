@@ -6,8 +6,8 @@ import { supabase } from '../lib/supabase'
 import { PageHead } from '../ui/fields'
 import { useCatalog, useSession } from './session'
 
-interface Attachment { kind: 'image' | 'pdf' | 'url' | 'text'; value: string; name?: string }
-interface Msg {
+export interface Attachment { kind: 'image' | 'pdf' | 'url' | 'text'; value: string; name?: string }
+export interface Msg {
   id?: number
   role: 'user' | 'assistant'
   content: string
@@ -34,7 +34,7 @@ const STARTERS = [
   'Fill in every missing Bulgarian translation.',
 ]
 
-async function toAttachment(file: File): Promise<Attachment> {
+export async function toAttachment(file: File): Promise<Attachment> {
   if (file.type.startsWith('text/') || /\.(csv|txt|md)$/i.test(file.name)) return { kind: 'text', value: await file.text(), name: file.name }
   const data = await new Promise<string>((res, rej) => {
     const r = new FileReader()
@@ -173,7 +173,7 @@ export function Setup() {
   )
 }
 
-function Review({ m, keep, setKeep, onDecide, busy }: { m: Msg; keep?: Set<number>; setKeep: (s: Set<number>) => void; onDecide: (apply: boolean) => void; busy: boolean }) {
+export function Review({ m, keep, setKeep, onDecide, busy }: { m: Msg; keep?: Set<number>; setKeep: (s: Set<number>) => void; onDecide: (apply: boolean) => void; busy: boolean }) {
   const ops = m.patch!.ops
   const applied = m.preview?.applied ?? []
   const errors = m.preview?.errors ?? []

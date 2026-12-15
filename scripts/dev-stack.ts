@@ -28,7 +28,7 @@ const tbl = (n: string) => (T[n] ??= [])
 // ── seed ──
 const c: Catalog = JSON.parse(readFileSync('db/seed/kitchen59.catalog.json', 'utf8'))
 const tid = c.tenant.id
-tbl('tenants').push({ id: tid, slug: c.tenant.slug, name: c.tenant.name, currency: 'EUR', locales: ['en', 'bg'], default_locale: 'en', timezone: 'Europe/Sofia', vat: c.tenant.vat, branding: {}, embed_origins: [], notify_emails: ['events@kitchen59.test'], kitchen_emails: ['kitchen@kitchen59.test'], ops_emails: ['ops@kitchen59.test'], plan: 'trial' })
+tbl('tenants').push({ id: tid, slug: c.tenant.slug, name: c.tenant.name, currency: 'EUR', locales: ['en', 'bg'], default_locale: 'en', timezone: 'Europe/Sofia', vat: c.tenant.vat, branding: {}, embed_origins: [], notify_emails: ['events@kitchen59.test'], kitchen_emails: ['kitchen@kitchen59.test'], ops_emails: ['ops@kitchen59.test'], plan: 'trial', live: true, onboarding: { step: 'done' }, legal: {}, billing: {} })
 for (const s of c.setupStyles) tbl('setup_styles').push(setupStyleToRow(s, tid))
 c.eventTypes.forEach((e, i) => tbl('event_types').push(eventTypeToRow(e, i)))
 for (const s of c.spaces) {
@@ -126,7 +126,26 @@ async function rest(req: IncomingMessage, res: ServerResponse, url: URL) {
 
   if (table.startsWith('rpc/')) {
     const fnName = table.slice(4)
-    if (fnName === 'my_tenants') return send(res, 200, tbl('tenants').map((t) => ({ id: t.id, slug: t.slug, name: t.name, role: 'owner' })))
+    const sub = (() => {
+      try {
+        return JSON.parse(Buffer.from(String(req.headers.authorization ?? '').split('.')[1] ?? '', 'base64url').toString()).sub as string
+      } catch {
+        return undefined
+      }
+    })()
+    const args = req.method === 'POST' ? JSON.parse((await readBody(req)) || '{}') : {}
+    if (fnName === 'my_tenants') {
+      const mine = tbl('tenant_members').filter((m) => m.user_id === sub)
+      return send(res, 200, mine.map((m) => { const t = tbl('tenants').find((x) => x.id === m.tenant_id)!; return { id: t.id, slug: t.slug, name: t.name, role: m.role } }))
+    }
+    if (fnName === 'slug_available') return send(res, 200, !tbl('tenants').some((t) => t.slug === args.p_slug) && /^[a-z0-9][a-z0-9-]{1,48}$/.test(args.p_slug))
+    if (fnName === 'create_tenant') {
+      const id = randomUUID()
+      tbl('tenants').push({ id, slug: args.p_slug, name: args.p_name, currency: 'EUR', locales: ['en', 'bg'], default_locale: 'en', timezone: 'Europe/Sofia', vat: { standard: 20, accommodation: 9 }, branding: {}, embed_origins: [], notify_emails: [], kitchen_emails: [], ops_emails: [], legal: {}, billing: {}, onboarding: { step: 'venue' }, live: false })
+      tbl('tenant_members').push({ tenant_id: id, user_id: sub, role: 'owner' })
+      for (const [k, en] of [['theater', 'Theatre'], ['boardroom', 'Boardroom'], ['banquet', 'Banquet'], ['cocktail', 'Cocktail']]) tbl('setup_styles').push({ id: `${id}_${k}`, tenant_id: id, key: k, name: { en } })
+      return send(res, 200, id)
+    }
     if (fnName === 'create_api_key') {
       const key = `fj_live_${randomBytes(24).toString('hex')}`
       const { createHash } = await import('node:crypto')

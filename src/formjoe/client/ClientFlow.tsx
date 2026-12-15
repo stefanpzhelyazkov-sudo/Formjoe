@@ -52,7 +52,12 @@ export function PublicStart() {
         }
         const existing = !params.get('new') && store.get(STORAGE(slug))
         const lang = params.get('lang') ?? (navigator.language?.startsWith('bg') ? 'bg' : 'en')
-        const token = existing || (await fn<{ token: string }>('public', `venue/${slug}/start`, { body: { locale: lang, embed } })).token
+        type Started = { token?: string; error?: { code: string } }
+        const start: Started | null = existing
+          ? null
+          : await fn<Started>('public', `venue/${slug}/start`, { body: { locale: lang, embed } }).catch((e): Started => ({ error: { code: (e as { status?: number }).status === 403 ? 'not_live' : 'error' } }))
+        if (start?.error) return setError(start.error.code === 'not_live' ? 'notLive' : 'notFound')
+        const token = existing || start!.token!
         store.set(STORAGE(slug), token)
         if (!cancelled) nav(`/${slug}/i/${token}${embed ? '?embed=1' : ''}`, { replace: true })
       } catch {
@@ -63,7 +68,11 @@ export function PublicStart() {
       cancelled = true
     }
   }, [slug, embed, nav, params])
-  return <Centered>{error === 'embed' ? 'This booking flow cannot be embedded on this site.' : error ? 'This venue was not found.' : <Dots />}</Centered>
+  return (
+    <Centered>
+      {error === 'embed' ? 'This booking flow cannot be embedded on this site.' : error === 'notLive' ? 'This venue is not taking requests online yet.' : error ? 'This venue was not found.' : <Dots />}
+    </Centered>
+  )
 }
 
 function Centered({ children }: { children: React.ReactNode }) {

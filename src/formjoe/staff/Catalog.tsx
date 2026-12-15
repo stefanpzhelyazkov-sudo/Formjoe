@@ -12,17 +12,17 @@ import { useCatalog } from './session'
 const TABS = ['Spaces', 'Food and drinks', 'Extras', 'Rooms', 'Event types', 'Setups', 'Terms'] as const
 type Tab = (typeof TABS)[number]
 const n = (l: Record<string, string | undefined>) => tx(l, 'en')
-const newId = (p: string) => `${p}_${crypto.randomUUID().slice(0, 8)}`
+export const newId = (p: string) => `${p}_${crypto.randomUUID().slice(0, 8)}`
 const g = (p?: Price) => (p ? money(split(p).gross) : '—')
 
-async function upload(tenantId: string, file: File): Promise<string> {
+export async function upload(tenantId: string, file: File): Promise<string> {
   const path = `${tenantId}/${Date.now()}-${file.name.replace(/[^\w.-]+/g, '_')}`
   const { error } = await supabase.storage.from('catalog-media').upload(path, file, { upsert: false })
   if (error) throw error
   return supabase.storage.from('catalog-media').getPublicUrl(path).data.publicUrl
 }
 
-function Images({ tenantId, value, onChange }: { tenantId: string; value: string[]; onChange: (v: string[]) => void }) {
+export function Images({ tenantId, value, onChange }: { tenantId: string; value: string[]; onChange: (v: string[]) => void }) {
   const [busy, setBusy] = useState(false)
   return (
     <div>
@@ -105,7 +105,7 @@ export function CatalogEditor() {
   )
 }
 
-function List({ rows, add }: { rows: { key: string; title: string; sub?: string; right?: string; img?: string; badge?: string; onClick: () => void }[]; add: () => void }) {
+export function List({ rows, add }: { rows: { key: string; title: string; sub?: string; right?: string; img?: string; badge?: string; onClick: () => void }[]; add: () => void }) {
   return (
     <div className="card divide-y divide-line">
       {rows.map((r) => (
@@ -120,7 +120,7 @@ function List({ rows, add }: { rows: { key: string; title: string; sub?: string;
   )
 }
 
-function FnbTab({ catalog, onEdit }: { catalog: Catalog; onEdit: (e: { kind: string; value: unknown }) => void }) {
+export function FnbTab({ catalog, onEdit }: { catalog: Catalog; onEdit: (e: { kind: string; value: unknown }) => void }) {
   const tid = catalog.tenant.id
   const vat = catalog.tenant.vat.standard
   return (
@@ -156,7 +156,7 @@ function FnbTab({ catalog, onEdit }: { catalog: Catalog; onEdit: (e: { kind: str
 
 const TABLE: Record<string, Exclude<CatalogTable, 'space_setups'>> = { category: 'fnb_categories', item: 'fnb_items', menu: 'preset_menus', space: 'spaces', extra: 'extras', room: 'room_types', event_type: 'event_types', setup_style: 'setup_styles', policy: 'policies' }
 
-function Editor({ catalog, kind, initial, onClose }: { catalog: Catalog; kind: string; initial: unknown; onClose: () => void }) {
+export function Editor({ catalog, kind, initial, onClose }: { catalog: Catalog; kind: string; initial: unknown; onClose: () => void }) {
   // deno-lint-ignore no-explicit-any
   const [v, setV] = useState<any>(structuredClone(initial))
   const [err, setErr] = useState<string | null>(null)

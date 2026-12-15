@@ -46,6 +46,7 @@ export function tenantFromRow(r: Row): Tenant {
     defaultLocale: r.default_locale as Locale,
     timezone: r.timezone,
     vat: r.vat ?? { standard: 20, accommodation: 9 },
+    legal: r.legal ?? undefined,
     branding: r.branding ?? {},
   }
 }

@@ -39,6 +39,8 @@ export interface Tenant {
   timezone: string // IANA, e.g. Europe/Sofia — weekday pricing is evaluated here
   /** VAT policy in percent. Kitchen59 / Bulgaria: standard 20, accommodation 9 (breakfast is standard). */
   vat: { standard: number; accommodation: number }
+  /** Legal entity issuing offers: printed on offers and sheets. */
+  legal?: { legalName?: string; companyId?: string; vatNumber?: string; address?: string; representative?: string }
   branding: {
     logoUrl?: string
     accentColor?: string
