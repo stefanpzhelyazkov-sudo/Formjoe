@@ -143,7 +143,8 @@ describe('importLegacyConfig', () => {
     expect(ids).toEqual(['cocktailBites', 'coffeeBreaks', 'drinks', 'cat_pastry', 'breakfast'])
     const bites = catalog.fnbCategories.find((c) => c.id === 'cocktailBites')!
     expect(bites).toMatchObject({ presentation: 'per_item', minQtyPerItem: 30 })
-    expect(catalog.fnbCategories.find((c) => c.id === 'cat_pastry')).toMatchObject({ name: { en: 'Pastries Section' }, minQtyPerItem: 10, kind: 'bites' })
+    expect(catalog.fnbCategories.find((c) => c.id === 'cat_pastry')).toMatchObject({ name: { en: 'Pastries Section' }, minQtyPerItem: 10, countsTowardMinDrinkSpend: false })
+    expect(catalog.fnbCategories.find((c) => c.id === 'drinks')!.countsTowardMinDrinkSpend).toBe(true)
     expect(catalog.fnbCategories.find((c) => c.id === 'coffeeBreaks')!.presentation).toBe('preset_menu')
   })
 

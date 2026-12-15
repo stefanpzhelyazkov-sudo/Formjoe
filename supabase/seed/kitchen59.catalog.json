@@ -752,7 +752,7 @@
       },
       "description": {},
       "icon": "🍢",
-      "kind": "bites",
+      "countsTowardMinDrinkSpend": false,
       "presentation": "per_item",
       "minQtyPerItem": 30,
       "sort": 0
@@ -765,7 +765,7 @@
       },
       "description": {},
       "icon": "☕",
-      "kind": "coffee_break",
+      "countsTowardMinDrinkSpend": false,
       "presentation": "preset_menu",
       "sort": 1
     },
@@ -779,7 +779,7 @@
         "en": "Bites & pre-set menus"
       },
       "icon": "🧀",
-      "kind": "bites",
+      "countsTowardMinDrinkSpend": false,
       "presentation": "per_item",
       "sort": 2
     },
@@ -791,7 +791,7 @@
       },
       "description": {},
       "icon": "🍷",
-      "kind": "drinks",
+      "countsTowardMinDrinkSpend": true,
       "presentation": "per_item",
       "sort": 3
     },
@@ -805,7 +805,7 @@
         "en": "Beverages à la carte"
       },
       "icon": "🥂",
-      "kind": "drinks",
+      "countsTowardMinDrinkSpend": true,
       "presentation": "per_item",
       "sort": 4
     },
@@ -819,7 +819,7 @@
         "en": "Bites & pre-set menus"
       },
       "icon": "🥐",
-      "kind": "bites",
+      "countsTowardMinDrinkSpend": false,
       "presentation": "per_item",
       "minQtyPerItem": 10,
       "sort": 5
@@ -834,7 +834,7 @@
         "en": "Bites & pre-set menus"
       },
       "icon": "🥪",
-      "kind": "bites",
+      "countsTowardMinDrinkSpend": false,
       "presentation": "per_item",
       "minQtyPerItem": 10,
       "note": {
@@ -852,7 +852,7 @@
         "en": "Course-based lunch menus"
       },
       "icon": "🍽️",
-      "kind": "menu",
+      "countsTowardMinDrinkSpend": false,
       "presentation": "build_your_own",
       "sort": 7
     },
@@ -866,7 +866,7 @@
         "en": "Course-based dinner menus"
       },
       "icon": "🥘",
-      "kind": "menu",
+      "countsTowardMinDrinkSpend": false,
       "presentation": "build_your_own",
       "sort": 10
     },
@@ -878,7 +878,7 @@
       },
       "description": {},
       "icon": "🥐",
-      "kind": "package",
+      "countsTowardMinDrinkSpend": false,
       "presentation": "preset_menu",
       "sort": 11
     }
@@ -1222,25 +1222,6 @@
       "unit": "portion",
       "dietary": [],
       "sort": 4
-    },
-    {
-      "id": "cat_mvs3srrgtw7n_1793191296652_0",
-      "categoryId": "drinks",
-      "name": {
-        "en": "Jamesonh"
-      },
-      "description": {
-        "en": "Irish Whisky"
-      },
-      "price": {
-        "amount": 420,
-        "vatRate": 20,
-        "includesVat": true
-      },
-      "unit": "piece",
-      "serving": "50ml",
-      "dietary": [],
-      "sort": 0
     },
     {
       "id": "cat_mssr6lt53gsg_1786700226281_0",

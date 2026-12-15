@@ -43,7 +43,7 @@ for (const s of c.spaces) {
   for (const su of s.setups) out.push(upsert('space_setups', { space_id: q(s.id), setup_style_id: q(su.setupStyleId), tenant_id: q(t.id), capacity: q(su.capacity), image_url: q(su.imageUrl) }, 'space_id,setup_style_id'))
 }
 for (const f of c.fnbCategories) out.push(upsert('fnb_categories', {
-  id: q(f.id), tenant_id: q(t.id), name: json(f.name), description: json(f.description), icon: q(f.icon), kind: q(f.kind),
+  id: q(f.id), tenant_id: q(t.id), name: json(f.name), description: json(f.description), icon: q(f.icon), counts_toward_min_drink_spend: q(f.countsTowardMinDrinkSpend),
   presentation: q(f.presentation), min_qty_per_item: q(f.minQtyPerItem), min_spend: json(f.minSpend), note: json(f.note), sort: q(f.sort),
 }))
 for (const i of c.fnbItems) out.push(upsert('fnb_items', {

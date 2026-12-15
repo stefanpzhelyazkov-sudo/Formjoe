@@ -24,7 +24,6 @@ import type {
   Extra,
   FnbCategory,
   FnbItem,
-  FnbKind,
   HourDiscountTier,
   Locale,
   Localized,
@@ -41,6 +40,9 @@ import type {
 
 // deno-lint-ignore no-explicit-any
 type Any = any
+
+/** How the LEGACY app behaved per category. Used only to read old data; v2 has no category kinds. */
+type LegacyKind = 'bites' | 'drinks' | 'menu' | 'package'
 
 export interface ImportResult {
   catalog: Catalog
@@ -60,9 +62,11 @@ const BUILTIN_SETUPS: Record<string, string> = {
   custom: 'Custom',
 }
 
-const BUILTIN_CATEGORIES: Record<string, { label: string; kind: FnbKind; icon: string }> = {
+// The legacy app shipped these keys built in. They are imported as ordinary,
+// fully editable tenant categories.
+const BUILTIN_CATEGORIES: Record<string, { label: string; kind: LegacyKind; icon: string }> = {
   cocktailBites: { label: 'Cocktail Bites', kind: 'bites', icon: '🍢' },
-  coffeeBreaks: { label: 'Coffee Breaks', kind: 'coffee_break', icon: '☕' },
+  coffeeBreaks: { label: 'Coffee Breaks', kind: 'package', icon: '☕' },
   drinks: { label: 'Drinks', kind: 'drinks', icon: '🍷' },
   breakfast: { label: 'Breakfast', kind: 'package', icon: '🥐' },
   lunch: { label: 'Lunch', kind: 'menu', icon: '🍽️' },
@@ -83,7 +87,7 @@ export function cleanHtml(html: string): string {
     .trim()
 }
 
-function mapCategoryKind(legacyKind: string): FnbKind {
+function mapCategoryKind(legacyKind: string): LegacyKind {
   switch (legacyKind) {
     case 'bites':
       return 'bites'
@@ -204,7 +208,7 @@ export function importLegacyConfig(
       name: { [L]: cust ? str(cust.label) : builtin.label },
       description: loc(L, cust?.desc),
       icon: str(cust?.icon) || builtin?.icon,
-      kind,
+      countsTowardMinDrinkSpend: kind === 'drinks',
       presentation,
       minQtyPerItem: minQty > 0 ? minQty : undefined,
       note: note ? { [L]: note } : undefined,

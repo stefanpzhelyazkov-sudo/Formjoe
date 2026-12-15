@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "test": "vitest run",
+    "seed:kitchen59": "node scripts/seed-kitchen59.ts && node scripts/catalog-to-sql.ts supabase/seed/kitchen59.catalog.json > supabase/seed/kitchen59.seed.sql",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -161,7 +161,8 @@ create table public.fnb_categories (
   name jsonb not null default '{}',
   description jsonb not null default '{}',
   icon text,
-  kind text not null check (kind in ('bites','drinks','menu','coffee_break','package')),
+  -- Categories are fully tenant-defined; behaviour comes only from presentation + flags.
+  counts_toward_min_drink_spend boolean not null default false,
   presentation text not null check (presentation in ('per_item','preset_menu','build_your_own')),
   min_qty_per_item int,
   min_spend jsonb check (public.is_valid_price(min_spend)),

@@ -59,8 +59,14 @@ scripts/                     one-off tooling (legacy import, seed generation)
 ## Status
 
 - [x] Phase 1: foundation — domain types, multi-tenant schema and RLS, Kitchen59 legacy import
-- [ ] Phase 2: pricing engine, reproducing real past offers exactly
-- [ ] Phase 3: conversational client flow
-- [ ] Phase 4: offer, PDF, emails, kitchen and ops sheets
-- [ ] Phase 5: staff app — catalog editor, inquiries, team, API keys
-- [ ] Phase 6: API, MCP and embed; Lovable hosting, domain and email cut-over
+- [ ] Phase 2: pricing engine — reproduces real past offers to the cent
+- [ ] Phase 3: venue setup assistant + catalog editor (conversational onboarding: upload menu/photos → AI proposes → venue confirms; "test as a client")
+- [ ] Phase 4: conversational client flow
+- [ ] Phase 5: offer, PDF, emails, kitchen/ops sheets
+- [ ] Phase 6: API, MCP, embed; Lovable hosting/domain/email cut-over
+
+## Catalog rule
+
+Nothing in the catalog is a preset. F&B categories, setups, event types, extras and rooms are all
+tenant data — created, renamed, reordered and deleted by the venue. Code never branches on a
+category's name or id; behaviour comes from `presentation` and explicit flags only.

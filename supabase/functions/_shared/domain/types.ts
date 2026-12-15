@@ -127,8 +127,6 @@ export interface EventType {
 
 // ─────────────────────────────── Food & beverage ───────────────────────────────
 
-export type FnbKind = 'bites' | 'drinks' | 'menu' | 'coffee_break' | 'package'
-
 /**
  * How the client picks inside a category:
  *  - per_item: choose items and quantities (bites, pastries)
@@ -139,13 +137,19 @@ export type PresentationMode = 'per_item' | 'preset_menu' | 'build_your_own'
 
 export type PriceUnit = 'piece' | 'person' | 'portion' | 'event' | 'hour' | 'bottle'
 
+/**
+ * Categories are entirely tenant-defined: names, number and order are data.
+ * Nothing in the code knows about "lunch", "coffee break" or any other preset —
+ * behaviour comes only from `presentation` and the flags below.
+ */
 export interface FnbCategory {
   id: Id
   tenantId: Id
   name: Localized
   description: Localized
   icon?: string
-  kind: FnbKind
+  /** Items here count toward a space's minimum beverage spend. */
+  countsTowardMinDrinkSpend: boolean
   presentation: PresentationMode
   /** Minimum quantity for each selected item (per_item), e.g. 10 croissants. */
   minQtyPerItem?: number
