@@ -1,7 +1,7 @@
 # Deploying FormJoe on Lovable
 
 GitHub (`stefanpzhelyazkov-sudo/Formjoe`) is the source of truth. The Lovable project
-"Formjoe Friendly Forms" (id `a17ac56b-050f-4f79-ba6f-4d1f420ecf4e`, Kitchen59 workspace)
+"Formjoe" (id `a17ac56b-050f-4f79-ba6f-4d1f420ecf4e`, Kitchen59 workspace)
 hosts it on Lovable's TanStack Start template with Lovable Cloud.
 
 ## How code gets into Lovable
@@ -21,6 +21,11 @@ The repo is laid out as an overlay on Lovable's template. To import a commit, th
 - Kitchen59 catalog loaded from `db/seed/kitchen59.rows.json`.
 - `LOVABLE_API_KEY` enabled (AI gateway).
 
+## Live
+- Published at https://formjoe.lovable.app (client flow: `/kitchen59`, staff: `/app`, API: `/fn/api/v1`, MCP: `/fn/mcp`).
+- Synced commit `3575878` (Lovable commit `b2f45b8`): 51 tests and the build pass in Lovable. A live smoke test
+  ran a real AI brief: it extracted the conference, theatre setup and catering, and the Green Room came first.
+
 ## Still to do
 - [ ] Secrets: `RESEND_API_KEY`, `EMAIL_FROM` (e.g. `Kitchen59 Events <events@formjoe.com>`), `APP_URL`.
 - [ ] Sign up at `/app/login`, then make yourself owner:
@@ -28,7 +33,7 @@ The repo is laid out as an overlay on Lovable's template. To import a commit, th
 - [ ] Settings: notify, kitchen and ops emails.
 - [ ] Setup assistant: "Fill in every missing Bulgarian translation", then re-add the drinks list.
 - [ ] Re-upload photos (they still point at the legacy project's storage).
-- [ ] Publish, then move formjoe.com from the legacy project.
+- [ ] Move formjoe.com from the legacy project.
 
 ## Local development
     bun install
