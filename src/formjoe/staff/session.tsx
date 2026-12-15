@@ -69,7 +69,12 @@ export function useCatalog() {
       supabase.from('tenants').select('*').eq('id', tenant.id).single(),
       ...CATALOG_TABLES.map((name) => supabase.from(name).select('*').eq('tenant_id', tenant.id)),
     ])
-    const rows = Object.fromEntries(CATALOG_TABLES.map((n, i) => [n, res[i].data ?? []])) as Record<CatalogTable, Record<string, unknown>[]>
+    if (!t) {
+      setTenantRow(null)
+      setCatalog(null)
+      return
+    }
+    const rows = Object.fromEntries(CATALOG_TABLES.map((n, i) => [n, res[i].data ?? []])) as unknown as Record<CatalogTable, Record<string, unknown>[]>
     setTenantRow(t)
     setCatalog(catalogFromRows(t, rows))
   }, [tenant])

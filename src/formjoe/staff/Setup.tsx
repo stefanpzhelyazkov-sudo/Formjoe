@@ -58,7 +58,7 @@ export function Setup() {
 
   useEffect(() => {
     if (!tenant) return
-    supabase.from('setup_messages').select('*').eq('tenant_id', tenant.id).order('id').limit(100).then(({ data }) => setMsgs((data as Msg[]) ?? []))
+    supabase.from('setup_messages').select('*').eq('tenant_id', tenant.id).order('id').limit(100).then(({ data }) => setMsgs((data as unknown as Msg[]) ?? []))
   }, [tenant])
   useEffect(() => {
     end.current?.scrollIntoView({ behavior: 'smooth' })

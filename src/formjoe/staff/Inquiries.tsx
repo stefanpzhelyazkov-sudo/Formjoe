@@ -40,7 +40,7 @@ export function Inquiries() {
     if (!tenant) return
     let q = supabase.from('inquiries').select('id,status,first_name,last_name,company,email,event_date,guests,source,created_at,current_offer_version,is_preview,offers(totals,version)').eq('tenant_id', tenant.id).order('created_at', { ascending: false }).limit(200)
     const f = FILTERS.find((x) => x[0] === filter)![2]
-    if (f) q = q.in('status', f as unknown as string[])
+    if (f) q = q.in('status', f)
     if (!showPreviews) q = q.eq('is_preview', false)
     const { data } = await q
     setRows((data as Row[]) ?? [])

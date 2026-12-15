@@ -20,6 +20,7 @@ export function Onboarding() {
     nav('/app/setup')
   }
   const accept = async () => {
+    if (!invite) return
     const { data, error } = await supabase.rpc('accept_invite', { p_token: invite })
     if (error) return setErr(error.message)
     await refreshTenants()

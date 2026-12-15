@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { categoryToRow, eventTypeToRow, extraToRow, itemToRow, menuToRow, policyToRow, roomToRow, setupStyleToRow, spaceToRows } from '@domain/db.ts'
+import { categoryToRow, eventTypeToRow, extraToRow, itemToRow, menuToRow, policyToRow, roomToRow, setupStyleToRow, spaceToRows, type CatalogTable } from '@domain/db.ts'
 import { tx } from '@domain/i18n.ts'
+import type { TablesInsert } from '@/integrations/supabase/types'
 import { split } from '@domain/money.ts'
 import type { Catalog, EventType, Extra, FnbCategory, FnbItem, Policy, PresetMenu, Price, RoomType, SetupStyle, Space } from '@domain/types.ts'
 import { money } from '../lib/format'
@@ -153,7 +154,7 @@ function FnbTab({ catalog, onEdit }: { catalog: Catalog; onEdit: (e: { kind: str
 
 // ─────────────────────────────── Editors ───────────────────────────────
 
-const TABLE: Record<string, string> = { category: 'fnb_categories', item: 'fnb_items', menu: 'preset_menus', space: 'spaces', extra: 'extras', room: 'room_types', event_type: 'event_types', setup_style: 'setup_styles', policy: 'policies' }
+const TABLE: Record<string, Exclude<CatalogTable, 'space_setups'>> = { category: 'fnb_categories', item: 'fnb_items', menu: 'preset_menus', space: 'spaces', extra: 'extras', room: 'room_types', event_type: 'event_types', setup_style: 'setup_styles', policy: 'policies' }
 
 function Editor({ catalog, kind, initial, onClose }: { catalog: Catalog; kind: string; initial: unknown; onClose: () => void }) {
   // deno-lint-ignore no-explicit-any
@@ -178,11 +179,11 @@ function Editor({ catalog, kind, initial, onClose }: { catalog: Catalog; kind: s
         const { space, setups } = spaceToRows(sp)
         await must(supabase.from('spaces').upsert(space))
         await must(supabase.from('space_setups').delete().eq('space_id', sp.id))
-        if (setups.length) await must(supabase.from('space_setups').insert(setups))
+        if (setups.length) await must(supabase.from('space_setups').insert(setups as TablesInsert<'space_setups'>[]))
       } else {
         const row =
           kind === 'category' ? categoryToRow(v) : kind === 'item' ? itemToRow(v, tid) : kind === 'menu' ? menuToRow(v, tid) : kind === 'extra' ? extraToRow(v) : kind === 'room' ? roomToRow(v) : kind === 'event_type' ? eventTypeToRow(v) : kind === 'setup_style' ? setupStyleToRow({ ...v, key: v.key || n(v.name).toLowerCase().replace(/[^a-z0-9]+/g, '_') }, tid) : policyToRow(v)
-        await must(supabase.from(TABLE[kind]).upsert(row))
+        await must(supabase.from(TABLE[kind]!).upsert(row as never))
       }
       onClose()
     } catch (e) {
@@ -194,7 +195,7 @@ function Editor({ catalog, kind, initial, onClose }: { catalog: Catalog; kind: s
   const remove = async () => {
     if (!confirm('Delete this permanently?')) return
     try {
-      await must(supabase.from(TABLE[kind]).delete().eq('id', v.id))
+      await must(supabase.from(TABLE[kind]!).delete().eq('id', v.id))
       onClose()
     } catch (e) {
       setErr((e as Error).message)
