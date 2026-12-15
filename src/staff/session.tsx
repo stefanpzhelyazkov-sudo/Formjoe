@@ -1,0 +1,80 @@
+import { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import type { Session } from '@supabase/supabase-js'
+import { CATALOG_TABLES, catalogFromRows, type CatalogTable } from '@domain/db.ts'
+import type { Catalog } from '@domain/types.ts'
+import { supabase } from '../lib/supabase'
+
+export interface TenantRef {
+  id: string
+  slug: string
+  name: string
+  role: 'owner' | 'manager' | 'sales'
+}
+
+interface Ctx {
+  session: Session | null
+  tenants: TenantRef[]
+  tenant: TenantRef | null
+  setTenant: (id: string) => void
+  refreshTenants: () => Promise<void>
+  ready: boolean
+}
+
+const SessionCtx = createContext<Ctx>({ session: null, tenants: [], tenant: null, setTenant: () => {}, refreshTenants: async () => {}, ready: false })
+export const useSession = () => useContext(SessionCtx)
+
+export function SessionProvider({ children }: { children: React.ReactNode }) {
+  const [session, setSession] = useState<Session | null>(null)
+  const [tenants, setTenants] = useState<TenantRef[]>([])
+  const [current, setCurrent] = useState<string | null>(() => {
+    try { return localStorage.getItem('formjoe:tenant') } catch { return null }
+  })
+  const [ready, setReady] = useState(false)
+
+  const refreshTenants = useCallback(async () => {
+    const { data } = await supabase.rpc('my_tenants')
+    setTenants((data as TenantRef[]) ?? [])
+  }, [])
+
+  useEffect(() => {
+    supabase.auth.getSession().then(async ({ data }) => {
+      setSession(data.session)
+      if (data.session) await refreshTenants()
+      setReady(true)
+    })
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
+      setSession(s)
+      if (s) refreshTenants()
+      else setTenants([])
+    })
+    return () => sub.subscription.unsubscribe()
+  }, [refreshTenants])
+
+  const tenant = tenants.find((t) => t.id === current) ?? tenants[0] ?? null
+  const setTenant = (id: string) => {
+    setCurrent(id)
+    try { localStorage.setItem('formjoe:tenant', id) } catch { /* ignore */ }
+  }
+  return <SessionCtx.Provider value={{ session, tenants, tenant, setTenant, refreshTenants, ready }}>{children}</SessionCtx.Provider>
+}
+
+/** The current tenant's full catalog, read through RLS. */
+export function useCatalog() {
+  const { tenant } = useSession()
+  const [catalog, setCatalog] = useState<Catalog | null>(null)
+  const [tenantRow, setTenantRow] = useState<Record<string, unknown> | null>(null)
+  const load = useCallback(async () => {
+    if (!tenant) return
+    const [{ data: t }, ...res] = await Promise.all([
+      supabase.from('tenants').select('*').eq('id', tenant.id).single(),
+      ...CATALOG_TABLES.map((name) => supabase.from(name).select('*').eq('tenant_id', tenant.id)),
+    ])
+    const rows = Object.fromEntries(CATALOG_TABLES.map((n, i) => [n, res[i].data ?? []])) as Record<CatalogTable, Record<string, unknown>[]>
+    setTenantRow(t)
+    setCatalog(catalogFromRows(t, rows))
+  }, [tenant])
+  useEffect(() => {
+    load()
+  }, [load])
+  return { catalog, tenantRow, reload: load }
+}

@@ -1,0 +1,517 @@
+import { useMemo, useState } from 'react'
+import type { FlowAction, FlowState, SpaceCandidate } from '@domain/flow.ts'
+import { extrasFor } from '@domain/flow.ts'
+import type { Catalog, FnbCategory, Id, PresetMenu } from '@domain/types.ts'
+import { split } from '@domain/money.ts'
+import { useT } from '../lib/i18n'
+import { money } from '../lib/format'
+
+type Act = (a: FlowAction) => void
+interface StepProps {
+  catalog: Catalog
+  flow: FlowState
+  act: Act
+  busy?: boolean
+}
+
+const gross = (p: { amount: number; includesVat: boolean; vatRate: number }) => split(p).gross
+
+// ─────────────────────────────── Basics ───────────────────────────────
+
+export function BasicsCard({ flow, act, busy }: StepProps) {
+  const { t } = useT()
+  const s = flow.selection
+  const [f, setF] = useState({
+    firstName: flow.contact?.firstName ?? '',
+    lastName: flow.contact?.lastName ?? '',
+    email: flow.contact?.email ?? '',
+    phone: flow.contact?.phone ?? '',
+    company: flow.contact?.company ?? '',
+    date: s.date,
+    startTime: s.startTime || '09:00',
+    endTime: s.endTime || '17:00',
+    guests: s.guests ? String(s.guests) : '',
+  })
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value })
+  const today = new Date().toISOString().slice(0, 10)
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault()
+    act({
+      type: 'set_basics',
+      contact: { firstName: f.firstName.trim(), lastName: f.lastName.trim(), email: f.email.trim(), phone: f.phone.trim() || undefined, company: f.company.trim() || undefined },
+      date: f.date,
+      startTime: f.startTime,
+      endTime: f.endTime,
+      guests: Number(f.guests),
+    })
+  }
+  return (
+    <form onSubmit={submit} className="card p-5 sm:p-6 grid grid-cols-2 gap-3 fade-in">
+      <input className="field" placeholder={t('firstName')} value={f.firstName} onChange={set('firstName')} autoComplete="given-name" required />
+      <input className="field" placeholder={t('lastName')} value={f.lastName} onChange={set('lastName')} autoComplete="family-name" required />
+      <input className="field col-span-2" type="email" placeholder={t('email')} value={f.email} onChange={set('email')} autoComplete="email" required />
+      <input className="field" placeholder={t('company')} value={f.company} onChange={set('company')} autoComplete="organization" />
+      <input className="field" placeholder={t('phone')} value={f.phone} onChange={set('phone')} autoComplete="tel" />
+      <label className="col-span-2 sm:col-span-1 text-xs text-soft">
+        {t('date')}
+        <input className="field mt-1" type="date" min={today} value={f.date} onChange={set('date')} required />
+      </label>
+      <label className="col-span-2 sm:col-span-1 text-xs text-soft">
+        {t('guests')}
+        <input className="field mt-1" type="number" min={1} max={5000} inputMode="numeric" value={f.guests} onChange={set('guests')} required />
+      </label>
+      <label className="text-xs text-soft">
+        {t('from')}
+        <input className="field mt-1" type="time" step={900} value={f.startTime} onChange={set('startTime')} required />
+      </label>
+      <label className="text-xs text-soft">
+        {t('to')}
+        <input className="field mt-1" type="time" step={900} value={f.endTime} onChange={set('endTime')} required />
+      </label>
+      <div className="col-span-2 flex justify-end pt-1">
+        <button className="btn btn-primary" disabled={busy}>{t('continue')} →</button>
+      </div>
+    </form>
+  )
+}
+
+// ─────────────────────────────── Brief ───────────────────────────────
+
+export function BriefCard({ onSend, busy }: { onSend: (text: string) => void; busy?: boolean }) {
+  const { t } = useT()
+  const [text, setText] = useState('')
+  return (
+    <div className="card p-4 sm:p-5 fade-in">
+      <textarea
+        className="field min-h-36 resize-y text-[15px] leading-relaxed"
+        placeholder={t('briefPlaceholder')}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && text.trim()) onSend(text)
+        }}
+        autoFocus
+      />
+      <div className="flex justify-end mt-3">
+        <button className="btn btn-primary" disabled={busy || text.trim().length < 3} onClick={() => onSend(text)}>
+          {busy ? t('thinking') : t('send')} →
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// ─────────────────────────────── Space carousel ───────────────────────────────
+
+function Photos({ images, alt }: { images: string[]; alt: string }) {
+  const [i, setI] = useState(0)
+  const pics = images.length ? images.slice(0, 4) : []
+  if (!pics.length) return <div className="aspect-[4/3] bg-cream rounded-t-[17px]" />
+  return (
+    <div className="relative aspect-[4/3] overflow-hidden rounded-t-[17px] bg-cream group">
+      <img src={pics[i]} alt={alt} className="h-full w-full object-cover transition-opacity duration-300" loading="lazy" />
+      {pics.length > 1 && (
+        <div className="absolute bottom-2 inset-x-0 flex justify-center gap-1.5">
+          {pics.map((_, j) => (
+            <button key={j} aria-label={`Photo ${j + 1}`} onClick={() => setI(j)} className={`h-1.5 rounded-full transition-all ${j === i ? 'w-5 bg-white' : 'w-1.5 bg-white/60'}`} />
+          ))}
+        </div>
+      )}
+      {pics.length > 1 && (
+        <>
+          <button aria-label="Previous" onClick={() => setI((i - 1 + pics.length) % pics.length)} className="absolute left-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-white/80 opacity-0 group-hover:opacity-100 transition">‹</button>
+          <button aria-label="Next" onClick={() => setI((i + 1) % pics.length)} className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-white/80 opacity-0 group-hover:opacity-100 transition">›</button>
+        </>
+      )}
+    </div>
+  )
+}
+
+export function SpaceCarousel({ catalog, flow, act, busy, why }: StepProps & { why?: Record<string, string> }) {
+  const { t, l, locale } = useT()
+  const cands: SpaceCandidate[] = flow.candidates ?? []
+  return (
+    <div className="scroll-x -mx-4 px-4 flex gap-4 overflow-x-auto pb-2 fade-in">
+      {cands.map((c) => {
+        const sp = catalog.spaces.find((s) => s.id === c.spaceId)
+        if (!sp) return null
+        const setupName = l(catalog.setupStyles.find((s) => s.id === c.setupStyleId)?.name)
+        const chosen = flow.selection.spaceId === sp.id
+        return (
+          <article key={sp.id} className={`card shrink-0 w-[82%] sm:w-[300px] flex flex-col ${chosen ? 'ring-2 ring-ink' : ''}`}>
+            <Photos images={sp.images} alt={l(sp.name)} />
+            <div className="p-4 flex flex-col gap-2 flex-1">
+              <div className="flex items-baseline justify-between gap-2">
+                <h3 className="font-display text-xl leading-tight">{l(sp.name)}</h3>
+                {!c.fits && <span className="chip !bg-warn-soft !text-warn">{t('notAvailable')}</span>}
+              </div>
+              <p className="text-sm text-soft">
+                {setupName && `${setupName} · `}
+                {t('upTo')} {c.capacity}
+              </p>
+              {why?.[sp.id] && <p className="text-[15px] font-display italic text-ink/90 leading-snug">“{why[sp.id]}”</p>}
+              <ul className="text-sm space-y-1">
+                {c.reasons.slice(0, 3).map((r, i) => (
+                  <li key={i} className="flex gap-2"><span className="text-ok">✓</span>{l(r)}</li>
+                ))}
+                {c.problems.slice(0, 2).map((r, i) => (
+                  <li key={`p${i}`} className="flex gap-2 text-warn"><span>!</span>{l(r)}</li>
+                ))}
+              </ul>
+              <div className="mt-auto pt-3 flex items-center justify-between">
+                <span className="text-sm text-soft">{t('from_')} <span className="text-ink font-medium">{money(c.estimateGross, catalog.tenant.currency, locale)}</span></span>
+                <button className="btn btn-primary !py-2" disabled={busy} onClick={() => act({ type: 'choose_space', spaceId: sp.id })}>
+                  {chosen ? t('chosen') : t('choose')}
+                </button>
+              </div>
+            </div>
+          </article>
+        )
+      })}
+    </div>
+  )
+}
+
+// ─────────────────────────────── Setup ───────────────────────────────
+
+export function SetupPicker({ catalog, flow, act, busy }: StepProps) {
+  const { t, l } = useT()
+  const sp = catalog.spaces.find((s) => s.id === flow.selection.spaceId)
+  if (!sp) return null
+  return (
+    <div className="fade-in">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        {sp.setups.map((x) => {
+          const st = catalog.setupStyles.find((s) => s.id === x.setupStyleId)
+          const on = flow.selection.setupStyleId === x.setupStyleId
+          const tooSmall = x.capacity < flow.selection.guests
+          return (
+            <button
+              key={x.setupStyleId}
+              disabled={busy}
+              onClick={() => act({ type: 'choose_setup', setupStyleId: x.setupStyleId })}
+              className={`card overflow-hidden text-left transition ${on ? 'ring-2 ring-ink' : 'hover:border-sand'} ${tooSmall ? 'opacity-60' : ''}`}
+            >
+              {x.imageUrl ? <img src={x.imageUrl} alt="" className="aspect-[4/3] w-full object-cover" loading="lazy" /> : <div className="aspect-[4/3] bg-cream" />}
+              <div className="p-3">
+                <div className="font-medium">{l(st?.name)}</div>
+                <div className={`text-sm ${tooSmall ? 'text-bad' : 'text-soft'}`}>{t('upTo')} {x.capacity}</div>
+              </div>
+            </button>
+          )
+        })}
+      </div>
+      <div className="flex justify-end mt-4">
+        <button className="btn btn-primary" disabled={busy || !flow.selection.setupStyleId} onClick={() => act({ type: 'continue' })}>{t('continue')} →</button>
+      </div>
+    </div>
+  )
+}
+
+// ─────────────────────────────── F&B ───────────────────────────────
+
+function Qty({ value, onChange, min = 0 }: { value: number; onChange: (n: number) => void; min?: number }) {
+  return (
+    <div className="inline-flex items-center rounded-full border border-line bg-white">
+      <button aria-label="−" className="h-8 w-8 rounded-full hover:bg-cream" onClick={() => onChange(Math.max(0, value - 1))}>−</button>
+      <input
+        className="w-12 text-center outline-none bg-transparent tabular-nums"
+        inputMode="numeric"
+        value={value || ''}
+        placeholder="0"
+        onChange={(e) => onChange(Math.max(0, Number(e.target.value.replace(/\D/g, '')) || 0))}
+      />
+      <button aria-label="+" className="h-8 w-8 rounded-full hover:bg-cream" onClick={() => onChange(value === 0 && min ? min : value + 1)}>+</button>
+    </div>
+  )
+}
+
+function MenuCard({ menu, cat, flow, act, catalog }: { menu: PresetMenu; cat: FnbCategory; flow: FlowState; act: Act; catalog: Catalog }) {
+  const { t, l, locale } = useT()
+  const sel = flow.selection.menus?.find((m) => m.menuId === menu.id)
+  const byDish = cat.presentation === 'build_your_own' && menu.courses.some((c) => c.dishes.some((d) => d.price))
+  const [dishes, setDishes] = useState<Record<string, Id>>(() => {
+    const o: Record<string, Id> = {}
+    for (const c of menu.courses) {
+      const pick = c.dishes.find((d) => sel?.dishIds?.includes(d.id))
+      if (pick) o[c.id] = pick.id
+    }
+    return o
+  })
+  const qty = sel?.qty ?? 0
+  const unit = byDish
+    ? menu.courses.reduce((s, c) => s + (c.dishes.find((d) => d.id === dishes[c.id])?.price ? gross(c.dishes.find((d) => d.id === dishes[c.id])!.price!) : 0), 0)
+    : gross(menu.price)
+  const update = (q: number, d = dishes) => act({ type: 'set_menu', menuId: menu.id, qty: q, dishIds: byDish ? Object.values(d) : undefined })
+  return (
+    <div className={`rounded-2xl border p-4 ${qty ? 'border-ink bg-white' : 'border-line bg-white/60'}`}>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <div className="font-medium">{l(menu.name)} {menu.promoLabel && <span className="chip ml-1">{l(menu.promoLabel)}</span>}</div>
+          {l(menu.description) && <p className="text-sm text-soft mt-1 whitespace-pre-line line-clamp-4">{l(menu.description)}</p>}
+          {menu.includes.length > 0 && (
+            <p className="text-sm text-soft mt-1">{menu.includes.map((i) => `${i.qty}× ${l(catalog.fnbItems.find((x) => x.id === i.itemId)?.name)}`).join(', ')}</p>
+          )}
+        </div>
+        <div className="text-right shrink-0">
+          {unit > 0 && <div className="font-medium tabular-nums">{money(unit, catalog.tenant.currency, locale)}</div>}
+          <div className="text-xs text-soft">{menu.pricing === 'per_person' ? t('perPerson') : t('perPack')}</div>
+        </div>
+      </div>
+      {byDish && (
+        <div className="mt-3 space-y-3">
+          <div className="text-xs uppercase tracking-wide text-mute">{t('dishPick')}</div>
+          {menu.courses.map((c) => (
+            <div key={c.id}>
+              <div className="text-sm font-medium mb-1">{l(c.name)}</div>
+              <div className="flex flex-wrap gap-2">
+                {c.dishes.map((d) => {
+                  const on = dishes[c.id] === d.id
+                  return (
+                    <button
+                      key={d.id}
+                      onClick={() => {
+                        const next = { ...dishes, [c.id]: d.id }
+                        setDishes(next)
+                        if (qty) update(qty, next)
+                      }}
+                      className={`text-left text-sm rounded-xl border px-3 py-2 max-w-full ${on ? 'border-ink bg-cream' : 'border-line hover:bg-cream/60'}`}
+                    >
+                      {l(d.name)}
+                      {d.dietary.length > 0 && <span className="ml-1 text-ok text-xs">{d.dietary.join(' · ')}</span>}
+                      {d.price && <span className="ml-2 text-soft tabular-nums">{money(gross(d.price), catalog.tenant.currency, locale)}</span>}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="mt-3 flex items-center justify-between">
+        <span className="text-sm text-soft">{menu.pricing === 'per_person' ? t('servings') : ''}{menu.minPeople ? ` · ${t('min')} ${menu.minPeople}` : ''}</span>
+        {qty ? (
+          <Qty value={qty} onChange={(n) => update(n)} />
+        ) : (
+          <button
+            className="btn btn-ghost !py-1.5"
+            onClick={() => update(menu.pricing === 'per_person' ? Math.max(flow.selection.guests, menu.minPeople ?? 0) : 1)}
+          >
+            {t('add')}
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+export function FnbPicker({ catalog, flow, act, busy }: StepProps) {
+  const { t, l, locale } = useT()
+  const cats = (flow.fnbCategoryIds ?? []).map((id) => catalog.fnbCategories.find((c) => c.id === id)!).filter(Boolean)
+  const wanted = new Set(flow.brief?.fnbCategoryIds ?? [])
+  const [open, setOpen] = useState<Set<Id>>(() => new Set(cats.filter((c) => wanted.has(c.id)).map((c) => c.id).concat(cats.length && !wanted.size ? [cats[0].id] : [])))
+  const toggle = (id: Id) => setOpen((o) => (o.has(id) ? new Set([...o].filter((x) => x !== id)) : new Set([...o, id])))
+  const countIn = (id: Id) =>
+    (flow.selection.items ?? []).filter((i) => catalog.fnbItems.find((x) => x.id === i.itemId)?.categoryId === id).length +
+    (flow.selection.menus ?? []).filter((m) => catalog.presetMenus.find((x) => x.id === m.menuId)?.categoryId === id).length
+  return (
+    <div className="space-y-3 fade-in">
+      {cats.map((cat) => {
+        const items = catalog.fnbItems.filter((i) => i.categoryId === cat.id)
+        const menus = catalog.presetMenus.filter((m) => m.categoryId === cat.id)
+        const n = countIn(cat.id)
+        return (
+          <section key={cat.id} className="card overflow-hidden">
+            <button className="w-full flex items-center justify-between px-5 py-4 text-left" onClick={() => toggle(cat.id)}>
+              <span className="flex items-center gap-3">
+                <span className="text-xl" aria-hidden>{cat.icon}</span>
+                <span>
+                  <span className="font-display text-lg">{l(cat.name)}</span>
+                  {cat.minQtyPerItem ? <span className="ml-2 text-xs text-soft">{t('min')} {cat.minQtyPerItem} / {t('each')}</span> : null}
+                </span>
+              </span>
+              <span className="flex items-center gap-2">
+                {n > 0 && <span className="chip !bg-ink !text-paper">{n}</span>}
+                <span className={`transition ${open.has(cat.id) ? 'rotate-180' : ''}`}>⌄</span>
+              </span>
+            </button>
+            {open.has(cat.id) && (
+              <div className="px-5 pb-5 space-y-3">
+                {cat.note && l(cat.note) && <p className="text-sm text-soft bg-cream rounded-xl p-3">{l(cat.note)}</p>}
+                {menus.map((m) => <MenuCard key={m.id} menu={m} cat={cat} flow={flow} act={act} catalog={catalog} />)}
+                {items.length > 0 && (
+                  <ul className="divide-y divide-line">
+                    {items.map((it) => {
+                      const q = flow.selection.items?.find((x) => x.itemId === it.id)?.qty ?? 0
+                      const below = q > 0 && cat.minQtyPerItem && q < cat.minQtyPerItem
+                      return (
+                        <li key={it.id} className="py-3 flex items-center gap-3">
+                          {it.imageUrl && <img src={it.imageUrl} alt="" className="h-12 w-12 rounded-xl object-cover" loading="lazy" />}
+                          <div className="flex-1 min-w-0">
+                            <div className="text-[15px]">{l(it.name)}{it.serving && <span className="text-soft"> · {it.serving}</span>}</div>
+                            <div className="text-sm text-soft tabular-nums">
+                              {money(gross(it.price), catalog.tenant.currency, locale)} / {it.unit === 'portion' ? (locale === 'bg' ? 'порция' : 'portion') : t('each')}
+                              {it.dietary.length > 0 && <span className="ml-2 text-ok">{it.dietary.join(' · ')}</span>}
+                            </div>
+                            {below && <div className="text-xs text-bad">{t('min')} {cat.minQtyPerItem}</div>}
+                          </div>
+                          <Qty value={q} min={cat.minQtyPerItem} onChange={(n) => act({ type: 'set_item', itemId: it.id, qty: n })} />
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+              </div>
+            )}
+          </section>
+        )
+      })}
+      <div className="flex justify-end">
+        <button className="btn btn-primary" disabled={busy} onClick={() => act({ type: 'continue' })}>{t('continue')} →</button>
+      </div>
+    </div>
+  )
+}
+
+// ─────────────────────────────── Extras ───────────────────────────────
+
+export function ExtrasPicker({ catalog, flow, act, busy }: StepProps) {
+  const { t, l, locale } = useT()
+  const list = extrasFor(catalog, flow.selection.spaceId)
+  const space = catalog.spaces.find((s) => s.id === flow.selection.spaceId)
+  return (
+    <div className="fade-in">
+      <ul className="card divide-y divide-line">
+        {list.map((x) => {
+          const sel = flow.selection.extras?.find((e) => e.extraId === x.id)
+          const free = !!space && x.complimentaryInSpaceIds.includes(space.id)
+          const price = sel?.optionId ? x.options.find((o) => o.id === sel.optionId)?.price ?? x.price : x.options[0]?.price ?? x.price
+          return (
+            <li key={x.id} className="px-5 py-4 flex items-center gap-3">
+              <div className="flex-1">
+                <div className="text-[15px]">{l(x.name)}</div>
+                <div className="text-sm text-soft">{free ? <span className="text-ok">{t('included')}</span> : money(gross(price), catalog.tenant.currency, locale)}</div>
+                {x.options.length > 1 && (
+                  <div className="flex flex-wrap gap-2 mt-2">
+                    {x.options.map((o) => (
+                      <button key={o.id} onClick={() => act({ type: 'set_extra', extraId: x.id, qty: sel?.qty || 1, optionId: o.id })} className={`text-sm rounded-full border px-3 py-1 ${sel?.optionId === o.id ? 'border-ink bg-cream' : 'border-line'}`}>
+                        {l(o.name)} · {money(gross(o.price), catalog.tenant.currency, locale)}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              {x.maxQty > 1 ? (
+                <Qty value={sel?.qty ?? 0} onChange={(n) => act({ type: 'set_extra', extraId: x.id, qty: Math.min(n, x.maxQty), optionId: sel?.optionId })} />
+              ) : (
+                <button className={`btn !py-1.5 ${sel ? 'btn-primary' : 'btn-ghost'}`} onClick={() => act({ type: 'set_extra', extraId: x.id, qty: sel ? 0 : 1 })}>
+                  {sel ? '✓' : t('add')}
+                </button>
+              )}
+            </li>
+          )
+        })}
+        {space?.overtime && (
+          <li className="px-5 py-4 flex items-center gap-3">
+            <div className="flex-1">
+              <div className="text-[15px]">{t('overtime')}</div>
+              <div className="text-sm text-soft">{money(gross(space.overtime.feePerHour), catalog.tenant.currency, locale)} / h · max {space.overtime.maxHours}</div>
+            </div>
+            <Qty value={flow.selection.overtimeHours ?? 0} onChange={(n) => act({ type: 'set_overtime', hours: n })} />
+          </li>
+        )}
+      </ul>
+      <div className="flex justify-end mt-4">
+        <button className="btn btn-primary" disabled={busy} onClick={() => act({ type: 'continue' })}>{t('continue')} →</button>
+      </div>
+    </div>
+  )
+}
+
+// ─────────────────────────────── Rooms ───────────────────────────────
+
+export function RoomsPicker({ catalog, flow, act, busy }: StepProps) {
+  const { t, l, locale } = useT()
+  const rooms = flow.selection.rooms ?? []
+  const nightsDefault = rooms[0]?.nights ?? 1
+  const [nights, setNights] = useState(nightsDefault)
+  const get = (id: Id, occ: 'single' | 'double') => rooms.find((r) => r.roomTypeId === id && r.occupancy === occ)
+  const setRoom = (id: Id, occ: 'single' | 'double', n: number, breakfast?: boolean) => {
+    const rest = rooms.filter((r) => !(r.roomTypeId === id && r.occupancy === occ))
+    const cur = get(id, occ)
+    act({ type: 'set_rooms', rooms: n > 0 ? [...rest, { roomTypeId: id, occupancy: occ, rooms: n, nights, breakfast: breakfast ?? cur?.breakfast ?? false }] : rest })
+  }
+  const setAllNights = (n: number) => {
+    setNights(n)
+    act({ type: 'set_rooms', rooms: rooms.map((r) => ({ ...r, nights: Math.max(1, n) })) })
+  }
+  return (
+    <div className="fade-in space-y-3">
+      <div className="card px-5 py-3 flex items-center justify-between">
+        <span>{t('nights')}</span>
+        <Qty value={nights} onChange={(n) => setAllNights(Math.max(1, n))} />
+      </div>
+      {catalog.roomTypes.map((r) => (
+        <div key={r.id} className="card overflow-hidden sm:flex">
+          {r.images[0] && <img src={r.images[0]} alt="" className="sm:w-44 aspect-[4/3] sm:aspect-auto object-cover" loading="lazy" />}
+          <div className="p-4 flex-1 space-y-3">
+            <div>
+              <div className="font-display text-lg">{l(r.name)}</div>
+              <div className="text-sm text-soft line-clamp-2">{l(r.amenities)}</div>
+            </div>
+            {(['single', 'double'] as const).map((occ) => {
+              const cur = get(r.id, occ)
+              const p = occ === 'single' ? r.priceSingle : r.priceDouble
+              const rack = occ === 'single' ? r.rackSingle : r.rackDouble
+              return (
+                <div key={occ} className="flex items-center gap-3">
+                  <div className="flex-1 text-sm">
+                    {t(occ)} · <span className="tabular-nums">{money(gross(p), catalog.tenant.currency, locale)}</span>
+                    {rack && <span className="ml-1 text-mute line-through tabular-nums">{money(gross(rack), catalog.tenant.currency, locale)}</span>}
+                    {r.breakfastPerPerson && cur && (
+                      <label className="ml-3 inline-flex items-center gap-1 text-soft">
+                        <input type="checkbox" checked={!!cur.breakfast} onChange={(e) => setRoom(r.id, occ, cur.rooms, e.target.checked)} /> {t('breakfast')}
+                      </label>
+                    )}
+                  </div>
+                  <Qty value={cur?.rooms ?? 0} onChange={(n) => setRoom(r.id, occ, n)} />
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      ))}
+      <div className="flex justify-end gap-2">
+        {!rooms.length && <button className="btn btn-ghost" disabled={busy} onClick={() => act({ type: 'continue' })}>{t('noThanks')}</button>}
+        {rooms.length > 0 && <button className="btn btn-primary" disabled={busy} onClick={() => act({ type: 'continue' })}>{t('continue')} →</button>}
+      </div>
+    </div>
+  )
+}
+
+// ─────────────────────────────── Review ───────────────────────────────
+
+export function ReviewCard({ issues, onSubmit, busy, preview }: { issues: { message: string }[]; onSubmit: (note: string) => void; busy?: boolean; preview?: boolean }) {
+  const { t } = useT()
+  const [note, setNote] = useState('')
+  const blocked = issues.length > 0
+  return (
+    <div className="card p-5 space-y-4 fade-in">
+      {blocked && (
+        <div className="rounded-xl bg-warn-soft text-warn p-3 text-sm">
+          <div className="font-medium mb-1">{t('fixFirst')}</div>
+          <ul className="list-disc ml-5">{issues.map((i, k) => <li key={k}>{i.message}</li>)}</ul>
+        </div>
+      )}
+      <textarea className="field min-h-24" placeholder={t('noteForTeam')} value={note} onChange={(e) => setNote(e.target.value)} />
+      {preview && <p className="text-xs text-soft">{t('preview')}</p>}
+      <div className="flex justify-end">
+        <button className="btn btn-primary" disabled={busy || blocked} onClick={() => onSubmit(note)}>{t('submit')} →</button>
+      </div>
+    </div>
+  )
+}
+
+export function useStepOrder() {
+  return useMemo(() => ['basics', 'brief', 'space', 'setup', 'fnb', 'extras', 'rooms', 'review'] as const, [])
+}
