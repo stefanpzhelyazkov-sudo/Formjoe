@@ -36,6 +36,11 @@ describe('brief extraction (heuristic fallback)', () => {
   })
 })
 
+it('does not confuse "seated"/"style" with a long descriptive setup name', () => {
+  const b = extractBriefHeuristic(catalog, 'A conference with presentations, theatre style, and a seated lunch.')
+  expect(catalog.setupStyles.find((s) => s.id === b.setupStyleId)?.key).toBe('theater')
+})
+
 describe('space matching', () => {
   it('puts the room that fits a 20-person daytime conference first, with reasons', () => {
     const brief = extractBriefHeuristic(catalog, 'conference with coffee breaks')

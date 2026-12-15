@@ -1,0 +1,211 @@
+/**
+ * Local, dependency-free stack for end-to-end testing without Supabase/Docker:
+ *  - an in-memory PostgREST subset at /rest/v1 (enough for supabase-js as used here),
+ *  - stub auth at /auth/v1/user (any JWT whose payload has `sub`),
+ *  - the real edge-function handlers at /functions/v1/<name>/…,
+ *  - seeded with the Kitchen59 catalog.
+ * RLS is NOT emulated — this is for flow/UI testing only; RLS is tested against Postgres.
+ *
+ * Usage: node scripts/dev-stack.ts  (port 8787)
+ *        then: VITE_SUPABASE_URL=http://localhost:8787 VITE_SUPABASE_PUBLISHABLE_KEY=dev npx vite
+ */
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import { randomBytes, randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import type { Catalog } from '../supabase/functions/_shared/domain/types.ts'
+import { categoryToRow, eventTypeToRow, extraToRow, itemToRow, menuToRow, policyToRow, roomToRow, setupStyleToRow, spaceToRows } from '../supabase/functions/_shared/domain/db.ts'
+
+const PORT = Number(process.env.PORT ?? 8787)
+process.env.SUPABASE_URL = `http://localhost:${PORT}`
+process.env.SUPABASE_SERVICE_ROLE_KEY = 'dev-service'
+process.env.SUPABASE_ANON_KEY = 'dev'
+process.env.APP_URL = process.env.APP_URL ?? 'http://localhost:5173'
+
+type Row = Record<string, unknown>
+const T: Record<string, Row[]> = {}
+const tbl = (n: string) => (T[n] ??= [])
+
+// ── seed ──
+const c: Catalog = JSON.parse(readFileSync('supabase/seed/kitchen59.catalog.json', 'utf8'))
+const tid = c.tenant.id
+tbl('tenants').push({ id: tid, slug: c.tenant.slug, name: c.tenant.name, currency: 'EUR', locales: ['en', 'bg'], default_locale: 'en', timezone: 'Europe/Sofia', vat: c.tenant.vat, branding: {}, embed_origins: [], notify_emails: ['events@kitchen59.test'], kitchen_emails: ['kitchen@kitchen59.test'], ops_emails: ['ops@kitchen59.test'], plan: 'trial' })
+for (const s of c.setupStyles) tbl('setup_styles').push(setupStyleToRow(s, tid))
+c.eventTypes.forEach((e, i) => tbl('event_types').push(eventTypeToRow(e, i)))
+for (const s of c.spaces) {
+  const { space, setups } = spaceToRows(s)
+  tbl('spaces').push(space)
+  tbl('space_setups').push(...setups)
+}
+for (const x of c.fnbCategories) tbl('fnb_categories').push(categoryToRow(x))
+for (const x of c.fnbItems) tbl('fnb_items').push(itemToRow(x, tid))
+for (const x of c.presetMenus) tbl('preset_menus').push(menuToRow(x, tid))
+for (const x of c.extras) tbl('extras').push(extraToRow(x))
+for (const x of c.roomTypes) tbl('room_types').push(roomToRow(x))
+for (const x of c.policies) tbl('policies').push(policyToRow(x))
+const DEV_USER = '11111111-1111-1111-1111-111111111111'
+tbl('tenant_members').push({ tenant_id: tid, user_id: DEV_USER, role: 'owner' })
+
+const now = () => new Date().toISOString()
+let seq = 1
+const DEFAULTS: Record<string, () => Row> = {
+  inquiries: () => ({ id: randomUUID(), token: randomBytes(18).toString('hex'), status: 'draft', source: 'link', locale: 'en', flow: {}, selection: {}, is_preview: false, created_at: now(), updated_at: now() }),
+  offers: () => ({ id: randomUUID(), created_at: now(), created_by: 'engine' }),
+  inquiry_messages: () => ({ id: seq++, created_at: now() }),
+  setup_messages: () => ({ id: seq++, created_at: now(), attachments: [] }),
+  tenant_invites: () => ({ id: randomUUID(), token: randomBytes(24).toString('hex'), created_at: now() }),
+  api_keys: () => ({ id: randomUUID(), created_at: now(), scopes: ['catalog:read', 'inquiries:write'] }),
+}
+const PK: Record<string, string[]> = { space_setups: ['space_id', 'setup_style_id'], tenant_members: ['tenant_id', 'user_id'] }
+
+// ── PostgREST subset ──
+function parseVal(v: string): unknown {
+  if (v === 'null') return null
+  if (v === 'true') return true
+  if (v === 'false') return false
+  return v
+}
+function matches(row: Row, params: URLSearchParams): boolean {
+  for (const [k, raw] of params) {
+    if (['select', 'order', 'limit', 'offset', 'on_conflict', 'columns'].includes(k)) continue
+    const [op, ...rest] = raw.split('.')
+    const val = rest.join('.')
+    const cell = row[k]
+    if (op === 'eq' && String(cell) !== val) return false
+    if (op === 'neq' && String(cell) === val) return false
+    if (op === 'is' && cell !== parseVal(val) && !(val === 'null' && cell === undefined)) return false
+    if (op === 'in') {
+      const list = val.replace(/^\(|\)$/g, '').split(',').map((s) => s.replace(/^"|"$/g, ''))
+      if (!list.includes(String(cell))) return false
+    }
+  }
+  return true
+}
+function project(table: string, row: Row, select: string | null): Row {
+  if (!select || select === '*') return row
+  const out: Row = {}
+  const embeds = [...select.matchAll(/(\w+)\(([^)]*)\)/g)]
+  const plain = select.replace(/\w+\([^)]*\)/g, '').split(',').map((s) => s.trim()).filter(Boolean)
+  for (const p of plain) out[p] = p === '*' ? undefined : row[p]
+  if (plain.includes('*')) Object.assign(out, row)
+  for (const [, rel, cols] of embeds) {
+    const fk = `${table.replace(/s$/, '')}_id`
+    out[rel] = tbl(rel).filter((r) => r[fk] === row.id).map((r) => project(rel, r, cols))
+  }
+  return out
+}
+function sortRows(rows: Row[], order: string | null) {
+  if (!order) return rows
+  const [col, dir] = order.split('.')
+  return [...rows].sort((a, b) => ((a[col] as never) > (b[col] as never) ? 1 : -1) * (dir === 'desc' ? -1 : 1))
+}
+
+async function readBody(req: IncomingMessage): Promise<string> {
+  const chunks: Buffer[] = []
+  for await (const ch of req) chunks.push(ch as Buffer)
+  return Buffer.concat(chunks).toString('utf8')
+}
+
+function send(res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) {
+  res.writeHead(status, { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*', ...headers })
+  res.end(body === undefined ? '' : JSON.stringify(body))
+}
+
+async function rest(req: IncomingMessage, res: ServerResponse, url: URL) {
+  const table = url.pathname.replace('/rest/v1/', '')
+  const single = (req.headers.accept ?? '').includes('vnd.pgrst.object')
+  const prefer = String(req.headers.prefer ?? '')
+  const params = url.searchParams
+  const reply = (rows: Row[]) => {
+    const proj = rows.map((r) => project(table, r, params.get('select')))
+    if (single) {
+      if (proj.length !== 1) return send(res, 406, { code: 'PGRST116', message: 'JSON object requested, multiple (or no) rows returned', details: `${proj.length} rows`, hint: null })
+      return send(res, 200, proj[0])
+    }
+    return send(res, 200, proj, { 'content-range': `0-${proj.length - 1}/*` })
+  }
+
+  if (table.startsWith('rpc/')) {
+    const fnName = table.slice(4)
+    if (fnName === 'my_tenants') return send(res, 200, tbl('tenants').map((t) => ({ id: t.id, slug: t.slug, name: t.name, role: 'owner' })))
+    if (fnName === 'create_api_key') {
+      const key = `fj_live_${randomBytes(24).toString('hex')}`
+      const { createHash } = await import('node:crypto')
+      tbl('api_keys').push({ ...DEFAULTS.api_keys(), tenant_id: tid, name: 'dev', prefix: key.slice(0, 14), key_hash: createHash('sha256').update(key).digest('hex') })
+      return send(res, 200, key)
+    }
+    return send(res, 404, { message: `rpc ${fnName} not stubbed` })
+  }
+
+  if (req.method === 'GET') {
+    let rows = sortRows(tbl(table).filter((r) => matches(r, params)), params.get('order'))
+    const limit = params.get('limit')
+    if (limit) rows = rows.slice(0, Number(limit))
+    return reply(rows)
+  }
+  if (req.method === 'POST') {
+    const body = JSON.parse((await readBody(req)) || '[]')
+    const input: Row[] = Array.isArray(body) ? body : [body]
+    const upsert = prefer.includes('resolution=merge-duplicates')
+    const keys = PK[table] ?? ['id']
+    const out: Row[] = []
+    for (const r of input) {
+      const existing = upsert ? tbl(table).find((x) => keys.every((k) => x[k] === r[k])) : undefined
+      if (existing) {
+        Object.assign(existing, r)
+        out.push(existing)
+      } else {
+        const row = { ...(DEFAULTS[table]?.() ?? {}), ...Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined)) }
+        tbl(table).push(row)
+        out.push(row)
+      }
+    }
+    return prefer.includes('return=representation') ? reply(out) : send(res, 201, undefined)
+  }
+  if (req.method === 'PATCH') {
+    const patch = JSON.parse((await readBody(req)) || '{}')
+    const rows = tbl(table).filter((r) => matches(r, params))
+    for (const r of rows) Object.assign(r, patch, table === 'inquiries' ? { updated_at: now() } : {})
+    return prefer.includes('return=representation') ? reply(rows) : send(res, 204, undefined)
+  }
+  if (req.method === 'DELETE') {
+    const keep = tbl(table).filter((r) => !matches(r, params))
+    T[table] = keep
+    return send(res, 204, undefined)
+  }
+  send(res, 405, { message: 'method' })
+}
+
+// ── functions ──
+const handlers: Record<string, (r: Request) => Promise<Response>> = {
+  public: (await import('../supabase/functions/public/handler.ts')).handler,
+  staff: (await import('../supabase/functions/staff/handler.ts')).handler,
+  api: (await import('../supabase/functions/api/handler.ts')).handler,
+  mcp: (await import('../supabase/functions/mcp/handler.ts')).handler,
+}
+
+createServer(async (req, res) => {
+  const url = new URL(req.url ?? '/', `http://localhost:${PORT}`)
+  try {
+    if (req.method === 'OPTIONS') return send(res, 204, undefined)
+    if (url.pathname.startsWith('/rest/v1/')) return await rest(req, res, url)
+    if (url.pathname === '/auth/v1/user') {
+      const jwt = String(req.headers.authorization ?? '').split('.')[1]
+      try {
+        const sub = JSON.parse(Buffer.from(jwt, 'base64url').toString()).sub
+        if (sub) return send(res, 200, { id: sub, aud: 'authenticated', role: 'authenticated', email: 'dev@formjoe.test' })
+      } catch { /* fallthrough */ }
+      return send(res, 401, { message: 'invalid token' })
+    }
+    const m = url.pathname.match(/^\/functions\/v1\/(\w+)/)
+    if (m && handlers[m[1]]) {
+      const body = ['GET', 'HEAD'].includes(req.method ?? 'GET') ? undefined : await readBody(req)
+      const r = await handlers[m[1]](new Request(url, { method: req.method, headers: req.headers as HeadersInit, body }))
+      res.writeHead(r.status, Object.fromEntries(r.headers))
+      return res.end(Buffer.from(await r.arrayBuffer()))
+    }
+    send(res, 404, { message: 'not found' })
+  } catch (e) {
+    console.error(e)
+    send(res, 500, { message: String(e) })
+  }
+}).listen(PORT, () => console.log(`dev stack on http://localhost:${PORT} (tenant ${c.tenant.slug}, dev user ${DEV_USER})`))

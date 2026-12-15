@@ -90,7 +90,7 @@ export function initialState(locale: Locale, prefill: Partial<Selection> = {}, s
 // ─────────────────────────────── Matching ───────────────────────────────
 
 const SETUP_HINTS: Record<string, RegExp> = {
-  theater: /conference|presentation|keynote|seminar|lecture|panel|summit|конференц|презентац|семинар|лекци/i,
+  theater: /theat(re|er)|conference|presentation|keynote|seminar|lecture|panel|summit|театрал|конференц|презентац|семинар|лекци/i,
   cocktail: /cocktail|reception|party|networking|mingle|standing|launch|коктейл|парти|прием|нетуъркинг/i,
   banquet: /dinner|banquet|gala|wedding|seated meal|вечеря|банкет|сватба|гала/i,
   boardroom: /board|meeting|interview|small team|среща|борд/i,
@@ -116,15 +116,19 @@ function nameMatches(text: string, name: Localized): boolean {
 /** Rule-based brief extraction; the fallback when no AI is configured, and a sanity floor when it is. */
 export function extractBriefHeuristic(catalog: Catalog, text: string): Brief {
   const eventType = catalog.eventTypes.find((e) => nameMatches(text, e.name))
-  let setupStyleId: Id | undefined = catalog.setupStyles.find((s) => nameMatches(text, s.name))?.id
-  if (!setupStyleId) {
-    for (const [key, re] of Object.entries(SETUP_HINTS)) {
-      const s = catalog.setupStyles.find((x) => x.key === key)
-      if (s && re.test(text)) {
-        setupStyleId = s.id
-        break
-      }
+  // Setups: explicit layout words first ("theatre", "cocktail"), then a short setup
+  // name mentioned as a whole word. Long descriptive names are too fuzzy to match.
+  let setupStyleId: Id | undefined
+  const textWords = new Set(words(text))
+  for (const [key, re] of Object.entries(SETUP_HINTS)) {
+    const s = catalog.setupStyles.find((x) => x.key === key)
+    if (s && (textWords.has(key) || re.test(text) || Object.values(s.name).some((n) => n && words(n).length <= 2 && words(n).every((w) => textWords.has(w))))) {
+      setupStyleId = s.id
+      break
     }
+  }
+  if (!setupStyleId) {
+    setupStyleId = catalog.setupStyles.find((s) => Object.values(s.name).some((n) => n && words(n).length <= 2 && words(n).every((w) => textWords.has(w))))?.id
   }
   const fnbCategoryIds = catalog.fnbCategories.filter((c) => nameMatches(text, c.name)).map((c) => c.id)
   const wantsRooms = /\b(room|rooms|stay|overnight|accommodation|hotel|nights?)\b|нощувк|стаи|настаняване|хотел/i.test(text)
@@ -214,10 +218,14 @@ export function matchSpaces(catalog: Catalog, sel: Selection, brief?: Brief): Sp
   return out.sort((a, b) => b.score - a.score)
 }
 
-/** Up to `n` best candidates; if nothing fits, the closest alternatives. */
+/**
+ * Up to `n` candidates: everything that fits first, then the closest near-misses
+ * (with their problems spelled out) so the client sees alternatives, not a dead end.
+ */
 export function shortlist(cands: SpaceCandidate[], n = 3): SpaceCandidate[] {
   const fitting = cands.filter((c) => c.fits)
-  return (fitting.length ? fitting : cands).slice(0, n)
+  const near = cands.filter((c) => !c.fits)
+  return [...fitting, ...near].slice(0, Math.max(n, Math.min(fitting.length, n)))
 }
 
 // ─────────────────────────────── Step logic ───────────────────────────────

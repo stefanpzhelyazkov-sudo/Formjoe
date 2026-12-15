@@ -7,8 +7,12 @@ export const CORS: Record<string, string> = {
 }
 
 export class HttpError extends Error {
-  constructor(public status: number, message: string, public code = 'error') {
+  status: number
+  code: string
+  constructor(status: number, message: string, code = 'error') {
     super(message)
+    this.status = status
+    this.code = code
   }
 }
 

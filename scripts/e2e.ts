@@ -1,0 +1,114 @@
+/**
+ * End-to-end check against a running stack (default: scripts/dev-stack.ts on :8787).
+ * Walks a client from link to submitted offer, then staff confirmation, then API + MCP.
+ * Usage: node scripts/e2e.ts [baseUrl]
+ */
+const BASE = process.argv[2] ?? 'http://localhost:8787'
+const F = `${BASE}/functions/v1`
+// A dev JWT for the seeded owner (dev-stack accepts any token with a `sub`).
+const JWT = `x.${Buffer.from(JSON.stringify({ sub: '11111111-1111-1111-1111-111111111111' })).toString('base64url')}.x`
+
+let failures = 0
+function check(label: string, ok: boolean, detail?: unknown) {
+  console.log(`${ok ? '✓' : '✗'} ${label}${!ok && detail !== undefined ? ` — ${JSON.stringify(detail).slice(0, 300)}` : ''}`)
+  if (!ok) failures++
+}
+
+async function call(path: string, body?: unknown, headers: Record<string, string> = {}) {
+  const r = await fetch(`${F}/${path}`, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', ...headers }, body: body ? JSON.stringify(body) : undefined })
+  return { status: r.status, data: await r.json().catch(() => null) }
+}
+
+const { data: start } = await call('public/venue/kitchen59/start', { locale: 'en' })
+const T = start.token
+check('public link starts an inquiry', typeof T === 'string' && T.length >= 20)
+
+const turn = (payload: unknown) => call(`public/inquiry/${T}/turn`, payload)
+
+let r = await turn({ action: { type: 'set_basics', contact: { firstName: 'Maria', lastName: 'Ivanova', email: 'maria@acme.bg', company: 'Acme' }, date: '2027-03-12', startTime: '09:30', endTime: '17:00', guests: 24 } })
+check('basics → brief', r.data.flow.step === 'brief', r.data)
+
+r = await turn({ message: 'A one-day conference with presentations, theatre style, coffee breaks, pastries and a seated lunch. Two vegetarians.' })
+check('brief → space shortlist', r.data.flow.step === 'space' && r.data.flow.candidates.length >= 2, r.data.flow.candidates?.length)
+check('best match is the Green Room', r.data.flow.candidates[0].spaceId === 'v_1774878922902', r.data.flow.candidates.map((c: { spaceId: string }) => c.spaceId))
+
+const bad = await turn({ action: { type: 'choose_space', spaceId: 'v_1793111250360' } })
+check('unconfigured space is refused', bad.status === 422 && !!bad.data.error)
+
+r = await turn({ action: { type: 'choose_space', spaceId: 'v_1774878922902' } })
+check('setup pre-selected from the brief (theatre)', r.data.flow.selection.setupStyleId === 'setup_theater', r.data.flow.selection)
+r = await turn({ action: { type: 'continue' } })
+check('setup → fnb, brief categories first', r.data.flow.step === 'fnb' && r.data.flow.fnbCategoryIds[0] === 'coffeeBreaks', r.data.flow.fnbCategoryIds)
+
+r = await turn({ action: { type: 'set_menu', menuId: 'cc1', qty: 24 } })
+r = await turn({ action: { type: 'set_item', itemId: 'cb_1789549567031', qty: 24 } })
+r = await turn({ action: { type: 'set_item', itemId: 'cb_1791200453933', qty: 5 } })
+check('below-minimum item is flagged', r.data.quote.issues.some((i: { code: string }) => i.code === 'below_min_qty'))
+r = await turn({ action: { type: 'set_item', itemId: 'cb_1791200453933', qty: 0 } })
+r = await turn({ action: { type: 'set_menu', menuId: 'cat_mu3vdpmds8od_1789549186549_0', qty: 25, dishIds: ['d_1789549186549_0_1_2', 'd_1789549186549_0_2_4', 'd_1789549186549_0_3_3'] } })
+r = await turn({ message: 'We are actually 25 people' })
+check('free text "25 people" updates the guest count (rule-based fallback)', r.data.flow.selection.guests === 25, r.data.flow.selection.guests)
+r = await turn({ action: { type: 'continue' } })
+check('fnb → extras', r.data.flow.step === 'extras', r.data.flow.step)
+r = await turn({ action: { type: 'set_extra', extraId: 'svc_1774869021462', qty: 1 } })
+r = await turn({ action: { type: 'set_extra', extraId: 'svc_1774869010306', qty: 1 } })
+check('smart flipchart is free in the Green Room', r.data.quote.lines.some((l: { ref: string; complimentary?: boolean }) => l.ref === 'svc_1774869021462' && l.complimentary))
+r = await turn({ action: { type: 'continue' } })
+check('extras → rooms', r.data.flow.step === 'rooms', r.data.flow.step)
+r = await turn({ action: { type: 'set_rooms', rooms: [{ roomTypeId: 'r1', occupancy: 'single', rooms: 3, nights: 1, breakfast: true }] } })
+r = await turn({ action: { type: 'continue' } })
+check('rooms → review with no blocking issues', r.data.flow.step === 'review' && r.data.quote.issues.length === 0, r.data.quote.issues)
+check('VAT split 20% + 9%', r.data.quote.totals.byVatRate.map((b: { rate: number }) => b.rate).join() === '20,9', r.data.quote.totals)
+const gross = r.data.quote.totals.gross
+
+const sub = await call(`public/inquiry/${T}/submit`, { note: 'Please seat the speakers in the front row.' })
+check('submit freezes offer v1', sub.status === 200 && sub.data.offerVersion === 1 && sub.data.totals.gross === gross, sub.data)
+const again = await call(`public/inquiry/${T}/submit`, {})
+check('double submit is refused (no duplicate emails)', again.status === 409)
+const locked = await turn({ action: { type: 'set_guests', guests: 30 } })
+check('submitted inquiry is locked for the client', locked.status === 409)
+
+const offer = await call(`public/offer/${T}`)
+check('offer document renders', offer.status === 200 && offer.data.html.includes('Total incl. VAT') && offer.data.html.includes('Green Room'))
+const offerBg = await call(`public/offer/${T}?lang=bg`)
+check('offer renders in Bulgarian', offerBg.data.html.includes('Общо с ДДС'))
+
+// Staff
+const auth = { authorization: `Bearer ${JWT}` }
+const noAuth = await call('staff/inquiries/x/status', { action: 'confirm' })
+check('staff endpoints require sign-in', noAuth.status === 401)
+const list = await fetch(`${BASE}/rest/v1/inquiries?select=id,status&token=eq.${T}`).then((x) => x.json())
+const id = list[0].id
+const conf = await call(`staff/inquiries/${id}/status`, { action: 'confirm' }, auth)
+check('staff confirms → status confirmed (sheets sent)', conf.data?.inquiry?.status === 'confirmed', conf.data)
+const link = await call('staff/links', { tenantId: 't_kitchen59', firstName: 'Ivan', lastName: 'Petrov', email: 'ivan@x.bg', guests: 60, date: '2027-05-20', startTime: '18:00', endTime: '23:00', scope: ['basics', 'fnb'], spaceId: 'v_1774966243624' }, auth)
+check('staff creates a scoped client link', link.status === 201 && link.data.url.includes('/kitchen59/i/'), link.data)
+const scoped = await call(`public/inquiry/${link.data.token}`)
+check('scoped link prefills client details', scoped.data.flow.contact?.firstName === 'Ivan' && scoped.data.flow.selection.spaceId === 'v_1774966243624', scoped.data.flow)
+const prev = await call('staff/preview', { tenantId: 't_kitchen59' }, auth)
+check('test-as-client creates a preview inquiry', !!prev.data?.token)
+
+// API + MCP
+const key = await fetch(`${BASE}/rest/v1/rpc/create_api_key`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).then((x) => x.json())
+const H = { 'x-api-key': key }
+const unauth = await call('api/v1/catalog')
+check('API requires a key', unauth.status === 401)
+const cat = await call('api/v1/catalog', undefined, H)
+check('API catalog lists active spaces only', cat.data.spaces.length === 5, cat.data.spaces?.length)
+const q = await call('api/v1/quote', { date: '2026-10-30', startTime: '18:00', endTime: '22:30', guests: 100, spaceId: 'v_1774966243624', setupStyleId: 'setup_cocktail' }, H)
+check('API quote applies Friday minimum drink spend', q.data.lines.some((l: { ref: string }) => l.ref.endsWith(':min_drinks')), q.data)
+const inq = await call('api/v1/inquiries', { firstName: 'Ana', lastName: 'K', email: 'ana@x.bg', guests: 40 }, H)
+check('API creates inquiry with client link', inq.status === 201 && inq.data.clientUrl.includes('/i/'), inq.data)
+
+const mcp = (m: unknown) => call('mcp', m, { authorization: `Bearer ${key}` })
+const init = await mcp({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'e2e', version: '1' } } })
+check('MCP initialize', init.data.result?.serverInfo?.name === 'formjoe', init.data)
+const tools = await mcp({ jsonrpc: '2.0', id: 2, method: 'tools/list' })
+check('MCP lists 5 tools', tools.data.result?.tools?.length === 5)
+const search = await mcp({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'search_spaces', arguments: { date: '2027-03-12', startTime: '10:00', endTime: '16:00', guests: 60 } } })
+check('MCP search_spaces returns fitting spaces', search.data.result?.structuredContent?.[0]?.fits === true, search.data.result?.structuredContent?.[0])
+const note = await mcp({ jsonrpc: '2.0', method: 'notifications/initialized' })
+check('MCP notification → 202', note.status === 202)
+
+console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed')
+process.exit(failures ? 1 : 0)
