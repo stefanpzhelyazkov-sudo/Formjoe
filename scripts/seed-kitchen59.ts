@@ -14,6 +14,7 @@ const { catalog, warnings } = importLegacyConfig(legacy, {
   locales: ['en', 'bg'],
   defaultLocale: 'en',
   timezone: 'Europe/Sofia',
+  vat: { standard: 20, accommodation: 9 },
   branding: {},
 })
 

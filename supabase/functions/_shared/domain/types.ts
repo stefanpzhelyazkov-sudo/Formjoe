@@ -37,6 +37,8 @@ export interface Tenant {
   locales: Locale[]
   defaultLocale: Locale
   timezone: string // IANA, e.g. Europe/Sofia — weekday pricing is evaluated here
+  /** VAT policy in percent. Kitchen59 / Bulgaria: standard 20, accommodation 9 (breakfast is standard). */
+  vat: { standard: number; accommodation: number }
   branding: {
     logoUrl?: string
     accentColor?: string

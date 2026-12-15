@@ -10,6 +10,10 @@
     ],
     "defaultLocale": "en",
     "timezone": "Europe/Sofia",
+    "vat": {
+      "standard": 20,
+      "accommodation": 9
+    },
     "branding": {}
   },
   "spaces": [
@@ -1642,7 +1646,7 @@
       "price": {
         "amount": 2000,
         "vatRate": 20,
-        "includesVat": true
+        "includesVat": false
       },
       "courses": [],
       "includes": [
@@ -1703,7 +1707,7 @@
       "price": {
         "amount": 1000,
         "vatRate": 20,
-        "includesVat": true
+        "includesVat": false
       },
       "courses": [],
       "includes": [
@@ -2705,27 +2709,27 @@
       "priceSingle": {
         "amount": 7900,
         "vatRate": 9,
-        "includesVat": true
+        "includesVat": false
       },
       "priceDouble": {
         "amount": 7900,
         "vatRate": 9,
-        "includesVat": true
+        "includesVat": false
       },
       "rackSingle": {
         "amount": 9085,
         "vatRate": 9,
-        "includesVat": true
+        "includesVat": false
       },
       "rackDouble": {
         "amount": 9085,
         "vatRate": 9,
-        "includesVat": true
+        "includesVat": false
       },
       "breakfastPerPerson": {
         "amount": 1300,
         "vatRate": 20,
-        "includesVat": true
+        "includesVat": false
       },
       "sort": 0
     },
@@ -2749,27 +2753,27 @@
       "priceSingle": {
         "amount": 7900,
         "vatRate": 9,
-        "includesVat": true
+        "includesVat": false
       },
       "priceDouble": {
         "amount": 7900,
         "vatRate": 9,
-        "includesVat": true
+        "includesVat": false
       },
       "rackSingle": {
         "amount": 9085,
         "vatRate": 9,
-        "includesVat": true
+        "includesVat": false
       },
       "rackDouble": {
         "amount": 9085,
         "vatRate": 9,
-        "includesVat": true
+        "includesVat": false
       },
       "breakfastPerPerson": {
         "amount": 1300,
         "vatRate": 20,
-        "includesVat": true
+        "includesVat": false
       },
       "sort": 1
     },
@@ -2793,27 +2797,27 @@
       "priceSingle": {
         "amount": 9800,
         "vatRate": 9,
-        "includesVat": true
+        "includesVat": false
       },
       "priceDouble": {
         "amount": 9800,
         "vatRate": 9,
-        "includesVat": true
+        "includesVat": false
       },
       "rackSingle": {
         "amount": 11270,
         "vatRate": 9,
-        "includesVat": true
+        "includesVat": false
       },
       "rackDouble": {
         "amount": 11270,
         "vatRate": 9,
-        "includesVat": true
+        "includesVat": false
       },
       "breakfastPerPerson": {
         "amount": 1300,
         "vatRate": 20,
-        "includesVat": true
+        "includesVat": false
       },
       "sort": 2
     },
@@ -2837,27 +2841,27 @@
       "priceSingle": {
         "amount": 10000,
         "vatRate": 9,
-        "includesVat": true
+        "includesVat": false
       },
       "priceDouble": {
         "amount": 10000,
         "vatRate": 9,
-        "includesVat": true
+        "includesVat": false
       },
       "rackSingle": {
         "amount": 12000,
         "vatRate": 9,
-        "includesVat": true
+        "includesVat": false
       },
       "rackDouble": {
         "amount": 12000,
         "vatRate": 9,
-        "includesVat": true
+        "includesVat": false
       },
       "breakfastPerPerson": {
         "amount": 1300,
         "vatRate": 20,
-        "includesVat": true
+        "includesVat": false
       },
       "sort": 3
     }

@@ -41,6 +41,7 @@ create table public.tenants (
   locales text[] not null default array['en','bg'],
   default_locale text not null default 'en',
   timezone text not null default 'Europe/Sofia',
+  vat jsonb not null default '{"standard": 20, "accommodation": 9}',
   branding jsonb not null default '{}',
   -- Embed: which origins may frame the public flow (CSP frame-ancestors).
   embed_origins text[] not null default '{}',

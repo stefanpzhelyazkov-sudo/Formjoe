@@ -19,6 +19,7 @@ const { catalog, warnings } = importLegacyConfig(config, {
   locales: ['en', 'bg'],
   defaultLocale: 'en',
   timezone: 'Europe/Sofia',
+  vat: { standard: 20, accommodation: 9 },
   branding: {},
 })
 for (const w of warnings) console.error('⚠', w)

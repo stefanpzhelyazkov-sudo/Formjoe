@@ -27,7 +27,7 @@ const t = c.tenant
 const out: string[] = ['begin;']
 out.push(upsert('tenants', {
   id: q(t.id), slug: q(t.slug), name: q(t.name), currency: q(t.currency), locales: q(t.locales),
-  default_locale: q(t.defaultLocale), timezone: q(t.timezone), branding: json(t.branding),
+  default_locale: q(t.defaultLocale), timezone: q(t.timezone), vat: json(t.vat), branding: json(t.branding),
 }))
 for (const s of c.setupStyles) out.push(upsert('setup_styles', { id: q(s.id), tenant_id: q(t.id), key: q(s.key), name: json(s.name) }))
 for (const p of c.policies) out.push(upsert('policies', { id: q(p.id), tenant_id: q(t.id), name: q(p.name), body: json(p.body), event_type_ids: q(p.eventTypeIds), deposit_percent: q(p.depositPercent) }))

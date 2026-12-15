@@ -59,7 +59,7 @@ scripts/                     one-off tooling (legacy import, seed generation)
 ## Status
 
 - [x] Phase 1: foundation — domain types, multi-tenant schema and RLS, Kitchen59 legacy import
-- [ ] Phase 2: pricing engine — reproduces real past offers to the cent
+- [x] Phase 2: pricing engine — reproduces two real Kitchen59 offers line by line (Oct 2026)
 - [ ] Phase 3: venue setup assistant + catalog editor (conversational onboarding: upload menu/photos → AI proposes → venue confirms; "test as a client")
 - [ ] Phase 4: conversational client flow
 - [ ] Phase 5: offer, PDF, emails, kitchen/ops sheets

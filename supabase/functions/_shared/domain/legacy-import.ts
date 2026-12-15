@@ -100,15 +100,6 @@ function mapCategoryKind(legacyKind: string): LegacyKind {
   }
 }
 
-export interface ImportOptions {
-  /**
-   * Tenant VAT policy. The legacy app let every line carry its own (often wrong)
-   * rate; v2 enforces the venue's real rules. Kitchen59: everything 20%,
-   * accommodation 9%, breakfast 20%.
-   */
-  vat?: { standard: number; accommodation: number; breakfast: number }
-}
-
 /** Walk any value and set vatRate on every Price object found. */
 function forceVat<T>(value: T, rate: number): T {
   if (Array.isArray(value)) value.forEach((v) => forceVat(v, rate))
@@ -123,9 +114,10 @@ function forceVat<T>(value: T, rate: number): T {
 export function importLegacyConfig(
   config: Any,
   tenant: Tenant,
-  options: ImportOptions = {},
 ): ImportResult {
-  const vatPolicy = options.vat ?? { standard: 20, accommodation: 9, breakfast: 20 }
+  // The legacy app let every line carry its own (often wrong) VAT rate; v2 enforces
+  // the tenant's policy: standard rate everywhere, accommodation rate on rooms only.
+  const vatPolicy = tenant.vat
   const warnings: string[] = []
   const L = tenant.defaultLocale
   const tid = tenant.id
@@ -236,7 +228,8 @@ export function importLegacyConfig(
       arr(cat[menusKey]).forEach((m, i) => {
         const includes = arr(m.items).map((x: Any) => ({ itemId: str(x.biteId), qty: Number(x.qty) || 1 }))
         let price: Price
-        if (m.useCustomPrice) price = legacyPrice(m.customPrice, 'incl_20')
+        // Legacy custom pack prices were NET (verified against sent offers).
+        if (m.useCustomPrice) price = legacyPrice(m.customPrice, 'excl_20')
         else {
           // Sum of included items (gross). All bites share one VAT setting in practice.
           const items = includes.map((x) => ({ x, it: fnbItems.find((f) => f.id === x.itemId) }))
@@ -425,11 +418,12 @@ export function importLegacyConfig(
     name: loc(L, r.name),
     amenities: loc(L, r.amenities),
     images: arr<string>(r.images),
-    priceSingle: legacyPrice(r.priceSingle ?? r.price, 'incl_9'),
-    priceDouble: legacyPrice(r.priceDouble ?? r.price, 'incl_9'),
-    rackSingle: Number(r.originalPriceSingle) > 0 ? legacyPrice(r.originalPriceSingle, 'incl_9') : undefined,
-    rackDouble: Number(r.originalPriceDouble) > 0 ? legacyPrice(r.originalPriceDouble, 'incl_9') : undefined,
-    breakfastPerPerson: Number(r.breakfastPriceSingle) > 0 ? legacyPrice(r.breakfastPriceSingle, 'incl_20') : undefined,
+    // Legacy room and breakfast prices were NET (offers show €79 net + 9%).
+    priceSingle: legacyPrice(r.priceSingle ?? r.price, 'excl_9'),
+    priceDouble: legacyPrice(r.priceDouble ?? r.price, 'excl_9'),
+    rackSingle: Number(r.originalPriceSingle) > 0 ? legacyPrice(r.originalPriceSingle, 'excl_9') : undefined,
+    rackDouble: Number(r.originalPriceDouble) > 0 ? legacyPrice(r.originalPriceDouble, 'excl_9') : undefined,
+    breakfastPerPerson: Number(r.breakfastPriceSingle) > 0 ? legacyPrice(r.breakfastPriceSingle, 'excl_20') : undefined,
     sort: i,
   }))
 
@@ -438,7 +432,7 @@ export function importLegacyConfig(
   forceVat(nonRoom, vatPolicy.standard)
   for (const r of roomTypes) {
     forceVat([r.priceSingle, r.priceDouble, r.rackSingle, r.rackDouble], vatPolicy.accommodation)
-    forceVat(r.breakfastPerPerson, vatPolicy.breakfast)
+    forceVat(r.breakfastPerPerson, vatPolicy.standard)
   }
 
   return {

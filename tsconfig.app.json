@@ -23,5 +23,6 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src", "supabase/functions/_shared/domain"]
+  "include": ["src", "supabase/functions/_shared/domain"],
+  "exclude": ["**/__tests__/**", "**/*.test.ts"]
 }

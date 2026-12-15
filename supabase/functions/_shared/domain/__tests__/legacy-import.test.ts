@@ -11,6 +11,7 @@ const tenant: Tenant = {
   locales: ['en', 'bg'],
   defaultLocale: 'en',
   timezone: 'Europe/Sofia',
+  vat: { standard: 20, accommodation: 9 },
   branding: {},
 }
 
@@ -151,7 +152,7 @@ describe('importLegacyConfig', () => {
   it('imports items, drinks serving sizes, packs and coffee breaks', () => {
     expect(catalog.fnbItems.find((i) => i.id === 'd1')).toMatchObject({ serving: '50ml', price: { amount: 420, includesVat: true } })
     const packs = catalog.presetMenus.filter((m) => m.pricing === 'per_pack')
-    expect(packs.find((p) => p.id === 'cm_10')).toMatchObject({ price: { amount: 2000 }, promoLabel: { en: 'Package price' } })
+    expect(packs.find((p) => p.id === 'cm_10')).toMatchObject({ price: { amount: 2000, includesVat: false }, promoLabel: { en: 'Package price' } })
     expect(packs.find((p) => p.id === 'cm_sum')!.price.amount).toBe(580)
     expect(catalog.presetMenus.find((m) => m.id === 'cc1')).toMatchObject({ pricing: 'per_person', price: { amount: 450, vatRate: 20 } })
   })
@@ -171,7 +172,7 @@ describe('importLegacyConfig', () => {
   })
 
   it('enforces the VAT policy: 20% everywhere, rooms 9%, breakfast 20%', () => {
-    expect(catalog.roomTypes[0]).toMatchObject({ priceSingle: { amount: 7900, vatRate: 9 }, rackSingle: { amount: 9085, vatRate: 9 }, breakfastPerPerson: { amount: 1300, vatRate: 20 } })
+    expect(catalog.roomTypes[0]).toMatchObject({ priceSingle: { amount: 7900, vatRate: 9, includesVat: false }, rackSingle: { amount: 9085, vatRate: 9 }, breakfastPerPerson: { amount: 1300, vatRate: 20, includesVat: false } })
     const rates = new Set(JSON.stringify({ s: catalog.spaces, i: catalog.fnbItems, m: catalog.presetMenus, e: catalog.extras }).match(/"vatRate":\d+/g))
     expect([...rates]).toEqual(['"vatRate":20'])
   })
