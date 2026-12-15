@@ -1,0 +1,100 @@
+/**
+ * Venue setup assistant. Reads what the venue already has (menu PDFs, photos of
+ * printed cards, a website link, pasted price lists) and proposes a CatalogPatch.
+ * The patch is validated by domain/catalog-patch.ts and only applied after staff approve.
+ */
+import { aiEnabled, chatJson, type ChatMessage } from './ai.ts'
+import { applyPatch, type CatalogPatch, type PatchResult } from './domain/catalog-patch.ts'
+import { tx } from './domain/i18n.ts'
+import type { Catalog } from './domain/types.ts'
+
+export interface SetupAttachment {
+  kind: 'image' | 'pdf' | 'url' | 'text'
+  /** data: URL or https URL for image/pdf; the URL for url; raw text for text. */
+  value: string
+  name?: string
+}
+
+export interface SetupTurn {
+  reply: string
+  questions: string[]
+  patch: CatalogPatch | null
+  preview: Pick<PatchResult, 'applied' | 'errors'> | null
+}
+
+function digest(c: Catalog) {
+  const n = (x: Record<string, string | undefined>) => tx(x, c.tenant.defaultLocale)
+  const p = (x?: { amount: number; includesVat: boolean; vatRate: number }) => (x ? `${(x.amount / 100).toFixed(2)} ${x.includesVat ? 'gross' : 'net'} ${x.vatRate}%` : null)
+  return {
+    venue: c.tenant.name,
+    currency: c.tenant.currency,
+    vat: c.tenant.vat,
+    setupStyles: c.setupStyles.map((s) => ({ id: s.id, key: s.key, name: s.name })),
+    eventTypes: c.eventTypes.map((e) => ({ id: e.id, name: e.name, fnbCategoryIds: e.fnbCategoryIds })),
+    spaces: c.spaces.map((s) => ({ id: s.id, name: s.name, active: s.active, capacity: s.capacity, setups: s.setups.map((x) => `${x.setupStyleId}:${x.capacity}`), pricing: s.pricing.mode, fnbCategoryIds: s.fnbCategoryIds, eventTypeIds: s.eventTypeIds })),
+    fnbCategories: c.fnbCategories.map((f) => ({
+      id: f.id,
+      name: f.name,
+      presentation: f.presentation,
+      countsTowardMinDrinkSpend: f.countsTowardMinDrinkSpend,
+      items: c.fnbItems.filter((i) => i.categoryId === f.id).map((i) => ({ id: i.id, name: n(i.name), price: p(i.price) })),
+      menus: c.presetMenus.filter((m) => m.categoryId === f.id).map((m) => ({ id: m.id, name: n(m.name), pricing: m.pricing, price: p(m.price) })),
+    })),
+    extras: c.extras.map((x) => ({ id: x.id, name: n(x.name), price: p(x.price), spaceIds: x.spaceIds, complimentaryInSpaceIds: x.complimentaryInSpaceIds })),
+    rooms: c.roomTypes.map((r) => ({ id: r.id, name: n(r.name), single: p(r.priceSingle), double: p(r.priceDouble) })),
+  }
+}
+
+const SYSTEM = `You are the FormJoe setup assistant. You help a hotel or event venue build its event catalog from material they already have.
+Return JSON: {"reply": string, "questions": string[], "patch": {"summary": {"en": string, "bg": string}, "ops": Op[]} | null}.
+Op is one of:
+ {"op":"upsert_category","value":{"id"?, "name":{"en","bg"}, "presentation":"per_item"|"preset_menu"|"build_your_own", "countsTowardMinDrinkSpend"?: bool, "minQtyPerItem"?: int}}
+ {"op":"upsert_item","value":{"id"?, "categoryId", "name":{"en","bg"}, "description"?:{"en","bg"}, "price":{"eur":number,"vatIncluded":bool}, "unit":"piece"|"portion"|"person"|"bottle", "serving"?: "330ml", "dietary"?: ["vegetarian","vegan","gluten_free"]}}
+ {"op":"upsert_menu","value":{"id"?, "categoryId", "name":{...}, "pricing":"per_person"|"per_pack", "price":{"eur":number,"vatIncluded":bool}, "minPeople"?: int, "courses"?: [{"name":{...},"dishes":[{"name":{...},"price"?:{"eur":..}}]}]}}
+ {"op":"upsert_space","value":{"id"?, "name":{...}, "description"?:{...}, "setups":[{"setupStyleId","capacity"}], "pricing":{"mode":"flat","rent":{"eur":..}} | {"mode":"hourly","hourly":{"eur":..},"minimumCharge"?:{"eur":..}}, "availability"?:[{"from":"HH:MM","to":"HH:MM"}], "fnbCategoryIds"?: [], "eventTypeIds"?: []}}
+ {"op":"upsert_extra","value":{"id"?, "name":{...}, "price":{"eur":..}, "unit":"unit"|"event"|"hour"|"person", "maxQty": int, "spaceIds"?: [], "complimentaryInSpaceIds"?: []}}
+ {"op":"upsert_room","value":{"id"?, "name":{...}, "priceSingle":{"eur":..,"vatIncluded":bool}, "priceDouble":{...}, "breakfastPerPerson"?:{...}}}
+ {"op":"upsert_event_type","value":{"id"?, "name":{...}, "fnbCategoryIds": []}}
+ {"op":"upsert_setup_style","value":{"key", "name":{...}}}
+ {"op":"delete","entity":"category"|"item"|"menu"|"space"|"extra"|"room"|"event_type"|"setup_style","id"}
+Rules:
+- Nothing is a preset: categories, setups and event types are whatever the venue says. Reuse existing ids to update; omit id to create. A new item may reference a category created earlier in the same patch only if you give that category an explicit id (e.g. "cat_beer").
+- Always fill both "en" and "bg" names (translate faithfully; keep brand names).
+- Prices exactly as written in the source. Menus in this market usually show gross prices (vatIncluded true) unless the source says otherwise.
+- Ask in "questions" only about genuine ambiguities (e.g. per platter or per guest?) and leave those items out of the patch until answered.
+- If the user only asks a question, answer in "reply" and return "patch": null.
+- Keep "reply" short, in the user's language.`
+
+export async function setupTurn(c: Catalog, message: string, attachments: SetupAttachment[], history: { role: 'user' | 'assistant'; content: string }[]): Promise<SetupTurn> {
+  if (!aiEnabled()) {
+    return { reply: 'The setup assistant needs an AI key (LOVABLE_API_KEY or AI_API_KEY). You can still edit everything in the catalog editor.', questions: [], patch: null, preview: null }
+  }
+  const parts: Exclude<ChatMessage, { role: 'system' | 'assistant' }>['content'] = [{ type: 'text', text: JSON.stringify({ catalog: digest(c), request: message }) }]
+  for (const a of attachments.slice(0, 6)) {
+    if (a.kind === 'image' || a.kind === 'pdf') parts.push({ type: 'image_url', image_url: { url: a.value } })
+    else if (a.kind === 'text') parts.push({ type: 'text', text: `Attached ${a.name ?? 'text'}:\n${a.value.slice(0, 30000)}` })
+    else if (a.kind === 'url') parts.push({ type: 'text', text: `Content of ${a.value}:\n${await fetchText(a.value)}` })
+  }
+  const msgs: ChatMessage[] = [{ role: 'system', content: SYSTEM }, ...history.slice(-8).map((h) => ({ role: h.role, content: h.content }) as ChatMessage), { role: 'user', content: parts }]
+  const r = await chatJson<{ reply?: string; questions?: string[]; patch?: CatalogPatch | null }>(msgs, { timeoutMs: 90000, temperature: 0.1 })
+  if (!r) return { reply: "I couldn't read that. Try a clearer photo, a PDF, or paste the text.", questions: [], patch: null, preview: null }
+  const patch = r.patch && Array.isArray(r.patch.ops) && r.patch.ops.length ? r.patch : null
+  const preview = patch ? applyPatch(c, patch) : null
+  return { reply: r.reply ?? '', questions: (r.questions ?? []).slice(0, 8), patch, preview: preview ? { applied: preview.applied, errors: preview.errors } : null }
+}
+
+async function fetchText(url: string): Promise<string> {
+  try {
+    if (!/^https?:\/\//.test(url)) return ''
+    const res = await fetch(url, { headers: { 'user-agent': 'FormJoe-setup/1.0' } })
+    const t = await res.text()
+    return t
+      .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/&nbsp;/g, ' ')
+      .replace(/\s+/g, ' ')
+      .slice(0, 30000)
+  } catch {
+    return '(could not fetch the page)'
+  }
+}

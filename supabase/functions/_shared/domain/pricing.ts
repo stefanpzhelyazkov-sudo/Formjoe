@@ -46,6 +46,8 @@ export interface OfferLine {
   ref: string // catalog id the line came from (or a synthetic key)
   label: Localized
   detail?: Localized
+  /** F&B category id, for kitchen grouping. */
+  group?: Id
   qty: number
   unit: Cents // as entered (gross if includesVat)
   includesVat: boolean
@@ -235,7 +237,7 @@ export function priceSelection(catalog: Catalog, sel: Selection): PricedOffer {
       issues.push({ code: 'below_min_qty', ref: itemId, message: `Minimum ${cat.minQtyPerItem} of ${item.name[L]}.` })
     if (space && cat && !space.fnbCategoryIds.includes(cat.id))
       issues.push({ code: 'item_not_in_space', ref: itemId, message: `${cat.name[L]} is not served in ${space.name[L]}.` })
-    const l = line('fnb', itemId, item.name, qty, item.price, { detail: cat?.name })
+    const l = line('fnb', itemId, item.name, qty, item.price, { detail: cat?.name, group: cat?.id })
     if (cat?.countsTowardMinDrinkSpend) drinksNet += l.net
     lines.push(l)
   }
@@ -265,7 +267,7 @@ export function priceSelection(catalog: Catalog, sel: Selection): PricedOffer {
       unit = { ...basis, amount: chosen.reduce((s, d) => s + (d!.price?.amount ?? 0), 0) }
       detail = { [L]: chosen.map((d) => `${d!.course.name[L]}: ${d!.name[L]}`).join(' · ') }
     }
-    const l = line('fnb', menu.id, menu.name, qty, unit, { detail: detail ?? cat?.name })
+    const l = line('fnb', menu.id, menu.name, qty, unit, { detail: detail ?? cat?.name, group: cat?.id })
     if (cat?.countsTowardMinDrinkSpend) drinksNet += l.net
     lines.push(l)
   }
