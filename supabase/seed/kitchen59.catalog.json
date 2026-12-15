@@ -1,0 +1,2930 @@
+{
+  "tenant": {
+    "id": "t_kitchen59",
+    "slug": "kitchen59",
+    "name": "Kitchen59",
+    "currency": "EUR",
+    "locales": [
+      "en",
+      "bg"
+    ],
+    "defaultLocale": "en",
+    "timezone": "Europe/Sofia",
+    "branding": {}
+  },
+  "spaces": [
+    {
+      "id": "v_1774878922902",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "Green Room"
+      },
+      "description": {
+        "en": "Located on the ground floor of Kitchen59, our Green Room is the perfect setting for remote work, workshops, business meetings, employee trainings, team gatherings, or simply a productive day away from home or the office."
+      },
+      "capacity": 30,
+      "images": [
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/venues/1774942619954-p74r6q.jpg",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/venues/1774942621030-9apg60.jpg",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/venues/1774942621615-h335pp.jpg"
+      ],
+      "setups": [
+        {
+          "setupStyleId": "setup_boardroom",
+          "capacity": 16,
+          "imageUrl": "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/setups/1774942734865-3bjhr1.jpg"
+        },
+        {
+          "setupStyleId": "setup_theater",
+          "capacity": 30,
+          "imageUrl": "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/setups/1774942707676-kzq4jq.jpg"
+        },
+        {
+          "setupStyleId": "setup_u_shape",
+          "capacity": 12,
+          "imageUrl": "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/setups/1776767940631-7lyb7o.jpg"
+        },
+        {
+          "setupStyleId": "setup_banquet",
+          "capacity": 24,
+          "imageUrl": "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/setups/1774942745843-qpxv2t.jpg"
+        }
+      ],
+      "eventTypeIds": [
+        "et_1774873029578"
+      ],
+      "fnbCategoryIds": [
+        "coffeeBreaks",
+        "cat_mtlcaufb0cs0",
+        "cat_mu3v6l9yj1pi",
+        "cat_mu3vdpmds8od",
+        "cat_mu3vek0xx7yb"
+      ],
+      "availability": [
+        {
+          "from": "07:00",
+          "to": "23:00"
+        }
+      ],
+      "pricing": {
+        "mode": "hourly",
+        "hourly": {
+          "amount": 7000,
+          "vatRate": 20,
+          "includesVat": true
+        },
+        "discountTiers": [
+          {
+            "minHours": 4,
+            "percentOff": 8.33
+          },
+          {
+            "minHours": 8,
+            "percentOff": 20
+          }
+        ]
+      },
+      "addOnSpaces": [],
+      "exclusivity": "unspecified",
+      "tags": [],
+      "sort": 0,
+      "active": true
+    },
+    {
+      "id": "v_1774942863812",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "Vitosha Area - Part of Rooftop59"
+      },
+      "description": {
+        "en": "A vibrant, light-filled part of Rooftop59 with panoramic views of the iconic Vitosha Mountain. Perfect for networking events, cocktail receptions, or creative workshops, this zone combines modern design with a relaxed atmosphere. Whether you’re hosting a casual get-together or a stylish corporate gathering."
+      },
+      "capacity": 80,
+      "images": [
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/venues/1774943249294-qhvb81.jpg",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/venues/1774943251380-lr0g5u.jpg",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/venues/1774943254104-zykq3c.jpg"
+      ],
+      "setups": [
+        {
+          "setupStyleId": "setup_theater",
+          "capacity": 80,
+          "imageUrl": "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/setups/1774943166299-3befw9.jpg"
+        },
+        {
+          "setupStyleId": "setup_custom",
+          "capacity": 60,
+          "imageUrl": "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/setups/1783950206003-jk5erd.webp"
+        },
+        {
+          "setupStyleId": "setup_cocktail",
+          "capacity": 70,
+          "imageUrl": "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/setups/1783950195573-gjwdvk.webp"
+        },
+        {
+          "setupStyleId": "setup_banquet",
+          "capacity": 80,
+          "imageUrl": "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/setups/1783950181417-gm8k5d.webp"
+        },
+        {
+          "setupStyleId": "setup_layout_1783950219722",
+          "capacity": 80,
+          "imageUrl": "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/setups/1783950271201-hah6s7.webp"
+        }
+      ],
+      "eventTypeIds": [
+        "et_1774873029578"
+      ],
+      "fnbCategoryIds": [
+        "coffeeBreaks",
+        "cocktailBites",
+        "drinks",
+        "cat_mssr6lt53gsg",
+        "cat_mtcmyhuz155i",
+        "cat_mtlcaufb0cs0",
+        "cat_mu3v6l9yj1pi",
+        "cat_mu3vek0xx7yb",
+        "cat_mu3vdpmds8od"
+      ],
+      "availability": [
+        {
+          "from": "09:30",
+          "to": "18:00"
+        }
+      ],
+      "pricing": {
+        "mode": "hourly",
+        "hourly": {
+          "amount": 17000,
+          "vatRate": 20,
+          "includesVat": true
+        },
+        "minimumCharge": {
+          "amount": 55000,
+          "vatRate": 20,
+          "includesVat": true
+        },
+        "discountTiers": [
+          {
+            "minHours": 4,
+            "percentOff": 19.12
+          },
+          {
+            "minHours": 5,
+            "percentOff": 27.94
+          },
+          {
+            "minHours": 6,
+            "percentOff": 33.82
+          },
+          {
+            "minHours": 7,
+            "percentOff": 38.03
+          },
+          {
+            "minHours": 8,
+            "percentOff": 41.18
+          },
+          {
+            "minHours": 9,
+            "percentOff": 43.63
+          }
+        ]
+      },
+      "addOnSpaces": [],
+      "serviceFeePercent": 7,
+      "exclusivity": "shared",
+      "tags": [
+        "Non-exclusive"
+      ],
+      "sort": 1,
+      "active": true
+    },
+    {
+      "id": "v_1774943458465",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "Vitosha Area - Shared Access"
+      },
+      "description": {
+        "en": "The Vitosha Area is a flexible event space, perfect for team gatherings, casual meetups, and evening celebrations. With a mix of lounge and cocktail-style seating, easy access, and a warm, social atmosphere, it’s designed to bring people together in a relaxed yet vibrant setting."
+      },
+      "capacity": 60,
+      "images": [
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/venues/1774944302832-owoqnr.jpg",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/venues/1774944305081-tfef8b.jpg",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/venues/1774944306658-7d6m96.jpg"
+      ],
+      "setups": [
+        {
+          "setupStyleId": "setup_custom",
+          "capacity": 60,
+          "imageUrl": "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/setups/1783950511351-kgzxkc.webp"
+        }
+      ],
+      "eventTypeIds": [
+        "et_1774856516502"
+      ],
+      "fnbCategoryIds": [
+        "cocktailBites",
+        "drinks",
+        "cat_mssr6lt53gsg",
+        "cat_mtcmyhuz155i",
+        "cat_mu3vek0xx7yb"
+      ],
+      "availability": [
+        {
+          "from": "18:00",
+          "to": "00:00"
+        }
+      ],
+      "pricing": {
+        "mode": "flat",
+        "rent": {
+          "amount": 70000,
+          "vatRate": 20,
+          "includesVat": true
+        }
+      },
+      "weekdayRules": {
+        "0": {
+          "rent": {
+            "amount": 70000,
+            "vatRate": 20,
+            "includesVat": true
+          },
+          "minDrinkSpend": {
+            "amount": 83333,
+            "vatRate": 20,
+            "includesVat": false
+          }
+        },
+        "1": {
+          "rent": {
+            "amount": 70000,
+            "vatRate": 20,
+            "includesVat": true
+          },
+          "minDrinkSpend": {
+            "amount": 83333,
+            "vatRate": 20,
+            "includesVat": false
+          }
+        },
+        "2": {
+          "rent": {
+            "amount": 70000,
+            "vatRate": 20,
+            "includesVat": true
+          },
+          "minDrinkSpend": {
+            "amount": 83333,
+            "vatRate": 20,
+            "includesVat": false
+          }
+        },
+        "3": {
+          "rent": {
+            "amount": 70000,
+            "vatRate": 20,
+            "includesVat": true
+          },
+          "minDrinkSpend": {
+            "amount": 83333,
+            "vatRate": 20,
+            "includesVat": false
+          }
+        },
+        "4": {
+          "rent": {
+            "amount": 70000,
+            "vatRate": 20,
+            "includesVat": true
+          },
+          "minDrinkSpend": {
+            "amount": 83333,
+            "vatRate": 20,
+            "includesVat": false
+          }
+        },
+        "5": {
+          "rent": {
+            "amount": 70000,
+            "vatRate": 20,
+            "includesVat": true
+          },
+          "minDrinkSpend": {
+            "amount": 108333,
+            "vatRate": 20,
+            "includesVat": false
+          }
+        },
+        "6": {
+          "rent": {
+            "amount": 70000,
+            "vatRate": 20,
+            "includesVat": true
+          },
+          "minDrinkSpend": {
+            "amount": 108333,
+            "vatRate": 20,
+            "includesVat": false
+          }
+        }
+      },
+      "addOnSpaces": [],
+      "serviceFeePercent": 7,
+      "exclusivity": "shared",
+      "tags": [
+        "Shared Access"
+      ],
+      "sort": 2,
+      "active": true
+    },
+    {
+      "id": "v_1774966243624",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "Rooftop59 Bar - Exclusive"
+      },
+      "description": {
+        "en": "Rooftop59 is located on the top floor of Kitchen59! Divided by a fully stacked cocktail bar, the location is great for parties, corporate gatherings, personal celebrations or conference/workshop type of events."
+      },
+      "capacity": 200,
+      "images": [
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/venues/1774966379024-jrhqkl.jpg",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/venues/1783950581313-cc7a48.webp",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/venues/1783950582017-sym9mq.webp",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/venues/1783950601452-20v47p.webp",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/venues/1783950602520-jow66a.webp"
+      ],
+      "setups": [
+        {
+          "setupStyleId": "setup_cocktail",
+          "capacity": 200,
+          "imageUrl": "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/setups/1783950625844-fehfqq.webp"
+        },
+        {
+          "setupStyleId": "setup_layout_1784036591782",
+          "capacity": 200
+        }
+      ],
+      "eventTypeIds": [
+        "et_1774856516502",
+        "wedding"
+      ],
+      "fnbCategoryIds": [
+        "cocktailBites",
+        "drinks",
+        "cat_mssr6lt53gsg",
+        "cat_mtcmyhuz155i"
+      ],
+      "availability": [
+        {
+          "from": "18:00",
+          "to": "00:00"
+        }
+      ],
+      "overtime": {
+        "feePerHour": {
+          "amount": 12800,
+          "vatRate": 20,
+          "includesVat": true
+        },
+        "maxHours": 2
+      },
+      "pricing": {
+        "mode": "flat",
+        "rent": {
+          "amount": 140000,
+          "vatRate": 20,
+          "includesVat": true
+        }
+      },
+      "weekdayRules": {
+        "0": {
+          "rent": {
+            "amount": 140000,
+            "vatRate": 20,
+            "includesVat": true
+          },
+          "minDrinkSpend": {
+            "amount": 166667,
+            "vatRate": 20,
+            "includesVat": false
+          }
+        },
+        "1": {
+          "rent": {
+            "amount": 140000,
+            "vatRate": 20,
+            "includesVat": true
+          },
+          "minDrinkSpend": {
+            "amount": 166667,
+            "vatRate": 20,
+            "includesVat": false
+          }
+        },
+        "2": {
+          "rent": {
+            "amount": 140000,
+            "vatRate": 20,
+            "includesVat": true
+          },
+          "minDrinkSpend": {
+            "amount": 166667,
+            "vatRate": 20,
+            "includesVat": false
+          }
+        },
+        "3": {
+          "rent": {
+            "amount": 140000,
+            "vatRate": 20,
+            "includesVat": true
+          },
+          "minDrinkSpend": {
+            "amount": 166667,
+            "vatRate": 20,
+            "includesVat": false
+          }
+        },
+        "4": {
+          "rent": {
+            "amount": 140000,
+            "vatRate": 20,
+            "includesVat": true
+          },
+          "minDrinkSpend": {
+            "amount": 166667,
+            "vatRate": 20,
+            "includesVat": false
+          }
+        },
+        "5": {
+          "rent": {
+            "amount": 140000,
+            "vatRate": 20,
+            "includesVat": true
+          },
+          "minDrinkSpend": {
+            "amount": 216667,
+            "vatRate": 20,
+            "includesVat": false
+          }
+        },
+        "6": {
+          "rent": {
+            "amount": 140000,
+            "vatRate": 20,
+            "includesVat": true
+          },
+          "minDrinkSpend": {
+            "amount": 216667,
+            "vatRate": 20,
+            "includesVat": false
+          }
+        }
+      },
+      "addOnSpaces": [],
+      "serviceFeePercent": 7,
+      "exclusivity": "exclusive",
+      "tags": [
+        "exclusive"
+      ],
+      "sort": 3,
+      "active": true
+    },
+    {
+      "id": "v_1783952969998",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "Rooftop59 Bar - Entire Hall"
+      },
+      "description": {
+        "en": "Located on the top floor of Kitchen59, Rooftop59 is divided into two distinctive areas, both perfectly suited for daytime conferences and corporate events. The Vitosha Area features full technical equipment and flexible seating arrangements for presentations and workshops, while the Sofia Area provides an elegant setting with cocktail tables, ideal for coffee breaks, networking sessions, or welcome cocktails. Throughout your event, access to the venue will be restricted to external visitors, ensuring exclusive use for your group."
+      },
+      "capacity": 80,
+      "images": [
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/venues/1784037045022-nh88ok.webp",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/venues/1784037045746-5uev6a.webp",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/venues/1784037072408-90v1at.webp",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/venues/1784037079969-sfn8gj.webp",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/venues/1784037108387-3h753a.webp",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/venues/1785162377430-fhuoth.webp"
+      ],
+      "setups": [
+        {
+          "setupStyleId": "setup_theater",
+          "capacity": 80,
+          "imageUrl": "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/setups/1784036418165-6fzb9y.webp"
+        },
+        {
+          "setupStyleId": "setup_banquet",
+          "capacity": 50,
+          "imageUrl": "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/setups/1784036451627-q46yst.webp"
+        },
+        {
+          "setupStyleId": "setup_cocktail",
+          "capacity": 80,
+          "imageUrl": "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/setups/1784036552940-ti6kfk.webp"
+        },
+        {
+          "setupStyleId": "setup_layout_1783950219722",
+          "capacity": 40,
+          "imageUrl": "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/setups/1784036571418-vz9zeb.webp"
+        },
+        {
+          "setupStyleId": "setup_custom",
+          "capacity": 80,
+          "imageUrl": "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/setups/1784036586938-ktgj00.webp"
+        },
+        {
+          "setupStyleId": "setup_layout_1784036591782",
+          "capacity": 50,
+          "imageUrl": "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/setups/1784036779685-0zqsdh.webp"
+        }
+      ],
+      "eventTypeIds": [
+        "et_1774873029578"
+      ],
+      "fnbCategoryIds": [
+        "coffeeBreaks",
+        "cocktailBites",
+        "drinks",
+        "cat_mssr6lt53gsg",
+        "cat_mtlcaufb0cs0",
+        "cat_mu3v6l9yj1pi",
+        "cat_mu3vdpmds8od",
+        "cat_mu3vek0xx7yb"
+      ],
+      "availability": [
+        {
+          "from": "09:30",
+          "to": "18:00"
+        }
+      ],
+      "pricing": {
+        "mode": "flat",
+        "rent": {
+          "amount": 140000,
+          "vatRate": 20,
+          "includesVat": true
+        }
+      },
+      "addOnSpaces": [],
+      "serviceFeePercent": 7,
+      "exclusivity": "unspecified",
+      "tags": [],
+      "sort": 4,
+      "active": true
+    },
+    {
+      "id": "v_1793111250360",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "Talents Restaurant"
+      },
+      "description": {
+        "en": "As part of Kitchen59 Hotel, Talents is an integral part of the “live – learn – work” concept, bringing together hospitality, modern cuisine, and events in one seamless experience. The venue is ideal for corporate, private, and themed events, turning every gathering into a memorable culinary experience."
+      },
+      "capacity": 70,
+      "images": [
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/venues/1793111622826-fukljs.webp",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/venues/1793111623477-nf0d5o.webp",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/venues/1793111624203-jceqf7.webp",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/venues/1793111624869-ba1b66.webp",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/venues/1793111625615-d1xfb8.webp",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/venues/1793111629760-bse0cd.webp"
+      ],
+      "setups": [],
+      "eventTypeIds": [
+        "wedding",
+        "et_1774856516502",
+        "et_1774873029578"
+      ],
+      "fnbCategoryIds": [
+        "cat_mu3vek0xx7yb",
+        "cat_mu3vdpmds8od",
+        "cat_mtcmyhuz155i"
+      ],
+      "availability": [
+        {
+          "from": "12:00",
+          "to": "23:00"
+        }
+      ],
+      "pricing": {
+        "mode": "flat",
+        "rent": {
+          "amount": 0,
+          "vatRate": 20,
+          "includesVat": true
+        }
+      },
+      "addOnSpaces": [],
+      "serviceFeePercent": 7,
+      "exclusivity": "unspecified",
+      "tags": [],
+      "sort": 5,
+      "active": true
+    }
+  ],
+  "setupStyles": [
+    {
+      "id": "setup_banquet",
+      "key": "banquet",
+      "name": {
+        "en": "Group Work"
+      }
+    },
+    {
+      "id": "setup_boardroom",
+      "key": "boardroom",
+      "name": {
+        "en": "Boardroom"
+      }
+    },
+    {
+      "id": "setup_cocktail",
+      "key": "cocktail",
+      "name": {
+        "en": "Cocktail"
+      }
+    },
+    {
+      "id": "setup_custom",
+      "key": "custom",
+      "name": {
+        "en": "Mixed seating setup with high tables and lounge-style low seating"
+      }
+    },
+    {
+      "id": "setup_layout_1783950219722",
+      "key": "layout_1783950219722",
+      "name": {
+        "en": "Cabaret"
+      }
+    },
+    {
+      "id": "setup_layout_1784036591782",
+      "key": "layout_1784036591782",
+      "name": {
+        "en": "Round Tables (Extra Charge)"
+      }
+    },
+    {
+      "id": "setup_theater",
+      "key": "theater",
+      "name": {
+        "en": "Theatre"
+      }
+    },
+    {
+      "id": "setup_u_shape",
+      "key": "u_shape",
+      "name": {
+        "en": "U-shaped"
+      }
+    }
+  ],
+  "eventTypes": [
+    {
+      "id": "wedding",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "Wedding"
+      },
+      "icon": "💍",
+      "fnbCategoryIds": [
+        "cocktailBites",
+        "drinks",
+        "cat_mtcmyhuz155i",
+        "cat_mssr6lt53gsg",
+        "cat_mu3vdpmds8od",
+        "cat_mu3vek0xx7yb"
+      ],
+      "policyId": "pol_1776238285920"
+    },
+    {
+      "id": "et_1774856516502",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "Corporate Party"
+      },
+      "icon": "🎉",
+      "fnbCategoryIds": [
+        "cocktailBites",
+        "drinks",
+        "cat_mtcmyhuz155i",
+        "cat_mssr6lt53gsg"
+      ],
+      "policyId": "pol_1776238285920"
+    },
+    {
+      "id": "et_1774873029578",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "Conference"
+      },
+      "icon": "🎤",
+      "fnbCategoryIds": [
+        "coffeeBreaks",
+        "cocktailBites",
+        "cat_mtcmyhuz155i",
+        "cat_mssr6lt53gsg",
+        "cat_mtlcaufb0cs0",
+        "drinks",
+        "cat_mu3vdpmds8od",
+        "cat_mu3vek0xx7yb",
+        "cat_mu3v6l9yj1pi"
+      ],
+      "policyId": "pol_1774876930274"
+    }
+  ],
+  "fnbCategories": [
+    {
+      "id": "cocktailBites",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "Cocktail Bites"
+      },
+      "description": {},
+      "icon": "🍢",
+      "kind": "bites",
+      "presentation": "per_item",
+      "minQtyPerItem": 30,
+      "sort": 0
+    },
+    {
+      "id": "coffeeBreaks",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "Coffee Breaks"
+      },
+      "description": {},
+      "icon": "☕",
+      "kind": "coffee_break",
+      "presentation": "preset_menu",
+      "sort": 1
+    },
+    {
+      "id": "cat_mtcmyhuz155i",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "Late Night Snack Menu"
+      },
+      "description": {
+        "en": "Bites & pre-set menus"
+      },
+      "icon": "🧀",
+      "kind": "bites",
+      "presentation": "per_item",
+      "sort": 2
+    },
+    {
+      "id": "drinks",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "Drinks"
+      },
+      "description": {},
+      "icon": "🍷",
+      "kind": "drinks",
+      "presentation": "per_item",
+      "sort": 3
+    },
+    {
+      "id": "cat_mssr6lt53gsg",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "Welcome Drink"
+      },
+      "description": {
+        "en": "Beverages à la carte"
+      },
+      "icon": "🥂",
+      "kind": "drinks",
+      "presentation": "per_item",
+      "sort": 4
+    },
+    {
+      "id": "cat_mtlcaufb0cs0",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "Pastries Section"
+      },
+      "description": {
+        "en": "Bites & pre-set menus"
+      },
+      "icon": "🥐",
+      "kind": "bites",
+      "presentation": "per_item",
+      "minQtyPerItem": 10,
+      "sort": 5
+    },
+    {
+      "id": "cat_mu3v6l9yj1pi",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "Lunch On the Go"
+      },
+      "description": {
+        "en": "Bites & pre-set menus"
+      },
+      "icon": "🥪",
+      "kind": "bites",
+      "presentation": "per_item",
+      "minQtyPerItem": 10,
+      "note": {
+        "en": "Lunch on the Go is designed for small groups and short lunch breaks, with a minimum consumption of EUR 150 per order. Please, choose one menu for the whole group."
+      },
+      "sort": 6
+    },
+    {
+      "id": "cat_mu3vdpmds8od",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "Lunch on set menu in \"Talents\" Restaurant"
+      },
+      "description": {
+        "en": "Course-based lunch menus"
+      },
+      "icon": "🍽️",
+      "kind": "menu",
+      "presentation": "build_your_own",
+      "sort": 7
+    },
+    {
+      "id": "cat_mu3vek0xx7yb",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "Dinner on set menu in \"Talents\" Restaurant"
+      },
+      "description": {
+        "en": "Course-based dinner menus"
+      },
+      "icon": "🥘",
+      "kind": "menu",
+      "presentation": "build_your_own",
+      "sort": 10
+    },
+    {
+      "id": "breakfast",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "Breakfast"
+      },
+      "description": {},
+      "icon": "🥐",
+      "kind": "package",
+      "presentation": "preset_menu",
+      "sort": 11
+    }
+  ],
+  "fnbItems": [
+    {
+      "id": "cb_1774647193607",
+      "categoryId": "cocktailBites",
+      "name": {
+        "en": "Gyoza with chicken and citrus “ponzu” sauce"
+      },
+      "description": {},
+      "price": {
+        "amount": 290,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "imageUrl": "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/catering/1775117788642-ilqd3h.jpg",
+      "dietary": [],
+      "sort": 0
+    },
+    {
+      "id": "cb_1775117758324",
+      "categoryId": "cocktailBites",
+      "name": {
+        "en": "Shrimps “Torpedo” with sweet chili"
+      },
+      "description": {},
+      "price": {
+        "amount": 290,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "imageUrl": "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/catering/1775117934925-mq78qd.jpg",
+      "dietary": [],
+      "sort": 1
+    },
+    {
+      "id": "cb_1775117800988",
+      "categoryId": "cocktailBites",
+      "name": {
+        "en": "Stuffed olives “Al Ascolana” with pork"
+      },
+      "description": {},
+      "price": {
+        "amount": 240,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "imageUrl": "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/catering/1775117928324-samkhv.jpg",
+      "dietary": [],
+      "sort": 2
+    },
+    {
+      "id": "cb_1775117840446",
+      "categoryId": "cocktailBites",
+      "name": {
+        "en": "Chicken Nuggets with homemade ketchup"
+      },
+      "description": {},
+      "price": {
+        "amount": 240,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "imageUrl": "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/catering/1775117858334-tkn1w1.jpg",
+      "dietary": [],
+      "sort": 3
+    },
+    {
+      "id": "cb_1775117859052",
+      "categoryId": "cocktailBites",
+      "name": {
+        "en": "Green samosa with vegetables and raita sauce"
+      },
+      "description": {
+        "en": "Vegetarian"
+      },
+      "price": {
+        "amount": 270,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "imageUrl": "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/catering/1775117886118-w2uu6w.jpg",
+      "dietary": [],
+      "sort": 4
+    },
+    {
+      "id": "cb_1775117894979",
+      "categoryId": "cocktailBites",
+      "name": {
+        "en": "Potato croquettes with yogurt sauce"
+      },
+      "description": {
+        "en": "Vegetarian"
+      },
+      "price": {
+        "amount": 220,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "imageUrl": "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/catering/1775117918769-vom2f8.jpg",
+      "dietary": [],
+      "sort": 5
+    },
+    {
+      "id": "cb_1775117937828",
+      "categoryId": "cocktailBites",
+      "name": {
+        "en": "Hummus with beetroot and lavash"
+      },
+      "description": {
+        "en": "Vegan"
+      },
+      "price": {
+        "amount": 270,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "imageUrl": "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/catering/1775117964391-0t2sbi.jpg",
+      "dietary": [],
+      "sort": 6
+    },
+    {
+      "id": "cb_1775117967186",
+      "categoryId": "cocktailBites",
+      "name": {
+        "en": "Mini Arancini with spinach and ricotta cheese"
+      },
+      "description": {
+        "en": "Vegetarian"
+      },
+      "price": {
+        "amount": 270,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "imageUrl": "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/catering/1775117992239-btsgeh.jpg",
+      "dietary": [],
+      "sort": 7
+    },
+    {
+      "id": "cb_1775117999257",
+      "categoryId": "cocktailBites",
+      "name": {
+        "en": "Cheesecake with fruits"
+      },
+      "description": {},
+      "price": {
+        "amount": 230,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "imageUrl": "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/catering/1775118020604-a5se37.jpg",
+      "dietary": [],
+      "sort": 8
+    },
+    {
+      "id": "cb_1775118025915",
+      "categoryId": "cocktailBites",
+      "name": {
+        "en": "Cake pop with white chocolate"
+      },
+      "description": {},
+      "price": {
+        "amount": 220,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "imageUrl": "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/catering/1775118041761-1tgspn.jpg",
+      "dietary": [],
+      "sort": 9
+    },
+    {
+      "id": "cb_1775118045522",
+      "categoryId": "cocktailBites",
+      "name": {
+        "en": "Éclair with vanilla cream and chocolate"
+      },
+      "description": {},
+      "price": {
+        "amount": 240,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "imageUrl": "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/catering/1784036285809-w56bd9.webp",
+      "dietary": [],
+      "sort": 10
+    },
+    {
+      "id": "cb_1775118116362",
+      "categoryId": "cocktailBites",
+      "name": {
+        "en": "Cheese nuggets with chili and mayo"
+      },
+      "description": {},
+      "price": {
+        "amount": 220,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "imageUrl": "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/catering/1784036280585-ulajde.webp",
+      "dietary": [],
+      "sort": 11
+    },
+    {
+      "id": "cb_1775118186725",
+      "categoryId": "cocktailBites",
+      "name": {
+        "en": "Bruschetta with kyopolou and marinated peppers"
+      },
+      "description": {
+        "en": "Vegetarian"
+      },
+      "price": {
+        "amount": 250,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "imageUrl": "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/catering/1784036293220-wj9jjj.webp",
+      "dietary": [],
+      "sort": 12
+    },
+    {
+      "id": "cb_1775118206748",
+      "categoryId": "cocktailBites",
+      "name": {
+        "en": "Cauliflower tempura with curry sauce"
+      },
+      "description": {
+        "en": "Vegan"
+      },
+      "price": {
+        "amount": 290,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "dietary": [],
+      "sort": 13
+    },
+    {
+      "id": "cat_mtcmyhuz155i_1787902452971_14",
+      "categoryId": "cat_mtcmyhuz155i",
+      "name": {
+        "en": "Salami Platter /400gr."
+      },
+      "description": {
+        "en": "/Prosciutto, Milano salami, Ventricina salami, Veal sujuk, Pastrami, Cherry tomatoes, Olives mix, Crackers/ 400g."
+      },
+      "price": {
+        "amount": 2250,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "portion",
+      "dietary": [],
+      "sort": 0
+    },
+    {
+      "id": "cat_mtcmyhuz155i_1787902452971_15",
+      "categoryId": "cat_mtcmyhuz155i",
+      "name": {
+        "en": "Cheese Platter /400gr."
+      },
+      "description": {
+        "en": "/Parmesan, Gorgonzola, Aged kashkaval cheese, Emmental, Brie, Dried fruits, Cherry tomatoes, Crackers/ 400g."
+      },
+      "price": {
+        "amount": 2250,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "dietary": [],
+      "sort": 1
+    },
+    {
+      "id": "cat_mtcmyhuz155i_1787902452971_17",
+      "categoryId": "cat_mtcmyhuz155i",
+      "name": {
+        "en": "Olives /100gr."
+      },
+      "description": {
+        "en": "Green Olives/ 100gr."
+      },
+      "price": {
+        "amount": 350,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "dietary": [],
+      "sort": 2
+    },
+    {
+      "id": "cb_1787902482820",
+      "categoryId": "cat_mtcmyhuz155i",
+      "name": {
+        "en": "Nuts /100gr."
+      },
+      "description": {
+        "en": "Baked nuts- hazelnut | almond | pistachio | cashew / 100gr."
+      },
+      "price": {
+        "amount": 420,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "portion",
+      "dietary": [],
+      "sort": 3
+    },
+    {
+      "id": "cb_1787902486393",
+      "categoryId": "cat_mtcmyhuz155i",
+      "name": {
+        "en": "Premium Crisps /60gr."
+      },
+      "description": {
+        "en": "Potato chips (paprikа | salt) /40gr."
+      },
+      "price": {
+        "amount": 250,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "portion",
+      "dietary": [],
+      "sort": 4
+    },
+    {
+      "id": "cat_mvs3srrgtw7n_1793191296652_0",
+      "categoryId": "drinks",
+      "name": {
+        "en": "Jamesonh"
+      },
+      "description": {
+        "en": "Irish Whisky"
+      },
+      "price": {
+        "amount": 420,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "serving": "50ml",
+      "dietary": [],
+      "sort": 0
+    },
+    {
+      "id": "cat_mssr6lt53gsg_1786700226281_0",
+      "categoryId": "cat_mssr6lt53gsg",
+      "name": {
+        "en": "Welcome Drink: Prosecco"
+      },
+      "description": {},
+      "price": {
+        "amount": 550,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "dietary": [],
+      "sort": 0
+    },
+    {
+      "id": "cat_mssr6lt53gsg_1786700226281_1",
+      "categoryId": "cat_mssr6lt53gsg",
+      "name": {
+        "en": "Welcome Drink: Kir Royale"
+      },
+      "description": {
+        "en": "Crème de cassis and Prosecco"
+      },
+      "price": {
+        "amount": 720,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "dietary": [],
+      "sort": 1
+    },
+    {
+      "id": "cat_mssr6lt53gsg_1786700226281_2",
+      "categoryId": "cat_mssr6lt53gsg",
+      "name": {
+        "en": "Welcome Drink: Hugo"
+      },
+      "description": {
+        "en": "Elderflower syrup, Prosecco and mint"
+      },
+      "price": {
+        "amount": 720,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "dietary": [],
+      "sort": 2
+    },
+    {
+      "id": "cat_mssr6lt53gsg_1786700226281_3",
+      "categoryId": "cat_mssr6lt53gsg",
+      "name": {
+        "en": "Welcome Drink: Bellini"
+      },
+      "description": {
+        "en": "White peach purée and Prosecco"
+      },
+      "price": {
+        "amount": 720,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "dietary": [],
+      "sort": 3
+    },
+    {
+      "id": "cat_mssr6lt53gsg_1786700226281_4",
+      "categoryId": "cat_mssr6lt53gsg",
+      "name": {
+        "en": "Welcome Drink: Non-alchoholic Prosecco"
+      },
+      "description": {},
+      "price": {
+        "amount": 550,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "dietary": [],
+      "sort": 4
+    },
+    {
+      "id": "cb_1788428789804",
+      "categoryId": "cat_mtlcaufb0cs0",
+      "name": {
+        "en": "Butter croissant / 65gr."
+      },
+      "description": {},
+      "price": {
+        "amount": 210,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "dietary": [],
+      "sort": 0
+    },
+    {
+      "id": "cb_1789549554071",
+      "categoryId": "cat_mtlcaufb0cs0",
+      "name": {
+        "en": "Sweet filling croissant/ 85gr."
+      },
+      "description": {},
+      "price": {
+        "amount": 230,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "dietary": [],
+      "sort": 1
+    },
+    {
+      "id": "cb_1789549567031",
+      "categoryId": "cat_mtlcaufb0cs0",
+      "name": {
+        "en": "Mini croissant with butter/ 35gr."
+      },
+      "description": {},
+      "price": {
+        "amount": 175,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "dietary": [],
+      "sort": 2
+    },
+    {
+      "id": "cb_1789549567201",
+      "categoryId": "cat_mtlcaufb0cs0",
+      "name": {
+        "en": "Mini Croque Monseigneur with Emmental cheese and ham / 15gr."
+      },
+      "description": {},
+      "price": {
+        "amount": 160,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "dietary": [],
+      "sort": 3
+    },
+    {
+      "id": "cb_1789549567343",
+      "categoryId": "cat_mtlcaufb0cs0",
+      "name": {
+        "en": "Sandwich Three types of salami / 140gr."
+      },
+      "description": {},
+      "price": {
+        "amount": 320,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "dietary": [],
+      "sort": 4
+    },
+    {
+      "id": "cb_1789549567487",
+      "categoryId": "cat_mtlcaufb0cs0",
+      "name": {
+        "en": "Sandwich Three types of cheese/ 140gr."
+      },
+      "description": {},
+      "price": {
+        "amount": 320,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "dietary": [],
+      "sort": 5
+    },
+    {
+      "id": "cb_1789549567637",
+      "categoryId": "cat_mtlcaufb0cs0",
+      "name": {
+        "en": "Pastel de Nata/ 65gr."
+      },
+      "description": {},
+      "price": {
+        "amount": 240,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "dietary": [],
+      "sort": 6
+    },
+    {
+      "id": "cb_1789549567787",
+      "categoryId": "cat_mtlcaufb0cs0",
+      "name": {
+        "en": "Mini brownie with pecan /15 gr."
+      },
+      "description": {},
+      "price": {
+        "amount": 140,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "dietary": [],
+      "sort": 7
+    },
+    {
+      "id": "cb_1789549567950",
+      "categoryId": "cat_mtlcaufb0cs0",
+      "name": {
+        "en": "Raw candy with nuts (vegan) / 35gr."
+      },
+      "description": {},
+      "price": {
+        "amount": 240,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "dietary": [],
+      "sort": 8
+    },
+    {
+      "id": "cb_1789549568109",
+      "categoryId": "cat_mtlcaufb0cs0",
+      "name": {
+        "en": "Mini donut with raspberry filling/ 25gr."
+      },
+      "description": {},
+      "price": {
+        "amount": 140,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "dietary": [],
+      "sort": 9
+    },
+    {
+      "id": "cb_1789549568263",
+      "categoryId": "cat_mtlcaufb0cs0",
+      "name": {
+        "en": "Mini carrot cake with oriental spices (vegan) / 40 gr."
+      },
+      "description": {},
+      "price": {
+        "amount": 240,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "dietary": [],
+      "sort": 10
+    },
+    {
+      "id": "cb_1789549706951",
+      "categoryId": "cat_mtlcaufb0cs0",
+      "name": {
+        "en": "Mini lemon tart with Swiss meringue / 35 gr."
+      },
+      "description": {},
+      "price": {
+        "amount": 140,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "dietary": [],
+      "sort": 11
+    },
+    {
+      "id": "cb_1789549707113",
+      "categoryId": "cat_mtlcaufb0cs0",
+      "name": {
+        "en": "Mini chocolate tart / 35 gr."
+      },
+      "description": {},
+      "price": {
+        "amount": 160,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "dietary": [],
+      "sort": 12
+    },
+    {
+      "id": "cb_1791200453933",
+      "categoryId": "cat_mtlcaufb0cs0",
+      "name": {
+        "en": "Fruit (apple / pear / banana)"
+      },
+      "description": {},
+      "price": {
+        "amount": 150,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "dietary": [],
+      "sort": 13
+    },
+    {
+      "id": "cb_1789548878340",
+      "categoryId": "cat_mu3v6l9yj1pi",
+      "name": {
+        "en": "BLT Sandwich with homemade potato chips and Buffalo sauce (slightly spicy)/ 320g."
+      },
+      "description": {},
+      "price": {
+        "amount": 1020,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "dietary": [],
+      "sort": 0
+    },
+    {
+      "id": "cb_1789548953761",
+      "categoryId": "cat_mu3v6l9yj1pi",
+      "name": {
+        "en": "Formaggi Ciabatta with homemade potato chips and cheddar sauce/ 320g."
+      },
+      "description": {},
+      "price": {
+        "amount": 1140,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "dietary": [],
+      "sort": 1
+    },
+    {
+      "id": "cb_1789548983231",
+      "categoryId": "cat_mu3v6l9yj1pi",
+      "name": {
+        "en": "Mirin- and kombu- marinated sushi rice, smoked salmon, crisp vegetables, and goma wakame/ 360g."
+      },
+      "description": {},
+      "price": {
+        "amount": 1440,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "dietary": [],
+      "sort": 2
+    },
+    {
+      "id": "cb_1789548997447",
+      "categoryId": "cat_mu3v6l9yj1pi",
+      "name": {
+        "en": "Mirin- and kombu- marinated sushi rice, tofu, crisp vegetables, and goma wakame/ 360g."
+      },
+      "description": {},
+      "price": {
+        "amount": 1440,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "dietary": [],
+      "sort": 3
+    },
+    {
+      "id": "cb_1789549028760",
+      "categoryId": "cat_mu3v6l9yj1pi",
+      "name": {
+        "en": "Bourbon vanilla panna cotta with seasonal fruit/ 140g."
+      },
+      "description": {},
+      "price": {
+        "amount": 480,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "dietary": [],
+      "sort": 4
+    },
+    {
+      "id": "cb_1789549029073",
+      "categoryId": "cat_mu3v6l9yj1pi",
+      "name": {
+        "en": "Brownie with roasted hazelnuts and Bavarian white chocolate cream/ 140g."
+      },
+      "description": {},
+      "price": {
+        "amount": 600,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "piece",
+      "dietary": [],
+      "sort": 5
+    }
+  ],
+  "presetMenus": [
+    {
+      "id": "cm_1774648075908",
+      "categoryId": "cocktailBites",
+      "name": {
+        "en": "Pack of 10 cocktail bites"
+      },
+      "description": {},
+      "pricing": "per_pack",
+      "price": {
+        "amount": 2000,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "courses": [],
+      "includes": [
+        {
+          "itemId": "cb_1774647193607",
+          "qty": 1
+        },
+        {
+          "itemId": "cb_1775117758324",
+          "qty": 1
+        },
+        {
+          "itemId": "cb_1775117800988",
+          "qty": 1
+        },
+        {
+          "itemId": "cb_1775117840446",
+          "qty": 1
+        },
+        {
+          "itemId": "cb_1775117859052",
+          "qty": 1
+        },
+        {
+          "itemId": "cb_1775117894979",
+          "qty": 1
+        },
+        {
+          "itemId": "cb_1775117937828",
+          "qty": 1
+        },
+        {
+          "itemId": "cb_1775117967186",
+          "qty": 1
+        },
+        {
+          "itemId": "cb_1775117999257",
+          "qty": 1
+        },
+        {
+          "itemId": "cb_1775118025915",
+          "qty": 1
+        }
+      ],
+      "promoLabel": {
+        "en": "Package price"
+      },
+      "sort": 0
+    },
+    {
+      "id": "cm_1775118158403",
+      "categoryId": "cocktailBites",
+      "name": {
+        "en": "Pack of 5 cocktail bites"
+      },
+      "description": {},
+      "pricing": "per_pack",
+      "price": {
+        "amount": 1000,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "courses": [],
+      "includes": [
+        {
+          "itemId": "cb_1775117758324",
+          "qty": 1
+        },
+        {
+          "itemId": "cb_1775117840446",
+          "qty": 1
+        },
+        {
+          "itemId": "cb_1775118186725",
+          "qty": 1
+        },
+        {
+          "itemId": "cb_1775118206748",
+          "qty": 1
+        },
+        {
+          "itemId": "cb_1775118045522",
+          "qty": 1
+        }
+      ],
+      "promoLabel": {
+        "en": "Package price"
+      },
+      "sort": 1
+    },
+    {
+      "id": "cc1",
+      "categoryId": "coffeeBreaks",
+      "name": {
+        "en": "Classic Coffee Break"
+      },
+      "description": {
+        "en": "The price includes capsule espresso coffee, premium tea, and jugs of filtered water."
+      },
+      "pricing": "per_person",
+      "price": {
+        "amount": 450,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "courses": [],
+      "includes": [],
+      "sort": 0
+    },
+    {
+      "id": "cc2",
+      "categoryId": "coffeeBreaks",
+      "name": {
+        "en": "Coffee Break Standart"
+      },
+      "description": {
+        "en": "The price includes capsule espresso coffee, premium tea, and jugs of filtered water, Mini Croissant and Mini donut with raspberry filling.\n\nMini croissant with butter/ 35gr.­\nMini donut with raspberry filling/ 25 gr"
+      },
+      "pricing": "per_person",
+      "price": {
+        "amount": 765,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "courses": [],
+      "includes": [],
+      "sort": 1
+    },
+    {
+      "id": "coffeeBreaks_1774873705534",
+      "categoryId": "coffeeBreaks",
+      "name": {
+        "en": "Mineral Water – Bottled (Qty.)"
+      },
+      "description": {
+        "en": "Refill with bottled water bottles Bankya (330 ml)"
+      },
+      "pricing": "per_person",
+      "price": {
+        "amount": 200,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "courses": [],
+      "includes": [],
+      "sort": 2
+    },
+    {
+      "id": "coffeeBreaks_1775118585072",
+      "categoryId": "coffeeBreaks",
+      "name": {
+        "en": "Coffee Break Premium"
+      },
+      "description": {
+        "en": "The price includes capsule espresso coffee, premium tea, and jugs of filtered water, Mini Croque Monseigneur with Emmental cheese and ham, Butter croissant, Mini lemon tart with Swiss meringue and Pastel de Nata."
+      },
+      "pricing": "per_person",
+      "price": {
+        "amount": 1200,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "courses": [],
+      "includes": [],
+      "sort": 3
+    },
+    {
+      "id": "cat_mu3vdpmds8od_1789549186549_0",
+      "categoryId": "cat_mu3vdpmds8od",
+      "name": {
+        "en": "Group Lunch Menu at Talents"
+      },
+      "description": {
+        "en": "For groups, one menu combination should be selected for all guests. Exceptions can be made for vegetarian, vegan, and allergy-related dietary requirements.  The Lunch Menu is served at Talents Restaurant and is subject to a minimum food and beverage consumption of EUR 840 during lunch. If the total consumption does not reach the minimum required amount, the remaining balance will be charged as a venue rental fee."
+      },
+      "pricing": "per_person",
+      "price": {
+        "amount": 0,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "minPeople": 25,
+      "courses": [
+        {
+          "id": "crs_1789549186549_0_0",
+          "name": {
+            "en": "Soups"
+          },
+          "dishes": [
+            {
+              "id": "d_1789549186549_0_0_0",
+              "name": {
+                "en": "Tomato Soup with Herb Croutons and Fuet/ 330g."
+              },
+              "dietary": [
+                "vegetarian"
+              ],
+              "price": {
+                "amount": 600,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            },
+            {
+              "id": "d_1789549186549_0_0_1",
+              "name": {
+                "en": "Avgolemono Chicken Soup with Lemon/ 330g."
+              },
+              "dietary": [
+                "gluten-free"
+              ],
+              "price": {
+                "amount": 660,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            },
+            {
+              "id": "d_1789549186549_0_0_2",
+              "name": {
+                "en": "Beef Shank Soup with Lovage and Horseradish/ 330g."
+              },
+              "dietary": [
+                "gluten-free"
+              ],
+              "price": {
+                "amount": 720,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            },
+            {
+              "id": "d_1789549186549_0_0_3",
+              "name": {
+                "en": "Tom Yum with Shrimp, Bok Choy and Kaffir Lime/ 330g."
+              },
+              "dietary": [],
+              "price": {
+                "amount": 1260,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "crs_1789549186549_0_1",
+          "name": {
+            "en": "Starter"
+          },
+          "dishes": [
+            {
+              "id": "d_1789549186549_0_1_0",
+              "name": {
+                "en": "Lebanese Hummus with Grilles Vegetables and Crispy Lavash (Vegan)/ 220g."
+              },
+              "dietary": [
+                "vegan",
+                "vegetarian"
+              ],
+              "price": {
+                "amount": 720,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            },
+            {
+              "id": "d_1789549186549_0_1_1",
+              "name": {
+                "en": "Panzanella with Baby Mozzarella and Fresh Basil/ 280g."
+              },
+              "dietary": [
+                "vegetarian"
+              ],
+              "price": {
+                "amount": 840,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            },
+            {
+              "id": "d_1789549186549_0_1_2",
+              "name": {
+                "en": "Horiatiki Salad, Talents Style/ 280g."
+              },
+              "dietary": [
+                "vegetarian",
+                "gluten-free"
+              ],
+              "price": {
+                "amount": 900,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            },
+            {
+              "id": "d_1789549186549_0_1_3",
+              "name": {
+                "en": "Potato Salad with Smoked Salmon, Quail Eggs and Chives/ 280."
+              },
+              "dietary": [
+                "gluten-free"
+              ],
+              "price": {
+                "amount": 1200,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "crs_1789549186549_0_2",
+          "name": {
+            "en": "Main Course"
+          },
+          "dishes": [
+            {
+              "id": "d_1789549186549_0_2_0",
+              "name": {
+                "en": "Primavera Risotto with Zucchini, Green Peas and Spinach/ 330g."
+              },
+              "dietary": [
+                "vegetarian"
+              ],
+              "price": {
+                "amount": 1140,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            },
+            {
+              "id": "d_1789549186549_0_2_1",
+              "name": {
+                "en": "Fiocchi Formaggi with Apple and Herb-Infused Olive Oil/ 330g."
+              },
+              "dietary": [
+                "vegetarian"
+              ],
+              "price": {
+                "amount": 1300,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            },
+            {
+              "id": "d_1789549186549_0_2_2",
+              "name": {
+                "en": "Yakitori Skewers with Sweet Potato Purée, Lime and Fresh Greens/ 340g."
+              },
+              "dietary": [],
+              "price": {
+                "amount": 1290,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            },
+            {
+              "id": "d_1789549186549_0_2_3",
+              "name": {
+                "en": "Tandoori Salmon with Basmati Rice and Mint Chutney/ 350g."
+              },
+              "dietary": [
+                "gluten-free"
+              ],
+              "price": {
+                "amount": 1500,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            },
+            {
+              "id": "d_1789549186549_0_2_4",
+              "name": {
+                "en": "Beef Bourguignon withButtered Mashed Potatoes and Roasted Onion/ 350g."
+              },
+              "dietary": [],
+              "price": {
+                "amount": 1680,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "crs_1789549186549_0_3",
+          "name": {
+            "en": "Dessert"
+          },
+          "dishes": [
+            {
+              "id": "d_1789549186549_0_3_0",
+              "name": {
+                "en": "Panna Cotta with Bourbon Vanilla and Seasonal Fruits/ 140g."
+              },
+              "dietary": [
+                "vegetarian",
+                "gluten-free"
+              ],
+              "price": {
+                "amount": 480,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            },
+            {
+              "id": "d_1789549186549_0_3_1",
+              "name": {
+                "en": "Matcha Tiramisu with White Chocolate/ 140g."
+              },
+              "dietary": [
+                "vegetarian"
+              ],
+              "price": {
+                "amount": 600,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            },
+            {
+              "id": "d_1789549186549_0_3_2",
+              "name": {
+                "en": "Créme Brúlée with Pistachio and Sea Salt/ 140g."
+              },
+              "dietary": [
+                "vegetarian",
+                "gluten-free"
+              ],
+              "price": {
+                "amount": 690,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            },
+            {
+              "id": "d_1789549186549_0_3_3",
+              "name": {
+                "en": "Chocolate Cheesecake with Passion Fruit and Basil-Compressed Strawberries/ 140g."
+              },
+              "dietary": [
+                "vegetarian"
+              ],
+              "price": {
+                "amount": 780,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            }
+          ]
+        }
+      ],
+      "includes": [],
+      "imageUrl": "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/catering/1789557281143-1snlsj.webp",
+      "sort": 0
+    },
+    {
+      "id": "cat_mu3vek0xx7yb_1789549225953_0",
+      "categoryId": "cat_mu3vek0xx7yb",
+      "name": {
+        "en": "Group Menu at \"Talents\" Restaurant"
+      },
+      "description": {
+        "en": "For groups, one menu combination should be selected for all guests. Exceptions can be made for vegetarian, vegan, and allergy-related dietary requirements.  The Lunch Menu is served at Talents Restaurant and is subject to a minimum food and beverage consumption of EUR 840 during lunch. If the total consumption does not reach the minimum required amount, the remaining balance will be charged as a venue rental fee."
+      },
+      "pricing": "per_person",
+      "price": {
+        "amount": 0,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "minPeople": 10,
+      "courses": [
+        {
+          "id": "crs_1789549225953_0_0",
+          "name": {
+            "en": "Soups"
+          },
+          "dishes": [
+            {
+              "id": "d_1789549225953_0_0_0",
+              "name": {
+                "en": "Tomato Soup with Herb Croutons and Fuet/ 330g."
+              },
+              "dietary": [
+                "vegetarian"
+              ],
+              "price": {
+                "amount": 600,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            },
+            {
+              "id": "d_1789549225953_0_0_1",
+              "name": {
+                "en": "Avgolemono Chicken Soup with Lemon/ 330g."
+              },
+              "dietary": [
+                "gluten-free"
+              ],
+              "price": {
+                "amount": 660,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            },
+            {
+              "id": "d_1789549225953_0_0_2",
+              "name": {
+                "en": "Beef Shank Soup with Lovage and Horseradish/ 330g."
+              },
+              "dietary": [
+                "gluten-free"
+              ],
+              "price": {
+                "amount": 720,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            },
+            {
+              "id": "d_1789549225953_0_0_3",
+              "name": {
+                "en": "Tom Yum with Shrimp, Bok Choy and Kaffir Lime/ 330g."
+              },
+              "dietary": [],
+              "price": {
+                "amount": 1260,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "crs_1789549225953_0_1",
+          "name": {
+            "en": "Starter"
+          },
+          "dishes": [
+            {
+              "id": "d_1789549225953_0_1_0",
+              "name": {
+                "en": "Lebanese Hummus with Grilles Vegetables and Crispy Lavash (Vegan)/ 220g."
+              },
+              "dietary": [
+                "vegetarian",
+                "vegan"
+              ],
+              "price": {
+                "amount": 720,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            },
+            {
+              "id": "d_1789549225953_0_1_1",
+              "name": {
+                "en": "Panzanella with Baby Mozzarella and Fresh Basil/ 280g."
+              },
+              "dietary": [
+                "vegetarian"
+              ],
+              "price": {
+                "amount": 840,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            },
+            {
+              "id": "d_1789549225953_0_1_2",
+              "name": {
+                "en": "Horiatiki Salad, Talents Style/ 280g."
+              },
+              "dietary": [
+                "vegetarian",
+                "gluten-free"
+              ],
+              "price": {
+                "amount": 900,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            },
+            {
+              "id": "d_1789549225953_0_1_3",
+              "name": {
+                "en": "Potato Salad with Smoked Salmon, Quail Eggs and Chives/ 280."
+              },
+              "dietary": [
+                "gluten-free"
+              ],
+              "price": {
+                "amount": 1260,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "crs_1789549225953_0_2",
+          "name": {
+            "en": "Main Course"
+          },
+          "dishes": [
+            {
+              "id": "d_1789549225953_0_2_0",
+              "name": {
+                "en": "Primavera Risotto with Zucchini, Green Peas and Spinach/ 330g."
+              },
+              "dietary": [
+                "vegetarian"
+              ],
+              "price": {
+                "amount": 1140,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            },
+            {
+              "id": "d_1789549225953_0_2_1",
+              "name": {
+                "en": "Fiocchi Formaggi with Apple and Herb-Infused Olive Oil/ 330g."
+              },
+              "dietary": [
+                "vegetarian"
+              ],
+              "price": {
+                "amount": 1260,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            },
+            {
+              "id": "d_1789549225953_0_2_2",
+              "name": {
+                "en": "Yakitori Skewers with Sweet Potato Purée, Lime and Fresh Greens/ 340g."
+              },
+              "dietary": [],
+              "price": {
+                "amount": 1290,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            },
+            {
+              "id": "d_1789549225953_0_2_3",
+              "name": {
+                "en": "Tandoori Salmon with Basmati Rice and Mint Chutney/ 350g."
+              },
+              "dietary": [
+                "gluten-free"
+              ],
+              "price": {
+                "amount": 1500,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            },
+            {
+              "id": "d_1789549225953_0_2_4",
+              "name": {
+                "en": "Beef Bourguignon withButtered Mashed Potatoes and Roasted Onion/ 350g."
+              },
+              "dietary": [],
+              "price": {
+                "amount": 1680,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "crs_1789549225953_0_3",
+          "name": {
+            "en": "Dessert"
+          },
+          "dishes": [
+            {
+              "id": "d_1789549225953_0_3_0",
+              "name": {
+                "en": "Panna Cotta with Bourbon Vanilla and Seasonal Fruits/ 140g."
+              },
+              "dietary": [
+                "vegetarian",
+                "gluten-free"
+              ],
+              "price": {
+                "amount": 480,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            },
+            {
+              "id": "d_1789549225953_0_3_1",
+              "name": {
+                "en": "Matcha Tiramisu with White Chocolate/ 140g."
+              },
+              "dietary": [
+                "vegetarian"
+              ],
+              "price": {
+                "amount": 600,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            },
+            {
+              "id": "d_1789549225953_0_3_2",
+              "name": {
+                "en": "Créme Brúlée with Pistachio and Sea Salt/ 140g."
+              },
+              "dietary": [
+                "vegetarian",
+                "gluten-free"
+              ],
+              "price": {
+                "amount": 690,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            },
+            {
+              "id": "d_1789549225953_0_3_3",
+              "name": {
+                "en": "Chocolate Cheesecake with Passion Fruit and Basil-Compressed Strawberries/ 140g."
+              },
+              "dietary": [
+                "vegetarian"
+              ],
+              "price": {
+                "amount": 780,
+                "vatRate": 20,
+                "includesVat": true
+              }
+            }
+          ]
+        }
+      ],
+      "includes": [],
+      "imageUrl": "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/catering/1788428667481-qf0ynl.webp",
+      "sort": 0
+    },
+    {
+      "id": "cb1",
+      "categoryId": "breakfast",
+      "name": {
+        "en": "Continental Breakfast"
+      },
+      "description": {
+        "en": "Pastries, fruits, yoghurt, coffee & tea\n\nCroissants, pain au chocolat, seasonal fruit salad, Greek yoghurt with granola, orange juice, coffee & teas"
+      },
+      "pricing": "per_person",
+      "price": {
+        "amount": 2800,
+        "vatRate": 9,
+        "includesVat": false
+      },
+      "courses": [],
+      "includes": [],
+      "sort": 0
+    },
+    {
+      "id": "cb2",
+      "categoryId": "breakfast",
+      "name": {
+        "en": "Hot Breakfast Buffet"
+      },
+      "description": {
+        "en": "Full cooked breakfast\n\nEggs to order, bacon, sausages, grilled tomatoes, mushrooms, toast, pastries, juices, coffee & teas"
+      },
+      "pricing": "per_person",
+      "price": {
+        "amount": 4200,
+        "vatRate": 9,
+        "includesVat": false
+      },
+      "courses": [],
+      "includes": [],
+      "sort": 1
+    }
+  ],
+  "extras": [
+    {
+      "id": "mic",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "Wireless Microphones"
+      },
+      "price": {
+        "amount": 0,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "unit",
+      "maxQty": 2,
+      "options": [],
+      "spaceIds": [
+        "v_1774942863812",
+        "v_1774966243624",
+        "v_1783952969998"
+      ],
+      "complimentaryInSpaceIds": [
+        "v_1774942863812",
+        "v_1774966243624",
+        "v_1783952969998"
+      ],
+      "sort": 0
+    },
+    {
+      "id": "streaming",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "Multimedia"
+      },
+      "price": {
+        "amount": 0,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "unit",
+      "maxQty": 1,
+      "options": [],
+      "spaceIds": [
+        "v_1774942863812",
+        "v_1783952969998",
+        "v_1774966243624"
+      ],
+      "complimentaryInSpaceIds": [
+        "v_1774942863812",
+        "v_1783952969998",
+        "v_1774966243624"
+      ],
+      "sort": 1
+    },
+    {
+      "id": "dj",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "DJ for 4 hours event. Price from:"
+      },
+      "price": {
+        "amount": 45000,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "event",
+      "maxQty": 1,
+      "options": [],
+      "spaceIds": [
+        "v_1774966243624"
+      ],
+      "complimentaryInSpaceIds": [],
+      "sort": 2
+    },
+    {
+      "id": "svc_1774869010306",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "Flipchart"
+      },
+      "price": {
+        "amount": 2000,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "event",
+      "maxQty": 3,
+      "options": [],
+      "spaceIds": [
+        "v_1774878922902",
+        "v_1774942863812",
+        "v_1783952969998"
+      ],
+      "complimentaryInSpaceIds": [],
+      "sort": 3
+    },
+    {
+      "id": "svc_1774869021462",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "Smart Samsung Flipchart Interactive Screen"
+      },
+      "price": {
+        "amount": 16000,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "event",
+      "maxQty": 1,
+      "options": [],
+      "spaceIds": [
+        "v_1774942863812",
+        "v_1783952969998"
+      ],
+      "complimentaryInSpaceIds": [],
+      "sort": 4
+    },
+    {
+      "id": "svc_1774869603580",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "Pointer"
+      },
+      "price": {
+        "amount": 1000,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "event",
+      "maxQty": 1,
+      "options": [],
+      "spaceIds": [
+        "v_1774878922902",
+        "v_1774942863812",
+        "v_1783952969998"
+      ],
+      "complimentaryInSpaceIds": [],
+      "sort": 5
+    },
+    {
+      "id": "svc_1776767144961",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "Smart Samsung Flipchart Interactive Screen"
+      },
+      "price": {
+        "amount": 0,
+        "vatRate": 20,
+        "includesVat": false
+      },
+      "unit": "event",
+      "maxQty": 1,
+      "options": [],
+      "spaceIds": [
+        "v_1774878922902"
+      ],
+      "complimentaryInSpaceIds": [
+        "v_1774878922902"
+      ],
+      "sort": 6
+    },
+    {
+      "id": "svc_1784037326176",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "Additional Screen 2,50*2,50m"
+      },
+      "price": {
+        "amount": 20000,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "event",
+      "maxQty": 1,
+      "options": [],
+      "spaceIds": [
+        "v_1783952969998",
+        "v_1774942863812",
+        "v_1774966243624"
+      ],
+      "complimentaryInSpaceIds": [],
+      "sort": 7
+    },
+    {
+      "id": "svc_1784037370298",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "Round Tables with elastane"
+      },
+      "price": {
+        "amount": 5000,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "event",
+      "maxQty": 8,
+      "options": [],
+      "spaceIds": [
+        "v_1783952969998",
+        "v_1774942863812"
+      ],
+      "complimentaryInSpaceIds": [],
+      "sort": 8
+    },
+    {
+      "id": "svc_1784037412601",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "Extra cocktail tables"
+      },
+      "price": {
+        "amount": 2700,
+        "vatRate": 20,
+        "includesVat": true
+      },
+      "unit": "event",
+      "maxQty": 20,
+      "options": [
+        {
+          "id": "o_1785745752213",
+          "name": {
+            "en": "Classic Cocktail Table"
+          },
+          "description": {
+            "en": "Including delivery fees."
+          },
+          "price": {
+            "amount": 2700,
+            "vatRate": 20,
+            "includesVat": true
+          }
+        },
+        {
+          "id": "o_1785745780745",
+          "name": {
+            "en": "LED Cocktail Table"
+          },
+          "description": {
+            "en": "Including delivery fees."
+          },
+          "price": {
+            "amount": 3800,
+            "vatRate": 20,
+            "includesVat": true
+          }
+        }
+      ],
+      "spaceIds": [
+        "v_1783952969998",
+        "v_1774966243624",
+        "v_1774943458465"
+      ],
+      "complimentaryInSpaceIds": [],
+      "sort": 9
+    },
+    {
+      "id": "svc_1791198339999",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "Overtime for venue"
+      },
+      "price": {
+        "amount": 12800,
+        "vatRate": 9,
+        "includesVat": true
+      },
+      "unit": "event",
+      "maxQty": 2,
+      "options": [],
+      "spaceIds": [
+        "v_1774966243624"
+      ],
+      "complimentaryInSpaceIds": [],
+      "sort": 10
+    }
+  ],
+  "roomTypes": [
+    {
+      "id": "r1",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "KING"
+      },
+      "amenities": {
+        "en": "King bed, Lounge area, Unlimited Coffee, Free WiFi, Smart HDTV, Air-Co & floor heating, Free Filtered Water"
+      },
+      "images": [
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/rooms/1776347463968-hlc96r.jpg",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/rooms/1776347464614-7256rz.jpg",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/rooms/1776347465218-f02rh9.jpg",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/rooms/1776347466044-om10fh.jpg",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/rooms/1776347466512-mf8f0j.jpg",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/rooms/1776347466991-7co7br.jpg"
+      ],
+      "priceSingle": {
+        "amount": 7900,
+        "vatRate": 9,
+        "includesVat": true
+      },
+      "priceDouble": {
+        "amount": 7900,
+        "vatRate": 9,
+        "includesVat": true
+      },
+      "rackSingle": {
+        "amount": 9085,
+        "vatRate": 9,
+        "includesVat": true
+      },
+      "rackDouble": {
+        "amount": 9085,
+        "vatRate": 9,
+        "includesVat": true
+      },
+      "breakfastPerPerson": {
+        "amount": 1300,
+        "vatRate": 9,
+        "includesVat": true
+      },
+      "sort": 0
+    },
+    {
+      "id": "r2",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "TWIN"
+      },
+      "amenities": {
+        "en": "Twin bed, Lounge area, Unlimited Coffee, Free WiFi, Smart HDTV, Air-Co & floor heating, Free Filtered Water"
+      },
+      "images": [
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/rooms/1776347557279-8y64o0.jpg",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/rooms/1776347557966-06c22r.jpg",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/rooms/1776347558393-nvyhue.jpg",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/rooms/1776347558821-mnpp5p.jpg",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/rooms/1776347559200-cnk2s1.jpg",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/rooms/1776347559522-2ixxej.jpg"
+      ],
+      "priceSingle": {
+        "amount": 7900,
+        "vatRate": 9,
+        "includesVat": true
+      },
+      "priceDouble": {
+        "amount": 7900,
+        "vatRate": 9,
+        "includesVat": true
+      },
+      "rackSingle": {
+        "amount": 9085,
+        "vatRate": 9,
+        "includesVat": true
+      },
+      "rackDouble": {
+        "amount": 9085,
+        "vatRate": 9,
+        "includesVat": true
+      },
+      "breakfastPerPerson": {
+        "amount": 1300,
+        "vatRate": 9,
+        "includesVat": true
+      },
+      "sort": 1
+    },
+    {
+      "id": "r_1776237883018",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "KING XL"
+      },
+      "amenities": {
+        "en": "King Bed, Lounge area, Unlimited Coffee, Free WiFi, Smart HDTV, Air-Co & floor heating, Free Filtered Water"
+      },
+      "images": [
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/rooms/1776238261145-pglsd3.jpg",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/rooms/1776347752414-tf6o9f.jpg",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/rooms/1776347753008-nwu6am.jpg",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/rooms/1776347753460-fyewsl.jpg",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/rooms/1776347753984-zc59v7.jpg",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/rooms/1776347754372-z1hygd.jpg"
+      ],
+      "priceSingle": {
+        "amount": 9800,
+        "vatRate": 9,
+        "includesVat": true
+      },
+      "priceDouble": {
+        "amount": 9800,
+        "vatRate": 9,
+        "includesVat": true
+      },
+      "rackSingle": {
+        "amount": 11270,
+        "vatRate": 9,
+        "includesVat": true
+      },
+      "rackDouble": {
+        "amount": 11270,
+        "vatRate": 9,
+        "includesVat": true
+      },
+      "breakfastPerPerson": {
+        "amount": 1300,
+        "vatRate": 9,
+        "includesVat": true
+      },
+      "sort": 2
+    },
+    {
+      "id": "r_1776347775540",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "Kitchen Suite"
+      },
+      "amenities": {
+        "en": "King bed, Lounge area, Kitchen and Dining Table, Unlimited Coffee, Free WiFi, Smart HDTV, Air-Co & floor heating, Free Filtered Water"
+      },
+      "images": [
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/rooms/1776347893575-d6nfxb.jpg",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/rooms/1776347894056-7zgl1z.jpg",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/rooms/1776347894580-zjgpax.jpg",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/rooms/1776347894982-38vlku.jpg",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/rooms/1776347895397-p6vb51.jpg",
+        "https://jkwcbsoeihsxyszzwuae.supabase.co/storage/v1/object/public/hotel-assets/214a67fd-18c0-477a-b3ea-04439943862c/rooms/1776347895884-y1dzpy.jpg"
+      ],
+      "priceSingle": {
+        "amount": 10000,
+        "vatRate": 9,
+        "includesVat": true
+      },
+      "priceDouble": {
+        "amount": 10000,
+        "vatRate": 9,
+        "includesVat": true
+      },
+      "rackSingle": {
+        "amount": 12000,
+        "vatRate": 9,
+        "includesVat": true
+      },
+      "rackDouble": {
+        "amount": 12000,
+        "vatRate": 9,
+        "includesVat": true
+      },
+      "breakfastPerPerson": {
+        "amount": 1300,
+        "vatRate": 9,
+        "includesVat": true
+      },
+      "sort": 3
+    }
+  ],
+  "policies": [
+    {
+      "id": "pol_1774876930274",
+      "tenantId": "t_kitchen59",
+      "name": "Policy for Conference",
+      "body": {
+        "en": "<p>A service charge of 7% on the total turnover for food and beverages will be applied after the event and added to the final invoice for payment.</p><p>Any beverages ordered outside the designated coffee break times will be charged separately and added to the final invoice, together with the applicable service fee.</p><p>Catering requests must be submitted no later than <strong>7 working days</strong> prior to the event. Any changes to the number of guests or the selected menu items may be made up to <strong>5 days</strong> before the event. After this deadline, Rooftop59 reserves the right to decline any requested changes or adjust the pricing accordingly.</p><p>If the group is unable to consume all of the ordered food, Rooftop59 cannot store any leftovers. Please note that takeaway containers and additional packaging are not included in the quoted price.</p><p>The event is considered confirmed upon payment of a <strong>50% deposit</strong> of the agreed total amount. The deposit is fully refundable if the event is cancelled at least <strong>10 days</strong> prior to the event date. Cancellations made after this deadline are non-refundable.</p><p>The remaining balance must be settled no later than <strong>3 days after the event</strong>.</p>"
+      },
+      "eventTypeIds": [
+        "et_1774873029578"
+      ],
+      "depositPercent": 50
+    },
+    {
+      "id": "pol_1776238285920",
+      "tenantId": "t_kitchen59",
+      "name": "Policy for Evening Event",
+      "body": {
+        "en": "<p>A service charge of 7% on the total turnover for food and beverages will be applied after the event and added to the final invoice for payment.</p><p>Catering orders must be placed at least <strong>7 business days</strong> prior to the event date. Any changes to the number of guests or the selected catering items can be made up to <strong>5 business days</strong> before the event. After this deadline, the venue reserves the right to decline requested changes or adjust pricing accordingly.</p><p>If the group is unable to consume all of the food provided, Rooftop59 cannot take responsibility for storing any remaining food. Please note that the quoted prices do not include takeaway containers or additional packaging should you wish to remove food from the venue.</p><p>The beverage amount stated in the offer represents the <strong>minimum required consumption</strong>. Should the total beverage consumption fall below this amount, the difference will be charged as a venue rental fee.</p><p>The event is considered confirmed upon written confirmation via email and payment of a <strong>50% deposit</strong> based on the total event value. The deposit is fully refundable if the event is cancelled at least <strong>10 days</strong> prior to the event date. Cancellations made after this deadline are non-refundable.</p><p>The remaining balance must be settled no later than <strong>3 days after the event</strong>.</p><p>This offer becomes a binding agreement once accepted by the client and confirmed in writing by the hotel within the specified deadlines.</p>"
+      },
+      "eventTypeIds": [
+        "et_1774856516502",
+        "wedding"
+      ],
+      "depositPercent": 50
+    }
+  ]
+}
