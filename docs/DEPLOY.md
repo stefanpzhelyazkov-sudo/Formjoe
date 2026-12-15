@@ -22,7 +22,7 @@ The repo is laid out as an overlay on Lovable's template. To import a commit, th
 - `LOVABLE_API_KEY` enabled (AI gateway).
 
 ## Live
-- Published at https://formjoe.lovable.app (client flow: `/kitchen59`, staff: `/app`, API: `/fn/api/v1`, MCP: `/fn/mcp`).
+- Published at https://formjoe-v2.lovable.app (client flow: `/kitchen59`, staff: `/app`, API: `/fn/api/v1`, MCP: `/fn/mcp`).
 - Synced commit `3575878` (Lovable commit `b2f45b8`): 51 tests and the build pass in Lovable. A live smoke test
   ran a real AI brief: it extracted the conference, theatre setup and catering, and the Green Room came first.
 
