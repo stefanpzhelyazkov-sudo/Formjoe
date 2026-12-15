@@ -10,7 +10,8 @@
 --    client-facing text is jsonb Localized {en, bg}. Shapes mirror
 --    supabase/functions/_shared/domain/types.ts — that file is the contract.
 
-create extension if not exists pgcrypto;
+create extension if not exists pgcrypto with schema extensions;
+set search_path = public, extensions;
 
 -- ───────────────────────── helpers ─────────────────────────
 

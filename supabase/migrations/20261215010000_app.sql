@@ -1,5 +1,6 @@
 -- FormJoe v2 — application layer: conversation state, onboarding RPCs,
 -- API keys, invites, media storage.
+set search_path = public, extensions;
 
 alter table public.inquiries
   add column if not exists flow jsonb not null default '{}',      -- FlowState (domain/flow.ts)
