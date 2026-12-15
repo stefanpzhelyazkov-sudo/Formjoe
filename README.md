@@ -13,3 +13,5 @@ sheets are generated from the same lines.
     npm install
     npm test            # domain: pricing, flow, importer, patches, documents
     node scripts/dev-stack.ts & VITE_SUPABASE_URL=http://localhost:8787 VITE_SUPABASE_PUBLISHABLE_KEY=dev npx vite
+
+<!-- sync probe 1951 -->
