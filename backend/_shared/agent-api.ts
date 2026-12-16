@@ -13,10 +13,14 @@ export function catalogSummary(c: Catalog, locale: Locale = c.tenant.defaultLoca
   return {
     venue: { name: c.tenant.name, slug: c.tenant.slug, currency: c.tenant.currency, bookingUrl: appUrl(`/${c.tenant.slug}`) },
     eventTypes: c.eventTypes.map((e) => ({ id: e.id, name: n(e.name) })),
+    locations: c.locations.filter((l) => l.active).map((l) => ({ id: l.id, name: n(l.name), address: l.address, city: l.city, country: l.country })),
     spaces: c.spaces.filter((s) => s.active).map((s) => ({
       id: s.id,
+      locationId: s.locationId,
       name: n(s.name),
       description: n(s.description),
+      areaSqm: s.areaSqm,
+      features: s.features.map(n),
       maxCapacity: s.capacity,
       setups: s.setups.map((x) => ({ setupStyleId: x.setupStyleId, name: n(c.setupStyles.find((y) => y.id === x.setupStyleId)?.name ?? {}), capacity: x.capacity })),
       availability: s.availability,
@@ -28,7 +32,10 @@ export function catalogSummary(c: Catalog, locale: Locale = c.tenant.defaultLoca
       items: c.fnbItems.filter((i) => i.categoryId === f.id).map((i) => ({ id: i.id, name: n(i.name), price: money(i.price), unit: i.unit })),
       menus: c.presetMenus.filter((m) => m.categoryId === f.id).map((m) => ({ id: m.id, name: n(m.name), pricing: m.pricing, price: money(m.price) })),
     })),
-    extras: c.extras.map((x) => ({ id: x.id, name: n(x.name), price: money(x.price), maxQty: x.maxQty, spaceIds: x.spaceIds })),
+    serviceCategories: c.serviceCategories.map((x) => ({ id: x.id, name: n(x.name) })),
+    extras: c.extras.map((x) => ({ id: x.id, categoryId: x.categoryId, name: n(x.name), price: money(x.price), maxQty: x.maxQty, spaceIds: x.spaceIds })),
+    packages: c.packages.filter((p) => p.active).map((p) => ({ id: p.id, name: n(p.name), description: n(p.description), pricing: p.pricing, price: money(p.price), minGuests: p.minGuests, maxGuests: p.maxGuests, spaceIds: p.spaceIds, includesSpaceRent: p.includesSpaceRent, menuIds: p.menuIds, extraIds: p.extraIds })),
+    closedDates: c.blackouts.map((b) => ({ from: b.from, to: b.to, spaceIds: b.spaceIds, reason: b.reason ? n(b.reason) : undefined })),
     rooms: c.roomTypes.map((r) => ({ id: r.id, name: n(r.name), single: money(r.priceSingle), double: money(r.priceDouble) })),
   }
 }

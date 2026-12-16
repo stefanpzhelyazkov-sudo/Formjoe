@@ -48,6 +48,27 @@ export interface Tenant {
   }
 }
 
+// ─────────────────────────────── Locations ───────────────────────────────
+
+/**
+ * A physical site of the business (a hotel, a venue, a restaurant). A tenant with one
+ * site may have zero or one location; spaces without a location belong to the business.
+ */
+export interface Location {
+  id: Id
+  tenantId: Id
+  name: Localized
+  description: Localized
+  address?: string
+  city?: string
+  country?: string
+  /** Defaults to the tenant timezone. */
+  timezone?: string
+  images: string[]
+  sort: number
+  active: boolean
+}
+
 // ─────────────────────────────── Spaces (halls) ───────────────────────────────
 
 export interface SetupStyle {
@@ -93,6 +114,13 @@ export type SpacePricing =
 export interface Space {
   id: Id
   tenantId: Id
+  /** Location (site) this space is in; undefined = the business itself. */
+  locationId?: Id
+  /** Floor area in square metres. */
+  areaSqm?: number
+  /** Features shown to the client: natural light, projector, stage… */
+  features: Localized[]
+  floorPlanUrl?: string
   name: Localized
   description: Localized
   /** Max people in the most generous setup. */
@@ -211,6 +239,21 @@ export interface PresetMenu {
   sort: number
 }
 
+// ─────────────────────────────── Services (extras) ───────────────────────────────
+
+/**
+ * Tenant-defined groups of services beyond food & drinks: AV, entertainment, decor,
+ * staffing, transport… Names, number and order are data, never presets.
+ */
+export interface ServiceCategory {
+  id: Id
+  tenantId: Id
+  name: Localized
+  description: Localized
+  icon?: string
+  sort: number
+}
+
 // ─────────────────────────────── Extras & rooms ───────────────────────────────
 
 export interface ExtraOption {
@@ -223,7 +266,11 @@ export interface ExtraOption {
 export interface Extra {
   id: Id
   tenantId: Id
+  /** Service category; undefined = shown under a general "Other services" group. */
+  categoryId?: Id
   name: Localized
+  description?: Localized
+  imageUrl?: string
   price: Price
   unit: 'unit' | 'event' | 'hour' | 'person'
   maxQty: number
@@ -251,6 +298,74 @@ export interface RoomType {
   sort: number
 }
 
+// ─────────────────────────────── Packages ───────────────────────────────
+
+/**
+ * A bundle across categories sold at one price, e.g. a day-delegate package:
+ * hall hire + two coffee breaks + lunch + projector, per person.
+ * Included components still appear on the offer (at zero) so the kitchen and ops sheets
+ * stay complete; only the package line carries money.
+ */
+export interface Package {
+  id: Id
+  tenantId: Id
+  name: Localized
+  description: Localized
+  pricing: 'per_person' | 'flat'
+  /** One price, one VAT rate (packages are sold at the standard rate unless set otherwise). */
+  price: Price
+  minGuests?: number
+  maxGuests?: number
+  /** Spaces it can be booked in; empty = all. */
+  spaceIds: Id[]
+  /** Hall hire for the booked space is included. */
+  includesSpaceRent: boolean
+  /** Waives the space's minimum beverage spend. */
+  waivesMinDrinkSpend: boolean
+  /** Per-person menus included (served to every guest). */
+  menuIds: Id[]
+  /** Items included, quantity per guest (e.g. 2 pastries per person). */
+  items: { itemId: Id; qtyPerGuest: number }[]
+  /** Services included, one each. */
+  extraIds: Id[]
+  imageUrl?: string
+  sort: number
+  active: boolean
+}
+
+// ─────────────────────────────── Rate calendar ───────────────────────────────
+
+/**
+ * A dated price rule for hall hire. Later in the list wins when several apply.
+ *  - percent: rent × (1 + value/100); e.g. +20 for December, −15 for August.
+ *  - fixed:   rent replaced by `rent` for the period.
+ */
+export interface RateSeason {
+  id: Id
+  tenantId: Id
+  name: Localized
+  from: string // YYYY-MM-DD inclusive
+  to: string // YYYY-MM-DD inclusive
+  /** Restrict to weekdays (0=Sunday); empty = every day. */
+  weekdays: Weekday[]
+  /** Spaces it applies to; empty = all. */
+  spaceIds: Id[]
+  adjust: { kind: 'percent'; value: number } | { kind: 'fixed'; rent: Price }
+  sort: number
+}
+
+/** Dates a space cannot be booked (closures, renovations, buy-outs). */
+export interface Blackout {
+  id: Id
+  tenantId: Id
+  from: string // YYYY-MM-DD inclusive
+  to: string // YYYY-MM-DD inclusive
+  /** Spaces affected; empty = the whole business. */
+  spaceIds: Id[]
+  /** Shown to the client when set; otherwise "Not available on this date". */
+  reason?: Localized
+}
+
 // ─────────────────────────────── Policies ───────────────────────────────
 
 export interface Policy {
@@ -268,13 +383,18 @@ export interface Policy {
 /** Everything the AI and the pricing engine need about one tenant. */
 export interface Catalog {
   tenant: Tenant
+  locations: Location[]
   spaces: Space[]
   setupStyles: SetupStyle[]
   eventTypes: EventType[]
   fnbCategories: FnbCategory[]
   fnbItems: FnbItem[]
   presetMenus: PresetMenu[]
+  serviceCategories: ServiceCategory[]
   extras: Extra[]
+  packages: Package[]
   roomTypes: RoomType[]
   policies: Policy[]
+  rateSeasons: RateSeason[]
+  blackouts: Blackout[]
 }

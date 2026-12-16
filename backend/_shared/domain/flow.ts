@@ -7,7 +7,7 @@
  * The same code runs in the browser (optimistic UI) and in the edge function.
  */
 import { L, tx } from './i18n.ts'
-import { durationHours, priceSelection, type Selection } from './pricing.ts'
+import { blackoutFor, durationHours, packagesFor, priceSelection, type Selection } from './pricing.ts'
 import type { Catalog, Cents, Id, Locale, Localized, Space } from './types.ts'
 
 export const STEPS = ['basics', 'brief', 'space', 'setup', 'fnb', 'extras', 'rooms', 'review', 'submitted'] as const
@@ -23,6 +23,8 @@ export interface Contact {
 
 export interface Brief {
   text: string
+  /** The site the client asked for, when the business has several. */
+  locationId?: Id
   eventTypeId?: Id
   setupStyleId?: Id
   fnbCategoryIds: Id[]
@@ -63,6 +65,7 @@ export type FlowAction =
   | { type: 'set_time'; startTime: string; endTime: string }
   | { type: 'choose_space'; spaceId: Id }
   | { type: 'choose_setup'; setupStyleId: Id }
+  | { type: 'set_package'; packageId: Id | null }
   | { type: 'set_item'; itemId: Id; qty: number }
   | { type: 'set_menu'; menuId: Id; qty: number; dishIds?: Id[] }
   | { type: 'set_extra'; extraId: Id; qty: number; optionId?: Id }
@@ -131,8 +134,9 @@ export function extractBriefHeuristic(catalog: Catalog, text: string): Brief {
     setupStyleId = catalog.setupStyles.find((s) => Object.values(s.name).some((n) => n && words(n).length <= 2 && words(n).every((w) => textWords.has(w))))?.id
   }
   const fnbCategoryIds = catalog.fnbCategories.filter((c) => nameMatches(text, c.name)).map((c) => c.id)
+  const location = (catalog.locations ?? []).filter((l) => l.active).find((l) => nameMatches(text, l.name) || (!!l.city && new RegExp(`\\b${l.city.replace(/[.*+?^${}()|[\]\\]/g, '')}`, 'i').test(text)))
   const wantsRooms = /\b(room|rooms|stay|overnight|accommodation|hotel|nights?)\b|нощувк|стаи|настаняване|хотел/i.test(text)
-  return { text, eventTypeId: eventType?.id, setupStyleId, fnbCategoryIds, wantsRooms }
+  return { text, locationId: location?.id, eventTypeId: eventType?.id, setupStyleId, fnbCategoryIds, wantsRooms }
 }
 
 const toMin = (hhmm: string) => {
@@ -182,11 +186,29 @@ export function matchSpaces(catalog: Catalog, sel: Selection, brief?: Brief): Sp
       score -= 15
     }
 
-    const available = spaceAvailable(space, sel.startTime, sel.endTime)
-    if (!available) {
+    const hoursOk = spaceAvailable(space, sel.startTime, sel.endTime)
+    if (!hoursOk) {
       const w = space.availability.map((a) => `${a.from}–${a.to}`).join(', ')
       problems.push(L(`Available ${w}`, `Достъпна ${w}`))
     }
+    const closed = blackoutFor(catalog, space.id, sel.date)
+    if (closed) {
+      problems.push(closed.reason && Object.keys(closed.reason).length ? closed.reason : L('Not available on this date', 'Не е налична на тази дата'))
+      score -= 40
+    }
+    const available = hoursOk && !closed
+
+    const location = space.locationId ? catalog.locations?.find((l) => l.id === space.locationId) : undefined
+    if (brief?.locationId) {
+      if (space.locationId === brief.locationId) score += 20
+      else {
+        score -= 30
+        if (location) problems.push(L(`At ${tx(location.name, 'en', loc)}, not the location you asked for`, `В ${tx(location.name, 'bg', loc)}, а не в желаната локация`))
+      }
+    }
+    if (location && (catalog.locations?.length ?? 0) > 1 && space.locationId === (brief?.locationId ?? space.locationId))
+      reasons.push(L(`At ${tx(location.name, 'en', loc)}${location.city ? `, ${location.city}` : ''}`, `В ${tx(location.name, 'bg', loc)}${location.city ? `, ${location.city}` : ''}`))
+    if (space.areaSqm) reasons.push(L(`${space.areaSqm} m²`, `${space.areaSqm} м²`))
 
     if (brief?.eventTypeId) {
       if (space.eventTypeIds.includes(brief.eventTypeId)) {
@@ -250,6 +272,11 @@ export function extrasFor(catalog: Catalog, spaceId?: Id) {
   return catalog.extras.filter((x) => !spaceId || !x.spaceIds.length || x.spaceIds.includes(spaceId))
 }
 
+/** Packages the client may pick now (for the chosen space and headcount). */
+export function packagesNow(catalog: Catalog, state: FlowState) {
+  return packagesFor(catalog, state.selection.spaceId, state.selection.guests || undefined)
+}
+
 function stepApplies(catalog: Catalog, state: FlowState, step: Step): boolean {
   if (state.scope && !state.scope.includes(step) && step !== 'review' && step !== 'submitted') return false
   const space = catalog.spaces.find((s) => s.id === state.selection.spaceId)
@@ -257,7 +284,7 @@ function stepApplies(catalog: Catalog, state: FlowState, step: Step): boolean {
     case 'setup':
       return !!space && space.setups.length > 1
     case 'fnb':
-      return fnbCategoriesFor(catalog, state).length > 0
+      return fnbCategoriesFor(catalog, state).length > 0 || packagesNow(catalog, state).length > 0
     case 'extras':
       return extrasFor(catalog, space?.id).length > 0
     case 'rooms':
@@ -302,6 +329,19 @@ export function resumeStep(catalog: Catalog, state: FlowState): Step {
 
 // ─────────────────────────────── Reducer ───────────────────────────────
 
+/** Remove the package and the components it added (at their package quantities). */
+function withoutPackage(catalog: Catalog, sel: Selection): Selection {
+  const pkg = sel.packageId ? catalog.packages?.find((p) => p.id === sel.packageId) : undefined
+  if (!pkg) return { ...sel, packageId: undefined }
+  return {
+    ...sel,
+    packageId: undefined,
+    menus: (sel.menus ?? []).filter((m) => !pkg.menuIds.includes(m.menuId)),
+    items: (sel.items ?? []).filter((i) => !pkg.items.some((x) => x.itemId === i.itemId)),
+    extras: (sel.extras ?? []).filter((e) => !(pkg.extraIds.includes(e.extraId) && e.qty === 1)),
+  }
+}
+
 const err = (state: FlowState, en: string, bg: string): ReduceResult => ({ state, error: L(en, bg) })
 const isTime = (t: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)
 const isDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d)
@@ -320,7 +360,7 @@ function enterStep(catalog: Catalog, state: FlowState, step: Step): FlowState {
     s.fnbCategoryIds = fnbCategoriesFor(catalog, s)
     // Smart default: a brief-mentioned category with a single per-person menu gets it pre-selected.
     const menus = [...(s.selection.menus ?? [])]
-    for (const catId of s.brief?.fnbCategoryIds ?? []) {
+    for (const catId of s.selection.packageId ? [] : (s.brief?.fnbCategoryIds ?? [])) {
       if (!s.fnbCategoryIds.includes(catId)) continue
       const options = catalog.presetMenus.filter((m) => m.categoryId === catId && m.pricing === 'per_person' && !m.courses.some((c) => c.dishes.some((d) => d.price)))
       const already = menus.some((m) => catalog.presetMenus.find((x) => x.id === m.menuId)?.categoryId === catId)
@@ -355,6 +395,7 @@ export function reduce(catalog: Catalog, state: FlowState, action: FlowAction): 
       const b = action.brief
       const brief: Brief = {
         text: b.text.slice(0, 4000),
+        locationId: (catalog.locations ?? []).some((l) => l.id === b.locationId && l.active) ? b.locationId : undefined,
         eventTypeId: catalog.eventTypes.some((e) => e.id === b.eventTypeId) ? b.eventTypeId : undefined,
         setupStyleId: catalog.setupStyles.some((s) => s.id === b.setupStyleId) ? b.setupStyleId : undefined,
         fnbCategoryIds: (b.fnbCategoryIds ?? []).filter((id) => catalog.fnbCategories.some((c) => c.id === id)),
@@ -370,7 +411,12 @@ export function reduce(catalog: Catalog, state: FlowState, action: FlowAction): 
       const old = sel.guests
       // Per-person menus follow the headcount when they were at the old headcount.
       const menus = (sel.menus ?? []).map((m) => (m.qty === old ? { ...m, qty: action.guests } : m))
-      const next = { ...state, selection: { ...sel, guests: action.guests, menus } }
+      const pkg = sel.packageId ? catalog.packages?.find((p) => p.id === sel.packageId) : undefined
+      const items = (sel.items ?? []).map((i) => {
+        const per = pkg?.items.find((x) => x.itemId === i.itemId)?.qtyPerGuest
+        return per && i.qty === Math.ceil(per * old - 1e-9) ? { ...i, qty: Math.ceil(per * action.guests - 1e-9) } : i
+      })
+      const next = { ...state, selection: { ...sel, guests: action.guests, menus, items } }
       return { state: state.step === 'space' ? enterStep(catalog, next, 'space') : next }
     }
     case 'set_date':
@@ -392,7 +438,9 @@ export function reduce(catalog: Catalog, state: FlowState, action: FlowAction): 
       const extras = (sel.extras ?? []).filter((x) => extrasFor(catalog, space.id).some((e) => e.id === x.extraId))
       const items = (sel.items ?? []).filter((i) => space.fnbCategoryIds.includes(catalog.fnbItems.find((x) => x.id === i.itemId)?.categoryId ?? ''))
       const menus = (sel.menus ?? []).filter((m) => space.fnbCategoryIds.includes(catalog.presetMenus.find((x) => x.id === m.menuId)?.categoryId ?? ''))
-      const next: FlowState = { ...state, selection: { ...sel, spaceId: space.id, setupStyleId, extras, items, menus, overtimeHours: 0 } }
+      const keepPkg = sel.packageId && packagesFor(catalog, space.id).some((p) => p.id === sel.packageId)
+      const base: Selection = { ...sel, spaceId: space.id, setupStyleId, extras, items, menus, overtimeHours: 0 }
+      const next: FlowState = { ...state, selection: keepPkg ? base : withoutPackage(catalog, base) }
       return { state: enterStep(catalog, next, nextStep(catalog, next, 'space')) }
     }
 
@@ -401,6 +449,19 @@ export function reduce(catalog: Catalog, state: FlowState, action: FlowAction): 
       if (!space?.setups.some((s) => s.setupStyleId === action.setupStyleId)) return err(state, 'That setup is not offered here.', 'Тази подредба не се предлага тук.')
       const next = { ...state, selection: { ...sel, setupStyleId: action.setupStyleId } }
       return { state: state.step === 'setup' ? enterStep(catalog, next, nextStep(catalog, next, 'setup')) : next }
+    }
+
+    case 'set_package': {
+      if (action.packageId === null) return { state: { ...state, selection: withoutPackage(catalog, sel) } }
+      const pkg = packagesNow(catalog, state).find((p) => p.id === action.packageId)
+      if (!pkg) return err(state, 'That package is not available for this booking.', 'Този пакет не е наличен за това събитие.')
+      const cleared = withoutPackage(catalog, sel)
+      const g = cleared.guests
+      // Add the package's components so the offer, kitchen and ops sheets list them (priced at zero).
+      const menus = [...(cleared.menus ?? []).filter((m) => !pkg.menuIds.includes(m.menuId)), ...pkg.menuIds.filter((id) => catalog.presetMenus.some((m) => m.id === id)).map((menuId) => ({ menuId, qty: g }))]
+      const items = [...(cleared.items ?? []).filter((i) => !pkg.items.some((x) => x.itemId === i.itemId)), ...pkg.items.map((x) => ({ itemId: x.itemId, qty: Math.ceil(x.qtyPerGuest * g - 1e-9) })).filter((x) => x.qty > 0)]
+      const extras = [...(cleared.extras ?? []).filter((e) => !pkg.extraIds.includes(e.extraId)), ...pkg.extraIds.filter((id) => extrasFor(catalog, sel.spaceId).some((x) => x.id === id)).map((extraId) => ({ extraId, qty: 1 }))]
+      return { state: { ...state, selection: { ...cleared, packageId: pkg.id, menus, items, extras } } }
     }
 
     case 'set_item': {

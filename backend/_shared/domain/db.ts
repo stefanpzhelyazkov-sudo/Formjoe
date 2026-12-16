@@ -3,7 +3,12 @@
  * Pure functions: the caller does the I/O (supabase-js in the browser or in Deno).
  */
 import type {
+  Blackout,
   Catalog,
+  Location,
+  Package,
+  RateSeason,
+  ServiceCategory,
   EventType,
   Extra,
   FnbCategory,
@@ -31,6 +36,11 @@ export const CATALOG_TABLES = [
   'extras',
   'room_types',
   'policies',
+  'locations',
+  'service_categories',
+  'packages',
+  'rate_seasons',
+  'blackouts',
 ] as const
 export type CatalogTable = (typeof CATALOG_TABLES)[number]
 
@@ -56,6 +66,10 @@ export function catalogFromRows(tenantRow: Row, rows: Record<CatalogTable, Row[]
   const spaces: Space[] = rows.spaces.map((s) => ({
     id: s.id,
     tenantId: s.tenant_id,
+    locationId: u(s.location_id),
+    areaSqm: s.area_sqm == null ? undefined : Number(s.area_sqm),
+    features: s.features ?? [],
+    floorPlanUrl: u(s.floor_plan_url),
     name: s.name,
     description: s.description,
     capacity: s.capacity,
@@ -77,8 +91,63 @@ export function catalogFromRows(tenantRow: Row, rows: Record<CatalogTable, Row[]
     sort: s.sort,
     active: s.active,
   }))
+  const rowsOf = (t: CatalogTable) => rows[t] ?? []
+  const bySort = (a: Row, b: Row) => (a.sort ?? 0) - (b.sort ?? 0)
   return {
     tenant: tenantFromRow(tenantRow),
+    locations: rowsOf('locations')
+      .sort(bySort)
+      .map((r): Location => ({
+        id: r.id,
+        tenantId: r.tenant_id,
+        name: r.name,
+        description: r.description ?? {},
+        address: u(r.address),
+        city: u(r.city),
+        country: u(r.country),
+        timezone: u(r.timezone),
+        images: r.images ?? [],
+        sort: r.sort ?? 0,
+        active: r.active ?? true,
+      })),
+    serviceCategories: rowsOf('service_categories')
+      .sort(bySort)
+      .map((r): ServiceCategory => ({ id: r.id, tenantId: r.tenant_id, name: r.name, description: r.description ?? {}, icon: u(r.icon), sort: r.sort ?? 0 })),
+    packages: rowsOf('packages')
+      .sort(bySort)
+      .map((r): Package => ({
+        id: r.id,
+        tenantId: r.tenant_id,
+        name: r.name,
+        description: r.description ?? {},
+        pricing: r.pricing,
+        price: r.price,
+        minGuests: u(r.min_guests),
+        maxGuests: u(r.max_guests),
+        spaceIds: r.space_ids ?? [],
+        includesSpaceRent: !!r.includes_space_rent,
+        waivesMinDrinkSpend: !!r.waives_min_drink_spend,
+        menuIds: r.menu_ids ?? [],
+        items: r.items ?? [],
+        extraIds: r.extra_ids ?? [],
+        imageUrl: u(r.image_url),
+        sort: r.sort ?? 0,
+        active: r.active ?? true,
+      })),
+    rateSeasons: rowsOf('rate_seasons')
+      .sort(bySort)
+      .map((r): RateSeason => ({
+        id: r.id,
+        tenantId: r.tenant_id,
+        name: r.name,
+        from: r.date_from,
+        to: r.date_to,
+        weekdays: r.weekdays ?? [],
+        spaceIds: r.space_ids ?? [],
+        adjust: r.adjust,
+        sort: r.sort ?? 0,
+      })),
+    blackouts: rowsOf('blackouts').map((r): Blackout => ({ id: r.id, tenantId: r.tenant_id, from: r.date_from, to: r.date_to, spaceIds: r.space_ids ?? [], reason: u(r.reason) })),
     spaces: spaces.sort((a, b) => a.sort - b.sort),
     setupStyles: rows.setup_styles.map((r): SetupStyle => ({ id: r.id, key: r.key, name: r.name })),
     eventTypes: rows.event_types
@@ -136,7 +205,10 @@ export function catalogFromRows(tenantRow: Row, rows: Record<CatalogTable, Row[]
       .map((r): Extra => ({
         id: r.id,
         tenantId: r.tenant_id,
+        categoryId: u(r.category_id),
         name: r.name,
+        description: u(r.description),
+        imageUrl: u(r.image_url),
         price: r.price,
         unit: r.unit,
         maxQty: r.max_qty,
@@ -178,6 +250,10 @@ export function spaceToRows(s: Space): { space: Row; setups: Row[] } {
     space: {
       id: s.id,
       tenant_id: s.tenantId,
+      location_id: s.locationId ?? null,
+      area_sqm: s.areaSqm ?? null,
+      features: s.features ?? [],
+      floor_plan_url: s.floorPlanUrl ?? null,
       name: s.name,
       description: s.description,
       capacity: s.capacity,
@@ -255,7 +331,10 @@ export const menuToRow = (m: PresetMenu, tenantId: string): Row => ({
 export const extraToRow = (x: Extra): Row => ({
   id: x.id,
   tenant_id: x.tenantId,
+  category_id: x.categoryId ?? null,
   name: x.name,
+  description: x.description ?? null,
+  image_url: x.imageUrl ?? null,
   price: x.price,
   unit: x.unit,
   max_qty: x.maxQty,
@@ -299,3 +378,67 @@ export const policyToRow = (p: Policy): Row => ({
 })
 
 export const setupStyleToRow = (s: SetupStyle, tenantId: string): Row => ({ id: s.id, tenant_id: tenantId, key: s.key, name: s.name })
+
+export const locationToRow = (l: Location): Row => ({
+  id: l.id,
+  tenant_id: l.tenantId,
+  name: l.name,
+  description: l.description,
+  address: l.address ?? null,
+  city: l.city ?? null,
+  country: l.country ?? null,
+  timezone: l.timezone ?? null,
+  images: l.images,
+  sort: l.sort,
+  active: l.active,
+})
+
+export const serviceCategoryToRow = (c: ServiceCategory): Row => ({
+  id: c.id,
+  tenant_id: c.tenantId,
+  name: c.name,
+  description: c.description,
+  icon: c.icon ?? null,
+  sort: c.sort,
+})
+
+export const packageToRow = (p: Package): Row => ({
+  id: p.id,
+  tenant_id: p.tenantId,
+  name: p.name,
+  description: p.description,
+  pricing: p.pricing,
+  price: p.price,
+  min_guests: p.minGuests ?? null,
+  max_guests: p.maxGuests ?? null,
+  space_ids: p.spaceIds,
+  includes_space_rent: p.includesSpaceRent,
+  waives_min_drink_spend: p.waivesMinDrinkSpend,
+  menu_ids: p.menuIds,
+  items: p.items,
+  extra_ids: p.extraIds,
+  image_url: p.imageUrl ?? null,
+  sort: p.sort,
+  active: p.active,
+})
+
+export const rateSeasonToRow = (r: RateSeason): Row => ({
+  id: r.id,
+  tenant_id: r.tenantId,
+  name: r.name,
+  date_from: r.from,
+  date_to: r.to,
+  weekdays: r.weekdays,
+  space_ids: r.spaceIds,
+  adjust: r.adjust,
+  sort: r.sort,
+})
+
+export const blackoutToRow = (b: Blackout): Row => ({
+  id: b.id,
+  tenant_id: b.tenantId,
+  date_from: b.from,
+  date_to: b.to,
+  space_ids: b.spaceIds,
+  reason: b.reason ?? null,
+})

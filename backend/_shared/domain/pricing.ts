@@ -13,7 +13,7 @@
  *
  * The AI never calls anything but this function to talk about money.
  */
-import type { Catalog, Cents, Id, Localized, Price, Space, Weekday } from './types.ts'
+import type { Blackout, Catalog, Cents, Id, Localized, Package, Price, RateSeason, Space, Weekday } from './types.ts'
 
 // ─────────────────────────────── Input ───────────────────────────────
 
@@ -24,6 +24,8 @@ export interface Selection {
   guests: number
   spaceId?: Id
   setupStyleId?: Id
+  /** A package sold at one price; its components are listed at zero. */
+  packageId?: Id
   overtimeHours?: number
   addOnSpaceIds?: Id[]
   items?: { itemId: Id; qty: number }[]
@@ -39,7 +41,9 @@ export interface Selection {
 
 // ─────────────────────────────── Output ───────────────────────────────
 
-export type Section = 'space' | 'fnb' | 'extras' | 'rooms' | 'fees'
+export type Section = 'package' | 'space' | 'fnb' | 'extras' | 'rooms' | 'fees'
+/** Display order on offers, sheets and the client summary. */
+export const SECTIONS: readonly Section[] = ['package', 'space', 'fnb', 'extras', 'rooms', 'fees']
 
 export interface OfferLine {
   section: Section
@@ -73,6 +77,9 @@ export interface Issue {
     | 'over_max_qty'
     | 'unknown_ref'
     | 'dish_missing'
+    | 'date_unavailable'
+    | 'package_not_available'
+    | 'package_guests'
   ref?: string
   message: string
 }
@@ -88,7 +95,7 @@ export interface PricedOffer {
   lines: OfferLine[]
   totals: Totals
   issues: Issue[]
-  meta: { hours: number; weekday: Weekday; minDrinkSpend?: Cents; drinksNet: Cents }
+  meta: { hours: number; weekday: Weekday; minDrinkSpend?: Cents; drinksNet: Cents; seasonId?: Id; packageId?: Id }
 }
 
 // ─────────────────────────────── Helpers ───────────────────────────────
@@ -155,6 +162,35 @@ function withinWindow(space: Space, start: string, end: string): boolean {
   })
 }
 
+const inRange = (date: string, from: string, to: string) => !!date && date >= from && date <= to
+const appliesTo = (ids: Id[], spaceId: Id) => !ids.length || ids.includes(spaceId)
+
+/** The closure covering this space on this date, if any. */
+export function blackoutFor(catalog: Catalog, spaceId: Id, date: string): Blackout | undefined {
+  return (catalog.blackouts ?? []).find((b) => inRange(date, b.from, b.to) && appliesTo(b.spaceIds, spaceId))
+}
+
+/** The price period for this space and date; the last one in the list wins. */
+export function seasonFor(catalog: Catalog, spaceId: Id, date: string): RateSeason | undefined {
+  const wd = date ? weekdayOf(date) : undefined
+  const hits = (catalog.rateSeasons ?? []).filter(
+    (r) => inRange(date, r.from, r.to) && appliesTo(r.spaceIds, spaceId) && (!r.weekdays.length || (wd !== undefined && r.weekdays.includes(wd))),
+  )
+  return hits.sort((a, b) => a.sort - b.sort).at(-1)
+}
+
+/** Packages that can be booked for this space and headcount. */
+export function packagesFor(catalog: Catalog, spaceId: Id | undefined, guests?: number): Package[] {
+  return (catalog.packages ?? []).filter(
+    (p) =>
+      p.active &&
+      (!spaceId || appliesTo(p.spaceIds, spaceId)) &&
+      (guests === undefined || ((!p.minGuests || guests >= p.minGuests) && (!p.maxGuests || guests <= p.maxGuests))),
+  )
+}
+
+const INCLUDED: Localized = { en: 'Included in package', bg: 'Включено в пакета' }
+
 const label = (l: Localized, suffix: string): Localized =>
   Object.fromEntries(Object.entries(l).map(([k, v]) => [k, `${v}${suffix}`]))
 
@@ -167,6 +203,21 @@ export function priceSelection(catalog: Catalog, sel: Selection): PricedOffer {
   const weekday = weekdayOf(sel.date)
   const space = sel.spaceId ? catalog.spaces.find((s) => s.id === sel.spaceId) : undefined
   const L = catalog.tenant.defaultLocale
+
+  // ── Package ──
+  let season: RateSeason | undefined
+  const pkg = sel.packageId ? catalog.packages?.find((p) => p.id === sel.packageId) : undefined
+  if (sel.packageId && !pkg) issues.push({ code: 'unknown_ref', ref: sel.packageId, message: 'Unknown package.' })
+  if (pkg) {
+    if (!pkg.active || (space && !appliesTo(pkg.spaceIds, space.id)))
+      issues.push({ code: 'package_not_available', ref: pkg.id, message: `${pkg.name[L]} is not offered${space ? ` in ${space.name[L]}` : ''}.` })
+    if ((pkg.minGuests && sel.guests < pkg.minGuests) || (pkg.maxGuests && sel.guests > pkg.maxGuests))
+      issues.push({ code: 'package_guests', ref: pkg.id, message: `${pkg.name[L]} is for ${pkg.minGuests ?? 1}–${pkg.maxGuests ?? '∞'} guests.` })
+    lines.push(line('package', pkg.id, pkg.name, pkg.pricing === 'per_person' ? sel.guests : 1, pkg.price, { detail: pkg.description }))
+  }
+  const pkgMenus = new Set(pkg?.menuIds ?? [])
+  const pkgItems = new Map((pkg?.items ?? []).map((x) => [x.itemId, Math.ceil(x.qtyPerGuest * sel.guests - 1e-9)]))
+  const pkgExtras = new Set(pkg?.extraIds ?? [])
 
   // ── Space ──
   let minDrinkSpend: Price | undefined
@@ -184,21 +235,45 @@ export function priceSelection(catalog: Catalog, sel: Selection): PricedOffer {
     if (!withinWindow(space, sel.startTime, sel.endTime))
       issues.push({ code: 'outside_hours', ref: space.id, message: `${space.name[L]} is not available for the whole requested time.` })
 
+    const closed = blackoutFor(catalog, space.id, sel.date)
+    if (closed)
+      issues.push({ code: 'date_unavailable', ref: space.id, message: closed.reason?.[L] ? `${space.name[L]}: ${closed.reason[L]}` : `${space.name[L]} is not available on ${sel.date}.` })
+
+    // Hall hire: weekday rule or base pricing, then the dated price period on top.
     const rule = space.weekdayRules?.[weekday]
+    let basis: Price
+    let exact: number
+    let sfx = ''
     if (rule?.rent) {
-      lines.push(line('space', space.id, space.name, 1, rule.rent))
+      basis = rule.rent
+      exact = rule.rent.amount
     } else if (space.pricing.mode === 'flat') {
-      lines.push(line('space', space.id, space.name, 1, space.pricing.rent))
+      basis = space.pricing.rent
+      exact = space.pricing.rent.amount
     } else {
       const p = space.pricing
       const billed = Math.ceil(hours - 1e-9)
       const tier = [...p.discountTiers].reverse().find((t) => billed >= t.minHours)
       const byHours = p.hourly.amount * billed * (1 - (tier?.percentOff ?? 0) / 100)
       const floor = p.minimumCharge?.amount ?? 0
-      const exact = Math.max(byHours, floor)
-      const sfx = floor > byHours ? ` (${billed}h, minimum charge)` : tier ? ` (${billed}h, −${tier.percentOff}%)` : ` (${billed}h)`
-      lines.push(exactLine('space', space.id, label(space.name, sfx), exact, p.hourly))
+      basis = p.hourly
+      exact = Math.max(byHours, floor)
+      sfx = floor > byHours ? ` (${billed}h, minimum charge)` : tier ? ` (${billed}h, −${tier.percentOff}%)` : ` (${billed}h)`
     }
+    season = seasonFor(catalog, space.id, sel.date)
+    if (season) {
+      const sn = season.name[L] ?? season.name.en ?? ''
+      if (season.adjust.kind === 'fixed') {
+        basis = season.adjust.rent
+        exact = season.adjust.rent.amount
+        sfx = ` (${sn})`
+      } else {
+        exact = exact * (1 + season.adjust.value / 100)
+        sfx += ` (${sn} ${season.adjust.value > 0 ? '+' : ''}${season.adjust.value}%)`
+      }
+    }
+    if (pkg?.includesSpaceRent) lines.push(line('space', space.id, space.name, 1, { ...basis, amount: 0 }, { complimentary: true, detail: INCLUDED }))
+    else lines.push(exactLine('space', space.id, sfx ? label(space.name, sfx) : space.name, exact, basis))
     minDrinkSpend = rule?.minDrinkSpend ?? space.minDrinkSpend
 
     if (sel.overtimeHours && sel.overtimeHours > 0) {
@@ -237,9 +312,13 @@ export function priceSelection(catalog: Catalog, sel: Selection): PricedOffer {
       issues.push({ code: 'below_min_qty', ref: itemId, message: `Minimum ${cat.minQtyPerItem} of ${item.name[L]}.` })
     if (space && cat && !space.fnbCategoryIds.includes(cat.id))
       issues.push({ code: 'item_not_in_space', ref: itemId, message: `${cat.name[L]} is not served in ${space.name[L]}.` })
-    const l = line('fnb', itemId, item.name, qty, item.price, { detail: cat?.name, group: cat?.id })
-    if (cat?.countsTowardMinDrinkSpend) drinksNet += l.net
-    lines.push(l)
+    const free = Math.min(qty, pkgItems.get(itemId) ?? 0)
+    if (free > 0) lines.push(line('fnb', itemId, item.name, free, { ...item.price, amount: 0 }, { detail: INCLUDED, group: cat?.id, complimentary: true }))
+    if (qty - free > 0) {
+      const l = line('fnb', itemId, item.name, qty - free, item.price, { detail: cat?.name, group: cat?.id })
+      if (cat?.countsTowardMinDrinkSpend) drinksNet += l.net
+      lines.push(l)
+    }
   }
 
   for (const m of sel.menus ?? []) {
@@ -267,13 +346,17 @@ export function priceSelection(catalog: Catalog, sel: Selection): PricedOffer {
       unit = { ...basis, amount: chosen.reduce((s, d) => s + (d!.price?.amount ?? 0), 0) }
       detail = { [L]: chosen.map((d) => `${d!.course.name[L]}: ${d!.name[L]}`).join(' · ') }
     }
+    if (pkgMenus.has(menu.id)) {
+      lines.push(line('fnb', menu.id, menu.name, qty, { ...unit, amount: 0 }, { detail: detail ?? INCLUDED, group: cat?.id, complimentary: true }))
+      continue
+    }
     const l = line('fnb', menu.id, menu.name, qty, unit, { detail: detail ?? cat?.name, group: cat?.id })
     if (cat?.countsTowardMinDrinkSpend) drinksNet += l.net
     lines.push(l)
   }
 
   // Minimum beverage spend: charge only the shortfall.
-  if (space && minDrinkSpend) {
+  if (space && minDrinkSpend && !pkg?.waivesMinDrinkSpend) {
     const minNet = minDrinkSpend.includesVat ? Math.round(minDrinkSpend.amount / (1 + minDrinkSpend.vatRate / 100)) : minDrinkSpend.amount
     const shortfall = minNet - drinksNet
     if (shortfall > 0)
@@ -293,9 +376,14 @@ export function priceSelection(catalog: Catalog, sel: Selection): PricedOffer {
     if (x.qty > extra.maxQty) issues.push({ code: 'over_max_qty', ref: extra.id, message: `Maximum ${extra.maxQty} × ${extra.name[L]}.` })
     const option = x.optionId ? extra.options.find((o) => o.id === x.optionId) : undefined
     const free = !!space && extra.complimentaryInSpaceIds.includes(space.id)
-    const price = free ? { ...extra.price, amount: 0 } : (option?.price ?? extra.price)
+    const unitPrice = option?.price ?? extra.price
     const name = option ? label(extra.name, ` — ${option.name[L] ?? ''}`) : extra.name
-    lines.push(line('extras', extra.id, name, x.qty, price, free ? { complimentary: true } : {}))
+    const inPkg = !free && pkgExtras.has(extra.id) ? 1 : 0
+    if (free) lines.push(line('extras', extra.id, name, x.qty, { ...unitPrice, amount: 0 }, { complimentary: true }))
+    else {
+      if (inPkg) lines.push(line('extras', extra.id, name, 1, { ...unitPrice, amount: 0 }, { complimentary: true, detail: INCLUDED }))
+      if (x.qty - inPkg > 0) lines.push(line('extras', extra.id, name, x.qty - inPkg, unitPrice))
+    }
   }
 
   // ── Rooms ──
@@ -324,7 +412,7 @@ export function priceSelection(catalog: Catalog, sel: Selection): PricedOffer {
       lines.push(netLine('fees', 'service_fee', { en: `Service fee (${space.serviceFeePercent}%)`, bg: `Такса обслужване (${space.serviceFeePercent}%)` }, fee, catalog.tenant.vat.standard))
   }
 
-  return { lines, totals: totalsOf(lines), issues, meta: { hours, weekday, minDrinkSpend: minDrinkSpend?.amount, drinksNet } }
+  return { lines, totals: totalsOf(lines), issues, meta: { hours, weekday, minDrinkSpend: pkg?.waivesMinDrinkSpend ? undefined : minDrinkSpend?.amount, drinksNet, seasonId: season?.id, packageId: pkg?.id } }
 }
 
 export function totalsOf(lines: OfferLine[]): Totals {

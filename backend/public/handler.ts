@@ -21,7 +21,7 @@ type Row = Record<string, any>
 const asLocale = (v: unknown, c: Catalog): Locale => (v === 'bg' || v === 'en' ? v : c.tenant.defaultLocale)
 
 function publicCatalog(c: Catalog): Catalog {
-  return { ...c, spaces: c.spaces.filter((s) => s.active) }
+  return { ...c, spaces: c.spaces.filter((s) => s.active), locations: c.locations.filter((l) => l.active), packages: c.packages.filter((p) => p.active) }
 }
 
 async function venueProfile(slug: string) {

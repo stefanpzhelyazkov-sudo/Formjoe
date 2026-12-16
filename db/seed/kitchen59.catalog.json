@@ -92,7 +92,8 @@
       "exclusivity": "unspecified",
       "tags": [],
       "sort": 0,
-      "active": true
+      "active": true,
+      "features": []
     },
     {
       "id": "v_1774942863812",
@@ -202,7 +203,8 @@
         "Non-exclusive"
       ],
       "sort": 1,
-      "active": true
+      "active": true,
+      "features": []
     },
     {
       "id": "v_1774943458465",
@@ -343,7 +345,8 @@
         "Shared Access"
       ],
       "sort": 2,
-      "active": true
+      "active": true,
+      "features": []
     },
     {
       "id": "v_1774966243624",
@@ -498,7 +501,8 @@
         "exclusive"
       ],
       "sort": 3,
-      "active": true
+      "active": true,
+      "features": []
     },
     {
       "id": "v_1783952969998",
@@ -582,7 +586,8 @@
       "exclusivity": "unspecified",
       "tags": [],
       "sort": 4,
-      "active": true
+      "active": true,
+      "features": []
     },
     {
       "id": "v_1793111250360",
@@ -632,7 +637,8 @@
       "exclusivity": "unspecified",
       "tags": [],
       "sort": 5,
-      "active": false
+      "active": false,
+      "features": []
     }
   ],
   "setupStyles": [
@@ -2892,5 +2898,10 @@
       ],
       "depositPercent": 50
     }
-  ]
+  ],
+  "locations": [],
+  "serviceCategories": [],
+  "packages": [],
+  "rateSeasons": [],
+  "blackouts": []
 }

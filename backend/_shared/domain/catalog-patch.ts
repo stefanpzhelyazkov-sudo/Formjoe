@@ -6,7 +6,7 @@
  * id or a float price can never reach the database.
  */
 import { toCents } from './money.ts'
-import type { Catalog, EventType, Extra, FnbCategory, FnbItem, Id, Localized, PresetMenu, Price, RoomType, SetupStyle, Space } from './types.ts'
+import type { Blackout, Catalog, EventType, Extra, FnbCategory, FnbItem, Id, Localized, Location, Package, PresetMenu, Price, RateSeason, RoomType, ServiceCategory, SetupStyle, Space, Weekday } from './types.ts'
 
 // deno-lint-ignore no-explicit-any
 type Any = any
@@ -20,9 +20,27 @@ export type PatchOp =
   | { op: 'upsert_room'; value: Partial<RoomType> }
   | { op: 'upsert_event_type'; value: Partial<EventType> }
   | { op: 'upsert_setup_style'; value: Partial<SetupStyle> }
+  | { op: 'upsert_location'; value: Partial<Location> }
+  | { op: 'upsert_service_category'; value: Partial<ServiceCategory> }
+  | { op: 'upsert_package'; value: Partial<Package> }
+  | { op: 'upsert_rate_season'; value: Partial<RateSeason> }
+  | { op: 'upsert_blackout'; value: Partial<Blackout> }
   | { op: 'delete'; entity: Entity; id: Id }
 
-export type Entity = 'category' | 'item' | 'menu' | 'space' | 'extra' | 'room' | 'event_type' | 'setup_style'
+export type Entity =
+  | 'category'
+  | 'item'
+  | 'menu'
+  | 'space'
+  | 'extra'
+  | 'room'
+  | 'event_type'
+  | 'setup_style'
+  | 'location'
+  | 'service_category'
+  | 'package'
+  | 'rate_season'
+  | 'blackout'
 
 export interface CatalogPatch {
   summary?: Localized
@@ -71,6 +89,7 @@ export function normalizePrice(v: unknown, defaultVat: number): Price | null {
 }
 
 const hasText = (l: Localized) => Object.values(l).some((x) => !!x)
+const isDate = (d: unknown): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)
 const label = (l: Localized | undefined) => l?.en ?? l?.bg ?? ''
 
 export function applyPatch(input: Catalog, patch: CatalogPatch): PatchResult {
@@ -189,9 +208,15 @@ export function applyPatch(input: Catalog, patch: CatalogPatch): PatchResult {
             if (!hourly) return fail('Hourly price is invalid.')
             pricing = { mode: 'hourly', hourly, minimumCharge: normalizePrice((pricing as Any).minimumCharge, vat) ?? undefined, discountTiers: (pricing as Any).discountTiers ?? [] }
           } else pricing = { mode: 'flat', rent: { amount: 0, vatRate: vat, includesVat: true } }
+          const locationId = v.locationId !== undefined ? v.locationId : existing?.locationId
+          if (locationId && !c.locations.some((l) => l.id === locationId)) return fail(`Space "${label(name)}" points to an unknown location.`)
           const space: Space = {
             id: existing?.id ?? v.id ?? newId('space'),
             tenantId: tid,
+            locationId: locationId || undefined,
+            areaSqm: v.areaSqm !== undefined ? (v.areaSqm && v.areaSqm > 0 ? v.areaSqm : undefined) : existing?.areaSqm,
+            features: (v.features ?? existing?.features ?? []).map(localized).filter(hasText),
+            floorPlanUrl: v.floorPlanUrl ?? existing?.floorPlanUrl,
             name,
             description: v.description ? localized(v.description) : existing?.description ?? {},
             capacity: v.capacity ?? existing?.capacity ?? Math.max(0, ...setups.map((s) => s.capacity)),
@@ -224,9 +249,14 @@ export function applyPatch(input: Catalog, patch: CatalogPatch): PatchResult {
           const price = v.price !== undefined ? normalizePrice(v.price, vat) : existing?.price
           if (!price) return fail(`Extra "${label(name)}" needs a price.`)
           const valid = (ids?: Id[]) => (ids ?? []).filter((id) => c.spaces.some((s) => s.id === id))
+          const categoryId = v.categoryId !== undefined ? v.categoryId : existing?.categoryId
+          if (categoryId && !c.serviceCategories.some((x) => x.id === categoryId)) return fail(`Service "${label(name)}" points to an unknown service category.`)
           const extra: Extra = {
             id: existing?.id ?? v.id ?? newId('extra'),
             tenantId: tid,
+            categoryId: categoryId || undefined,
+            description: v.description ? localized(v.description) : existing?.description,
+            imageUrl: v.imageUrl ?? existing?.imageUrl,
             name,
             price,
             unit: v.unit ?? existing?.unit ?? 'event',
@@ -294,9 +324,130 @@ export function applyPatch(input: Catalog, patch: CatalogPatch): PatchResult {
           applied.push({ index, entity: 'setup_style', id: st.id, kind: existing ? 'update' : 'create', label: label(st.name) })
           return
         }
+        case 'upsert_location': {
+          const v = op.value
+          const existing = v.id ? c.locations.find((x) => x.id === v.id) : undefined
+          const name = v.name ? localized(v.name) : existing?.name ?? {}
+          if (!hasText(name)) return fail('Location needs a name.')
+          const loc: Location = {
+            id: existing?.id ?? v.id ?? newId('loc'),
+            tenantId: tid,
+            name,
+            description: v.description ? localized(v.description) : existing?.description ?? {},
+            address: v.address ?? existing?.address,
+            city: v.city ?? existing?.city,
+            country: v.country ?? existing?.country,
+            timezone: v.timezone ?? existing?.timezone,
+            images: v.images ?? existing?.images ?? [],
+            sort: v.sort ?? existing?.sort ?? c.locations.length,
+            active: v.active ?? existing?.active ?? true,
+          }
+          c.locations = existing ? c.locations.map((x) => (x.id === loc.id ? loc : x)) : [...c.locations, loc]
+          applied.push({ index, entity: 'location', id: loc.id, kind: existing ? 'update' : 'create', label: label(loc.name) })
+          return
+        }
+        case 'upsert_service_category': {
+          const v = op.value
+          const existing = v.id ? c.serviceCategories.find((x) => x.id === v.id) : undefined
+          const name = v.name ? localized(v.name) : existing?.name ?? {}
+          if (!hasText(name)) return fail('Service category needs a name.')
+          const sc: ServiceCategory = {
+            id: existing?.id ?? v.id ?? newId('svc'),
+            tenantId: tid,
+            name,
+            description: v.description ? localized(v.description) : existing?.description ?? {},
+            icon: v.icon ?? existing?.icon,
+            sort: v.sort ?? existing?.sort ?? c.serviceCategories.length,
+          }
+          c.serviceCategories = existing ? c.serviceCategories.map((x) => (x.id === sc.id ? sc : x)) : [...c.serviceCategories, sc]
+          applied.push({ index, entity: 'service_category', id: sc.id, kind: existing ? 'update' : 'create', label: label(sc.name) })
+          return
+        }
+        case 'upsert_package': {
+          const v = op.value
+          const existing = v.id ? c.packages.find((x) => x.id === v.id) : undefined
+          const name = v.name ? localized(v.name) : existing?.name ?? {}
+          if (!hasText(name)) return fail('Package needs a name.')
+          const price = v.price !== undefined ? normalizePrice(v.price, vat) : existing?.price
+          if (!price) return fail(`Package "${label(name)}" needs a price.`)
+          const pricing = v.pricing ?? existing?.pricing ?? 'per_person'
+          if (!['per_person', 'flat'].includes(pricing)) return fail('Package pricing must be per person or flat.')
+          const pkg: Package = {
+            id: existing?.id ?? v.id ?? newId('pkg'),
+            tenantId: tid,
+            name,
+            description: v.description ? localized(v.description) : existing?.description ?? {},
+            pricing,
+            price,
+            minGuests: v.minGuests ?? existing?.minGuests,
+            maxGuests: v.maxGuests ?? existing?.maxGuests,
+            spaceIds: (v.spaceIds ?? existing?.spaceIds ?? []).filter((id) => c.spaces.some((s) => s.id === id)),
+            includesSpaceRent: v.includesSpaceRent ?? existing?.includesSpaceRent ?? false,
+            waivesMinDrinkSpend: v.waivesMinDrinkSpend ?? existing?.waivesMinDrinkSpend ?? false,
+            menuIds: (v.menuIds ?? existing?.menuIds ?? []).filter((id) => c.presetMenus.some((m) => m.id === id)),
+            items: (v.items ?? existing?.items ?? [])
+              .filter((x: Any) => c.fnbItems.some((i) => i.id === x.itemId))
+              .map((x: Any) => ({ itemId: x.itemId, qtyPerGuest: Math.max(0, Number(x.qtyPerGuest ?? x.qty ?? 1)) })),
+            extraIds: (v.extraIds ?? existing?.extraIds ?? []).filter((id) => c.extras.some((x) => x.id === id)),
+            imageUrl: v.imageUrl ?? existing?.imageUrl,
+            sort: v.sort ?? existing?.sort ?? c.packages.length,
+            active: v.active ?? existing?.active ?? true,
+          }
+          c.packages = existing ? c.packages.map((x) => (x.id === pkg.id ? pkg : x)) : [...c.packages, pkg]
+          applied.push({ index, entity: 'package', id: pkg.id, kind: existing ? 'update' : 'create', label: label(pkg.name) })
+          return
+        }
+        case 'upsert_rate_season': {
+          const v = op.value
+          const existing = v.id ? c.rateSeasons.find((x) => x.id === v.id) : undefined
+          const name = v.name ? localized(v.name) : existing?.name ?? {}
+          if (!hasText(name)) return fail('Price period needs a name.')
+          const from = v.from ?? existing?.from
+          const to = v.to ?? existing?.to
+          if (!isDate(from) || !isDate(to) || from! > to!) return fail(`Price period "${label(name)}" needs valid from/to dates.`)
+          const raw = (v.adjust ?? existing?.adjust) as Any
+          let adjust: RateSeason['adjust']
+          if (raw?.kind === 'percent' && Number.isFinite(Number(raw.value)) && Number(raw.value) > -100) adjust = { kind: 'percent', value: Number(raw.value) }
+          else if (raw?.kind === 'fixed' && normalizePrice(raw.rent, vat)) adjust = { kind: 'fixed', rent: normalizePrice(raw.rent, vat)! }
+          else return fail(`Price period "${label(name)}" needs a percentage or a fixed hall price.`)
+          const rs: RateSeason = {
+            id: existing?.id ?? v.id ?? newId('season'),
+            tenantId: tid,
+            name,
+            from: from!,
+            to: to!,
+            weekdays: (v.weekdays ?? existing?.weekdays ?? []).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6) as Weekday[],
+            spaceIds: (v.spaceIds ?? existing?.spaceIds ?? []).filter((id) => c.spaces.some((s) => s.id === id)),
+            adjust,
+            sort: v.sort ?? existing?.sort ?? c.rateSeasons.length,
+          }
+          c.rateSeasons = existing ? c.rateSeasons.map((x) => (x.id === rs.id ? rs : x)) : [...c.rateSeasons, rs]
+          applied.push({ index, entity: 'rate_season', id: rs.id, kind: existing ? 'update' : 'create', label: label(rs.name) })
+          return
+        }
+        case 'upsert_blackout': {
+          const v = op.value
+          const existing = v.id ? c.blackouts.find((x) => x.id === v.id) : undefined
+          const from = v.from ?? existing?.from
+          const to = v.to ?? existing?.to
+          if (!isDate(from) || !isDate(to) || from! > to!) return fail('Closed dates need valid from/to dates.')
+          const reason = v.reason !== undefined ? localized(v.reason) : existing?.reason
+          const b: Blackout = {
+            id: existing?.id ?? v.id ?? newId('closed'),
+            tenantId: tid,
+            from: from!,
+            to: to!,
+            spaceIds: (v.spaceIds ?? existing?.spaceIds ?? []).filter((id) => c.spaces.some((s) => s.id === id)),
+            reason: reason && hasText(reason) ? reason : undefined,
+          }
+          c.blackouts = existing ? c.blackouts.map((x) => (x.id === b.id ? b : x)) : [...c.blackouts, b]
+          applied.push({ index, entity: 'blackout', id: b.id, kind: existing ? 'update' : 'create', label: `${b.from} – ${b.to}` })
+          return
+        }
         case 'delete': {
           const lists: Record<Entity, keyof Catalog> = {
             category: 'fnbCategories', item: 'fnbItems', menu: 'presetMenus', space: 'spaces', extra: 'extras', room: 'roomTypes', event_type: 'eventTypes', setup_style: 'setupStyles',
+            location: 'locations', service_category: 'serviceCategories', package: 'packages', rate_season: 'rateSeasons', blackout: 'blackouts',
           }
           const key = lists[op.entity]
           const list = c[key] as unknown as { id: Id; name?: Localized }[]
@@ -307,6 +458,9 @@ export function applyPatch(input: Catalog, patch: CatalogPatch): PatchResult {
             c.fnbItems = c.fnbItems.filter((i) => i.categoryId !== op.id)
             c.presetMenus = c.presetMenus.filter((m) => m.categoryId !== op.id)
           }
+          // Children of a deleted location / service category stay, unassigned (never silently deleted).
+          if (op.entity === 'location') c.spaces = c.spaces.map((x) => (x.locationId === op.id ? { ...x, locationId: undefined } : x))
+          if (op.entity === 'service_category') c.extras = c.extras.map((x) => (x.categoryId === op.id ? { ...x, categoryId: undefined } : x))
           applied.push({ index, entity: op.entity, id: op.id, kind: 'delete', label: label(found.name) })
           return
         }

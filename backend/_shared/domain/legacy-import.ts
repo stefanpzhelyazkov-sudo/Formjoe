@@ -339,6 +339,7 @@ export function importLegacyConfig(
     return {
       id: str(v.id),
       tenantId: tid,
+      features: [],
       name: loc(L, name),
       description: loc(L, v.description),
       capacity: Number(v.capacity) || Math.max(0, ...caps.map(([, c]) => Number(c))),
@@ -436,7 +437,7 @@ export function importLegacyConfig(
   }
 
   return {
-    catalog: { tenant, spaces, setupStyles, eventTypes, fnbCategories, fnbItems, presetMenus, extras, roomTypes, policies },
+    catalog: { tenant, locations: [], spaces, setupStyles, eventTypes, fnbCategories, fnbItems, presetMenus, serviceCategories: [], extras, packages: [], roomTypes, policies, rateSeasons: [], blackouts: [] },
     warnings,
   }
 }

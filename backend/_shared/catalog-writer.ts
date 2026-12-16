@@ -1,6 +1,6 @@
 /** Persist the result of an approved CatalogPatch (service role; caller already authorized). */
 import type { AppliedOp } from './domain/catalog-patch.ts'
-import { categoryToRow, eventTypeToRow, extraToRow, itemToRow, menuToRow, roomToRow, setupStyleToRow, spaceToRows } from './domain/db.ts'
+import { blackoutToRow, categoryToRow, eventTypeToRow, extraToRow, itemToRow, locationToRow, menuToRow, packageToRow, rateSeasonToRow, roomToRow, serviceCategoryToRow, setupStyleToRow, spaceToRows } from './domain/db.ts'
 import type { Catalog } from './domain/types.ts'
 import { db } from './store.ts'
 
@@ -13,10 +13,15 @@ const TABLE: Record<AppliedOp['entity'], string> = {
   room: 'room_types',
   event_type: 'event_types',
   setup_style: 'setup_styles',
+  location: 'locations',
+  service_category: 'service_categories',
+  package: 'packages',
+  rate_season: 'rate_seasons',
+  blackout: 'blackouts',
 }
 
 // Parents before children so foreign keys hold within one patch.
-const ORDER: AppliedOp['entity'][] = ['setup_style', 'category', 'event_type', 'space', 'item', 'menu', 'extra', 'room']
+const ORDER: AppliedOp['entity'][] = ['setup_style', 'location', 'category', 'service_category', 'event_type', 'space', 'item', 'menu', 'extra', 'room', 'package', 'rate_season', 'blackout']
 
 export async function writeApplied(c: Catalog, applied: AppliedOp[]) {
   const tid = c.tenant.id
@@ -32,6 +37,11 @@ export async function writeApplied(c: Catalog, applied: AppliedOp[]) {
       case 'room': row = roomToRow(c.roomTypes.find((x) => x.id === a.id)!); break
       case 'event_type': row = eventTypeToRow(c.eventTypes.find((x) => x.id === a.id)!, c.eventTypes.findIndex((x) => x.id === a.id)); break
       case 'setup_style': row = setupStyleToRow(c.setupStyles.find((x) => x.id === a.id)!, tid); break
+      case 'location': row = locationToRow(c.locations.find((x) => x.id === a.id)!); break
+      case 'service_category': row = serviceCategoryToRow(c.serviceCategories.find((x) => x.id === a.id)!); break
+      case 'package': row = packageToRow(c.packages.find((x) => x.id === a.id)!); break
+      case 'rate_season': row = rateSeasonToRow(c.rateSeasons.find((x) => x.id === a.id)!); break
+      case 'blackout': row = blackoutToRow(c.blackouts.find((x) => x.id === a.id)!); break
       case 'space': {
         const { space, setups } = spaceToRows(c.spaces.find((x) => x.id === a.id)!)
         await check(db().from('spaces').upsert(space))

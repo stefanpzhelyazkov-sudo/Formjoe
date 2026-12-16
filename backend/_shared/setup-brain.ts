@@ -42,6 +42,11 @@ function digest(c: Catalog) {
     })),
     extras: c.extras.map((x) => ({ id: x.id, name: n(x.name), price: p(x.price), spaceIds: x.spaceIds, complimentaryInSpaceIds: x.complimentaryInSpaceIds })),
     rooms: c.roomTypes.map((r) => ({ id: r.id, name: n(r.name), single: p(r.priceSingle), double: p(r.priceDouble) })),
+    locations: c.locations.map((l) => ({ id: l.id, name: n(l.name), city: l.city })),
+    serviceCategories: c.serviceCategories.map((x) => ({ id: x.id, name: n(x.name), services: c.extras.filter((e) => e.categoryId === x.id).map((e) => e.id) })),
+    packages: c.packages.map((x) => ({ id: x.id, name: n(x.name), pricing: x.pricing, price: p(x.price), spaceIds: x.spaceIds, menuIds: x.menuIds, extraIds: x.extraIds, includesSpaceRent: x.includesSpaceRent })),
+    pricePeriods: c.rateSeasons.map((r) => ({ id: r.id, name: n(r.name), from: r.from, to: r.to, adjust: r.adjust, spaceIds: r.spaceIds })),
+    closedDates: c.blackouts.map((b) => ({ id: b.id, from: b.from, to: b.to, spaceIds: b.spaceIds })),
   }
 }
 
@@ -51,12 +56,17 @@ Op is one of:
  {"op":"upsert_category","value":{"id"?, "name":{"en","bg"}, "presentation":"per_item"|"preset_menu"|"build_your_own", "countsTowardMinDrinkSpend"?: bool, "minQtyPerItem"?: int}}
  {"op":"upsert_item","value":{"id"?, "categoryId", "name":{"en","bg"}, "description"?:{"en","bg"}, "price":{"eur":number,"vatIncluded":bool}, "unit":"piece"|"portion"|"person"|"bottle", "serving"?: "330ml", "dietary"?: ["vegetarian","vegan","gluten_free"]}}
  {"op":"upsert_menu","value":{"id"?, "categoryId", "name":{...}, "pricing":"per_person"|"per_pack", "price":{"eur":number,"vatIncluded":bool}, "minPeople"?: int, "courses"?: [{"name":{...},"dishes":[{"name":{...},"price"?:{"eur":..}}]}]}}
- {"op":"upsert_space","value":{"id"?, "name":{...}, "description"?:{...}, "setups":[{"setupStyleId","capacity"}], "pricing":{"mode":"flat","rent":{"eur":..}} | {"mode":"hourly","hourly":{"eur":..},"minimumCharge"?:{"eur":..}}, "availability"?:[{"from":"HH:MM","to":"HH:MM"}], "fnbCategoryIds"?: [], "eventTypeIds"?: []}}
- {"op":"upsert_extra","value":{"id"?, "name":{...}, "price":{"eur":..}, "unit":"unit"|"event"|"hour"|"person", "maxQty": int, "spaceIds"?: [], "complimentaryInSpaceIds"?: []}}
+ {"op":"upsert_space","value":{"id"?, "locationId"?, "areaSqm"?: number, "features"?: [{"en","bg"}], "name":{...}, "description"?:{...}, "setups":[{"setupStyleId","capacity"}], "pricing":{"mode":"flat","rent":{"eur":..}} | {"mode":"hourly","hourly":{"eur":..},"minimumCharge"?:{"eur":..}}, "availability"?:[{"from":"HH:MM","to":"HH:MM"}], "fnbCategoryIds"?: [], "eventTypeIds"?: []}}
+ {"op":"upsert_extra","value":{"id"?, "categoryId"?, "name":{...}, "description"?:{...}, "price":{"eur":..}, "unit":"unit"|"event"|"hour"|"person", "maxQty": int, "spaceIds"?: [], "complimentaryInSpaceIds"?: []}}
+ {"op":"upsert_service_category","value":{"id"?, "name":{...}, "description"?:{...}}}   (groups of services: AV, entertainment, decor, staffing… whatever the venue uses)
+ {"op":"upsert_location","value":{"id"?, "name":{...}, "address"?, "city"?, "country"?}}   (a site of the business; spaces point to it with "locationId")
+ {"op":"upsert_package","value":{"id"?, "name":{...}, "description"?:{...}, "pricing":"per_person"|"flat", "price":{"eur":..}, "minGuests"?, "maxGuests"?, "spaceIds":[], "includesSpaceRent": bool, "waivesMinDrinkSpend": bool, "menuIds":[], "items":[{"itemId","qtyPerGuest"}], "extraIds":[]}}
+ {"op":"upsert_rate_season","value":{"id"?, "name":{...}, "from":"YYYY-MM-DD", "to":"YYYY-MM-DD", "weekdays"?:[0-6, 0=Sunday], "spaceIds"?: [], "adjust":{"kind":"percent","value":20} | {"kind":"fixed","rent":{"eur":..}}}}   (dated hall-hire prices)
+ {"op":"upsert_blackout","value":{"id"?, "from":"YYYY-MM-DD", "to":"YYYY-MM-DD", "spaceIds"?: [], "reason"?:{...}}}   (closed dates; empty spaceIds = whole venue)
  {"op":"upsert_room","value":{"id"?, "name":{...}, "priceSingle":{"eur":..,"vatIncluded":bool}, "priceDouble":{...}, "breakfastPerPerson"?:{...}}}
  {"op":"upsert_event_type","value":{"id"?, "name":{...}, "fnbCategoryIds": []}}
  {"op":"upsert_setup_style","value":{"key", "name":{...}}}
- {"op":"delete","entity":"category"|"item"|"menu"|"space"|"extra"|"room"|"event_type"|"setup_style","id"}
+ {"op":"delete","entity":"category"|"item"|"menu"|"space"|"extra"|"room"|"event_type"|"setup_style"|"location"|"service_category"|"package"|"rate_season"|"blackout","id"}
 Rules:
 - Nothing is a preset: categories, setups and event types are whatever the venue says. Reuse existing ids to update; omit id to create. A new item may reference a category created earlier in the same patch only if you give that category an explicit id (e.g. "cat_beer").
 - Always fill both "en" and "bg" names (translate faithfully; keep brand names).

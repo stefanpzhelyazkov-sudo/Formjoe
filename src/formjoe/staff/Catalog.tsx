@@ -64,7 +64,7 @@ export function CatalogEditor() {
 
       {tab === 'Spaces' && (
         <List
-          add={() => setEdit({ kind: 'space', value: { id: newId('space'), tenantId: tid, name: {}, description: {}, capacity: 0, images: [], setups: [], eventTypeIds: [], fnbCategoryIds: [], availability: [{ from: '09:00', to: '23:00' }], pricing: { mode: 'flat', rent: { amount: 0, vatRate: catalog.tenant.vat.standard, includesVat: true } }, addOnSpaces: [], exclusivity: 'unspecified', tags: [], sort: catalog.spaces.length, active: false } satisfies Space })}
+          add={() => setEdit({ kind: 'space', value: { id: newId('space'), tenantId: tid, name: {}, description: {}, capacity: 0, features: [], images: [], setups: [], eventTypeIds: [], fnbCategoryIds: [], availability: [{ from: '09:00', to: '23:00' }], pricing: { mode: 'flat', rent: { amount: 0, vatRate: catalog.tenant.vat.standard, includesVat: true } }, addOnSpaces: [], exclusivity: 'unspecified', tags: [], sort: catalog.spaces.length, active: false } satisfies Space })}
           rows={catalog.spaces.map((s) => ({ key: s.id, img: s.images[0], title: n(s.name), sub: `${s.setups.map((x) => `${n(catalog.setupStyles.find((y) => y.id === x.setupStyleId)?.name ?? {})} ${x.capacity}`).join(' · ') || 'No setups yet'}`, right: s.pricing.mode === 'flat' ? g(s.pricing.rent) : `${g(s.pricing.hourly)}/h`, badge: s.active ? undefined : 'draft', onClick: () => setEdit({ kind: 'space', value: s }) }))}
         />
       )}

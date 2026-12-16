@@ -42,6 +42,14 @@ for (const x of c.presetMenus) tbl('preset_menus').push(menuToRow(x, tid))
 for (const x of c.extras) tbl('extras').push(extraToRow(x))
 for (const x of c.roomTypes) tbl('room_types').push(roomToRow(x))
 for (const x of c.policies) tbl('policies').push(policyToRow(x))
+// Phase 7 demo data (dev only): a service category, a package, a price period and a closed day.
+if (process.env.DEMO_PHASE7 !== '0') {
+  tbl('service_categories').push({ id: 'svc_av', tenant_id: tid, name: { en: 'AV & equipment', bg: 'Аудио-визуална техника' }, description: {}, icon: null, sort: 0 })
+  for (const x of tbl('extras')) if (['svc_1774869010306', 'svc_1774869021462', 'svc_1774869603580', 'mic', 'streaming', 'svc_1784037326176'].includes(x.id)) x.category_id = 'svc_av'
+  tbl('packages').push({ id: 'pkg_day_delegate', tenant_id: tid, name: { en: 'Day delegate package', bg: 'Дневен пакет за делегат' }, description: { en: 'Green Room hire, Classic coffee break and a flipchart', bg: 'Наем на Green Room, класическа кафе пауза и флипчарт' }, pricing: 'per_person', price: { amount: 3500, vatRate: 20, includesVat: true }, min_guests: 10, max_guests: null, space_ids: ['v_1774878922902'], includes_space_rent: true, waives_min_drink_spend: true, menu_ids: ['cc1'], items: [], extra_ids: ['svc_1774869010306'], image_url: null, sort: 0, active: true })
+  tbl('rate_seasons').push({ id: 'season_dec', tenant_id: tid, name: { en: 'December', bg: 'Декември' }, date_from: '2026-12-01', date_to: '2026-12-31', weekdays: [], space_ids: [], adjust: { kind: 'percent', value: 20 }, sort: 0 })
+  tbl('blackouts').push({ id: 'closed_nye', tenant_id: tid, date_from: '2026-12-31', date_to: '2026-12-31', space_ids: [], reason: { en: "Closed for New Year's Eve", bg: 'Затворено за Нова година' } })
+}
 const DEV_USER = '11111111-1111-1111-1111-111111111111'
 tbl('tenant_members').push({ tenant_id: tid, user_id: DEV_USER, role: 'owner' })
 

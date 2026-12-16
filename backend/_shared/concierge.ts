@@ -53,7 +53,8 @@ function catalogDigest(c: Catalog, locale: Locale) {
     eventTypes: c.eventTypes.map((e) => ({ id: e.id, name: n(e.name) })),
     setups: c.setupStyles.map((s) => ({ id: s.id, name: n(s.name) })),
     fnbCategories: c.fnbCategories.map((f) => ({ id: f.id, name: n(f.name) })),
-    spaces: c.spaces.filter((s) => s.active).map((s) => ({ id: s.id, name: n(s.name), capacity: s.capacity })),
+    locations: c.locations.filter((l) => l.active).map((l) => ({ id: l.id, name: n(l.name), city: l.city })),
+    spaces: c.spaces.filter((s) => s.active).map((s) => ({ id: s.id, name: n(s.name), capacity: s.capacity, locationId: s.locationId })),
   }
 }
 
@@ -64,14 +65,14 @@ async function aiBrief(c: Catalog, s: FlowState, text: string): Promise<Brief | 
       role: 'system',
       content:
         'You extract structured event requirements for a venue booking assistant. Use ONLY ids from the catalog. ' +
-        'Return JSON: {"eventTypeId": string|null, "setupStyleId": string|null, "fnbCategoryIds": string[], "wantsRooms": boolean, "notes": string|null, "guests": number|null, "startTime": "HH:MM"|null, "endTime": "HH:MM"|null}. ' +
+        'Return JSON: {"locationId": string|null, "eventTypeId": string|null, "setupStyleId": string|null, "fnbCategoryIds": string[], "wantsRooms": boolean, "notes": string|null, "guests": number|null, "startTime": "HH:MM"|null, "endTime": "HH:MM"|null}. ' +
         '"notes" = dietary needs, timing, special wishes worth passing to the team, in the client\'s language. Never invent ids.',
     },
     { role: 'user', content: JSON.stringify({ catalog: catalogDigest(c, s.locale), current: { guests: s.selection.guests, startTime: s.selection.startTime, endTime: s.selection.endTime }, brief: text }) },
   ]
-  const r = await chatJson<{ eventTypeId?: string; setupStyleId?: string; fnbCategoryIds?: string[]; wantsRooms?: boolean; notes?: string; guests?: number; startTime?: string; endTime?: string }>(msgs)
+  const r = await chatJson<{ locationId?: string; eventTypeId?: string; setupStyleId?: string; fnbCategoryIds?: string[]; wantsRooms?: boolean; notes?: string; guests?: number; startTime?: string; endTime?: string }>(msgs)
   if (!r) return null
-  return { text, eventTypeId: r.eventTypeId ?? undefined, setupStyleId: r.setupStyleId ?? undefined, fnbCategoryIds: r.fnbCategoryIds ?? [], wantsRooms: !!r.wantsRooms, notes: r.notes ?? undefined }
+  return { text, locationId: r.locationId ?? undefined, eventTypeId: r.eventTypeId ?? undefined, setupStyleId: r.setupStyleId ?? undefined, fnbCategoryIds: r.fnbCategoryIds ?? [], wantsRooms: !!r.wantsRooms, notes: r.notes ?? undefined }
 }
 
 async function aiSpaceCopy(c: Catalog, s: FlowState): Promise<{ intro?: string; why: Record<string, string> } | null> {
