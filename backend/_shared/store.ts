@@ -36,15 +36,24 @@ export function db(): SupabaseClient {
 export function asUser(req: Request): SupabaseClient {
   const url = env('SUPABASE_URL')!
   const anon = (env('SUPABASE_PUBLISHABLE_KEY') ?? env('SUPABASE_ANON_KEY'))!
-  const auth = req.headers.get('authorization') ?? ''
-  return createClient(url, anon, { global: { headers: { authorization: auth }, fetch: keyFetch(anon) }, auth: { persistSession: false, autoRefreshToken: false } })
+  // Capital "Authorization" on purpose: supabase-js already sets `Authorization: Bearer <key>`; a
+  // lowercase copy would be merged with it into one broken header ("Bearer sb_…, Bearer eyJ…").
+  return createClient(url, anon, { global: { headers: { Authorization: `Bearer ${bearer(req)}` }, fetch: keyFetch(anon) }, auth: { persistSession: false, autoRefreshToken: false } })
+}
+
+/** The caller's access token from `Authorization: Bearer …`, or '' if none. */
+export function bearer(req: Request): string {
+  const m = /^Bearer\s+(.+)$/i.exec(req.headers.get('authorization') ?? '')
+  return m ? m[1].trim() : ''
 }
 
 export async function requireUser(req: Request): Promise<{ userId: string; client: SupabaseClient }> {
-  const client = asUser(req)
-  const { data, error } = await client.auth.getUser()
-  if (error || !data.user) throw new HttpError(401, 'Sign in required.', 'unauthorized')
-  return { userId: data.user.id, client }
+  const token = bearer(req)
+  if (!token) throw new HttpError(401, 'Sign in required.', 'unauthorized')
+  // Verify the token explicitly; never rely on the client's own (absent) session.
+  const { data, error } = await db().auth.getUser(token)
+  if (error || !data.user) throw new HttpError(401, 'Your session has expired. Please sign in again.', 'unauthorized')
+  return { userId: data.user.id, client: asUser(req) }
 }
 
 export async function requireRole(userId: string, tenantId: string, roles: string[]) {
