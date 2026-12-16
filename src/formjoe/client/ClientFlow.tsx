@@ -294,7 +294,7 @@ function StepNav({ flow, act, locked }: { flow: FlowState; act: (a: FlowAction) 
 function Summary({ catalog, flow, quote }: { catalog: Catalog; flow: FlowState; quote: Quote }) {
   const { t, l, locale } = useT()
   const s = flow.selection
-  const sections = useMemo(() => ['space', 'fnb', 'extras', 'rooms', 'fees'] as const, [])
+  const sections = useMemo(() => ['package', 'space', 'fnb', 'extras', 'rooms', 'fees'] as const, [])
   const space = catalog.spaces.find((x) => x.id === s.spaceId)
   return (
     <div className="card p-5">

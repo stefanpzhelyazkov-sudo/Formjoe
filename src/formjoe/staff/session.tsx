@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import type { Session } from '@supabase/supabase-js'
 import { CATALOG_TABLES, catalogFromRows, type CatalogTable } from '@domain/db.ts'
 import type { Catalog } from '@domain/types.ts'
-import { supabase } from '../lib/supabase'
+import { supabase, table } from '../lib/supabase'
 
 export interface TenantRef {
   id: string
@@ -67,7 +67,7 @@ export function useCatalog() {
     if (!tenant) return
     const [{ data: t }, ...res] = await Promise.all([
       supabase.from('tenants').select('*').eq('id', tenant.id).single(),
-      ...CATALOG_TABLES.map((name) => supabase.from(name).select('*').eq('tenant_id', tenant.id)),
+      ...CATALOG_TABLES.map((name) => table(name).select('*').eq('tenant_id', tenant.id) as PromiseLike<{ data: Record<string, unknown>[] | null }>),
     ])
     if (!t) {
       setTenantRow(null)

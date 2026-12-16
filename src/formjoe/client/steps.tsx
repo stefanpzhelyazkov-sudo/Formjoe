@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { FlowAction, FlowState, SpaceCandidate } from '@domain/flow.ts'
-import { extrasFor } from '@domain/flow.ts'
-import type { Catalog, FnbCategory, Id, PresetMenu } from '@domain/types.ts'
+import { extrasFor, packagesNow } from '@domain/flow.ts'
+import type { Catalog, Extra, FnbCategory, Id, Package, PresetMenu } from '@domain/types.ts'
 import { split } from '@domain/money.ts'
 import { useT } from '../lib/i18n'
 import { money } from '../lib/format'
@@ -150,6 +150,11 @@ export function SpaceCarousel({ catalog, flow, act, busy, why }: StepProps & { w
                 {t('upTo')} {c.capacity}
               </p>
               {why?.[sp.id] && <p className="text-[15px] font-display italic text-ink/90 leading-snug">“{why[sp.id]}”</p>}
+              {sp.features?.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {sp.features.slice(0, 4).map((f, i) => <span key={i} className="chip !text-xs">{l(f)}</span>)}
+                </div>
+              )}
               <ul className="text-sm space-y-1">
                 {c.reasons.slice(0, 3).map((r, i) => (
                   <li key={i} className="flex gap-2"><span className="text-ok">✓</span>{l(r)}</li>
@@ -158,6 +163,7 @@ export function SpaceCarousel({ catalog, flow, act, busy, why }: StepProps & { w
                   <li key={`p${i}`} className="flex gap-2 text-warn"><span>!</span>{l(r)}</li>
                 ))}
               </ul>
+              {sp.floorPlanUrl && <a className="text-sm text-accent underline self-start" href={sp.floorPlanUrl} target="_blank" rel="noreferrer">{t('floorPlan')}</a>}
               <div className="mt-auto pt-3 flex items-center justify-between">
                 <span className="text-sm text-soft">{t('from_')} <span className="text-ink font-medium">{money(c.estimateGross, catalog.tenant.currency, locale)}</span></span>
                 <button className="btn btn-primary !py-2" disabled={busy} onClick={() => act({ type: 'choose_space', spaceId: sp.id })}>
@@ -239,6 +245,7 @@ function MenuCard({ menu, cat, flow, act, catalog }: { menu: PresetMenu; cat: Fn
     return o
   })
   const qty = sel?.qty ?? 0
+  const inPkg = !!flow.selection.packageId && !!catalog.packages?.find((p) => p.id === flow.selection.packageId)?.menuIds.includes(menu.id)
   const unit = byDish
     ? menu.courses.reduce((s, c) => s + (c.dishes.find((d) => d.id === dishes[c.id])?.price ? gross(c.dishes.find((d) => d.id === dishes[c.id])!.price!) : 0), 0)
     : gross(menu.price)
@@ -254,8 +261,12 @@ function MenuCard({ menu, cat, flow, act, catalog }: { menu: PresetMenu; cat: Fn
           )}
         </div>
         <div className="text-right shrink-0">
-          {unit > 0 && <div className="font-medium tabular-nums">{money(unit, catalog.tenant.currency, locale)}</div>}
-          <div className="text-xs text-soft">{menu.pricing === 'per_person' ? t('perPerson') : t('perPack')}</div>
+          {inPkg ? <span className="chip !bg-ok-soft !text-ok">{t('inPackage')}</span> : (
+            <>
+              {unit > 0 && <div className="font-medium tabular-nums">{money(unit, catalog.tenant.currency, locale)}</div>}
+              <div className="text-xs text-soft">{menu.pricing === 'per_person' ? t('perPerson') : t('perPack')}</div>
+            </>
+          )}
         </div>
       </div>
       {byDish && (
@@ -314,8 +325,10 @@ export function FnbPicker({ catalog, flow, act, busy }: StepProps) {
   const countIn = (id: Id) =>
     (flow.selection.items ?? []).filter((i) => catalog.fnbItems.find((x) => x.id === i.itemId)?.categoryId === id).length +
     (flow.selection.menus ?? []).filter((m) => catalog.presetMenus.find((x) => x.id === m.menuId)?.categoryId === id).length
+  const pkgs = packagesNow(catalog, flow)
   return (
     <div className="space-y-3 fade-in">
+      {pkgs.length > 0 && <PackagePicker catalog={catalog} flow={flow} act={act} busy={busy} packages={pkgs} />}
       {cats.map((cat) => {
         const items = catalog.fnbItems.filter((i) => i.categoryId === cat.id)
         const menus = catalog.presetMenus.filter((m) => m.categoryId === cat.id)
@@ -373,45 +386,107 @@ export function FnbPicker({ catalog, flow, act, busy }: StepProps) {
   )
 }
 
+function PackagePicker({ catalog, flow, act, busy, packages }: StepProps & { packages: Package[] }) {
+  const { t, l, locale } = useT()
+  const chosen = flow.selection.packageId
+  const parts = (p: Package) => [
+    ...p.menuIds.map((id) => l(catalog.presetMenus.find((m) => m.id === id)?.name)),
+    ...p.items.map((x) => `${x.qtyPerGuest}× ${l(catalog.fnbItems.find((i) => i.id === x.itemId)?.name)}`),
+    ...p.extraIds.map((id) => l(catalog.extras.find((e) => e.id === id)?.name)),
+  ].filter(Boolean)
+  return (
+    <section className="card p-5 space-y-3">
+      <div>
+        <div className="font-display text-lg">{t('packages')}</div>
+        <p className="text-sm text-soft">{t('packagesHint')}</p>
+      </div>
+      {packages.map((p) => {
+        const on = chosen === p.id
+        return (
+          <div key={p.id} className={`rounded-2xl border p-4 ${on ? 'border-ink bg-white' : 'border-line bg-white/60'}`}>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="font-medium">{l(p.name)}</div>
+                {l(p.description) && <p className="text-sm text-soft mt-1">{l(p.description)}</p>}
+                <ul className="text-sm mt-2 space-y-0.5">
+                  {p.includesSpaceRent && <li className="flex gap-2"><span className="text-ok">✓</span>{t('hallIncluded')}</li>}
+                  {parts(p).map((x, i) => <li key={i} className="flex gap-2"><span className="text-ok">✓</span>{x}</li>)}
+                </ul>
+              </div>
+              <div className="text-right shrink-0">
+                <div className="font-medium tabular-nums">{money(gross(p.price), catalog.tenant.currency, locale)}</div>
+                <div className="text-xs text-soft">{p.pricing === 'per_person' ? t('perPerson') : t('perPkg')}</div>
+                {(p.minGuests || p.maxGuests) && <div className="text-xs text-mute mt-1">{p.maxGuests ? `${p.minGuests ?? 1}–${p.maxGuests}` : `${p.minGuests}+`} {t('forGuests')}</div>}
+              </div>
+            </div>
+            <div className="mt-3 flex justify-end">
+              {on ? (
+                <button className="btn btn-ghost !py-1.5" disabled={busy} onClick={() => act({ type: 'set_package', packageId: null })}>{t('removePackage')}</button>
+              ) : (
+                <button className="btn btn-primary !py-1.5" disabled={busy} onClick={() => act({ type: 'set_package', packageId: p.id })}>{t('choosePackage')}</button>
+              )}
+            </div>
+          </div>
+        )
+      })}
+    </section>
+  )
+}
+
 // ─────────────────────────────── Extras ───────────────────────────────
 
 export function ExtrasPicker({ catalog, flow, act, busy }: StepProps) {
   const { t, l, locale } = useT()
   const list = extrasFor(catalog, flow.selection.spaceId)
   const space = catalog.spaces.find((s) => s.id === flow.selection.spaceId)
-  return (
-    <div className="fade-in">
-      <ul className="card divide-y divide-line">
-        {list.map((x) => {
-          const sel = flow.selection.extras?.find((e) => e.extraId === x.id)
-          const free = !!space && x.complimentaryInSpaceIds.includes(space.id)
-          const price = sel?.optionId ? x.options.find((o) => o.id === sel.optionId)?.price ?? x.price : x.options[0]?.price ?? x.price
-          return (
-            <li key={x.id} className="px-5 py-4 flex items-center gap-3">
-              <div className="flex-1">
-                <div className="text-[15px]">{l(x.name)}</div>
-                <div className="text-sm text-soft">{free ? <span className="text-ok">{t('included')}</span> : money(gross(price), catalog.tenant.currency, locale)}</div>
-                {x.options.length > 1 && (
-                  <div className="flex flex-wrap gap-2 mt-2">
-                    {x.options.map((o) => (
-                      <button key={o.id} onClick={() => act({ type: 'set_extra', extraId: x.id, qty: sel?.qty || 1, optionId: o.id })} className={`text-sm rounded-full border px-3 py-1 ${sel?.optionId === o.id ? 'border-ink bg-cream' : 'border-line'}`}>
-                        {l(o.name)} · {money(gross(o.price), catalog.tenant.currency, locale)}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-              {x.maxQty > 1 ? (
-                <Qty value={sel?.qty ?? 0} onChange={(n) => act({ type: 'set_extra', extraId: x.id, qty: Math.min(n, x.maxQty), optionId: sel?.optionId })} />
-              ) : (
-                <button className={`btn !py-1.5 ${sel ? 'btn-primary' : 'btn-ghost'}`} onClick={() => act({ type: 'set_extra', extraId: x.id, qty: sel ? 0 : 1 })}>
-                  {sel ? '✓' : t('add')}
+  const pkg = flow.selection.packageId ? catalog.packages?.find((p) => p.id === flow.selection.packageId) : undefined
+  const cats = catalog.serviceCategories ?? []
+  const groups: { name?: string; items: Extra[] }[] = [
+    ...cats.map((c) => ({ name: l(c.name), items: list.filter((x) => x.categoryId === c.id) })),
+    { name: cats.length ? t('otherServices') : undefined, items: list.filter((x) => !x.categoryId || !cats.some((c) => c.id === x.categoryId)) },
+  ].filter((g) => g.items.length)
+  const row = (x: Extra) => {
+    const sel = flow.selection.extras?.find((e) => e.extraId === x.id)
+    const free = !!space && x.complimentaryInSpaceIds.includes(space.id)
+    const inPkg = !free && !!pkg?.extraIds.includes(x.id)
+    const price = sel?.optionId ? x.options.find((o) => o.id === sel.optionId)?.price ?? x.price : x.options[0]?.price ?? x.price
+    return (
+      <li key={x.id} className="px-5 py-4 flex items-center gap-3">
+        {x.imageUrl && <img src={x.imageUrl} alt="" className="h-12 w-12 rounded-xl object-cover" loading="lazy" />}
+        <div className="flex-1">
+          <div className="text-[15px]">{l(x.name)}</div>
+          {x.description && l(x.description) && <div className="text-sm text-soft">{l(x.description)}</div>}
+          <div className="text-sm text-soft">{free ? <span className="text-ok">{t('included')}</span> : inPkg ? <span className="text-ok">{t('inPackage')}</span> : money(gross(price), catalog.tenant.currency, locale)}</div>
+          {x.options.length > 1 && (
+            <div className="flex flex-wrap gap-2 mt-2">
+              {x.options.map((o) => (
+                <button key={o.id} onClick={() => act({ type: 'set_extra', extraId: x.id, qty: sel?.qty || 1, optionId: o.id })} className={`text-sm rounded-full border px-3 py-1 ${sel?.optionId === o.id ? 'border-ink bg-cream' : 'border-line'}`}>
+                  {l(o.name)} · {money(gross(o.price), catalog.tenant.currency, locale)}
                 </button>
-              )}
-            </li>
-          )
-        })}
-        {space?.overtime && (
+              ))}
+            </div>
+          )}
+        </div>
+        {x.maxQty > 1 ? (
+          <Qty value={sel?.qty ?? 0} onChange={(n) => act({ type: 'set_extra', extraId: x.id, qty: Math.min(n, x.maxQty), optionId: sel?.optionId })} />
+        ) : (
+          <button className={`btn !py-1.5 ${sel ? 'btn-primary' : 'btn-ghost'}`} onClick={() => act({ type: 'set_extra', extraId: x.id, qty: sel ? 0 : 1 })}>
+            {sel ? '✓' : t('add')}
+          </button>
+        )}
+      </li>
+    )
+  }
+  return (
+    <div className="fade-in space-y-3">
+      {groups.map((g, gi) => (
+        <section key={gi} className="card overflow-hidden">
+          {g.name && <div className="px-5 pt-4 font-display text-lg">{g.name}</div>}
+          <ul className="divide-y divide-line">{g.items.map(row)}</ul>
+        </section>
+      ))}
+      {space?.overtime && (
+        <ul className="card">
           <li className="px-5 py-4 flex items-center gap-3">
             <div className="flex-1">
               <div className="text-[15px]">{t('overtime')}</div>
@@ -419,9 +494,9 @@ export function ExtrasPicker({ catalog, flow, act, busy }: StepProps) {
             </div>
             <Qty value={flow.selection.overtimeHours ?? 0} onChange={(n) => act({ type: 'set_overtime', hours: n })} />
           </li>
-        )}
-      </ul>
-      <div className="flex justify-end mt-4">
+        </ul>
+      )}
+      <div className="flex justify-end mt-1">
         <button className="btn btn-primary" disabled={busy} onClick={() => act({ type: 'continue' })}>{t('continue')} →</button>
       </div>
     </div>

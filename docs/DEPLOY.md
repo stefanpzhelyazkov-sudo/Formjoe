@@ -40,5 +40,5 @@ The repo is laid out as an overlay on Lovable's template. To import a commit, th
     node scripts/dev-stack.ts      # in-memory database + auth stub on :8787 (Kitchen59 seeded)
     SUPABASE_URL=http://localhost:8787 SUPABASE_SERVICE_ROLE_KEY=dev-service SUPABASE_PUBLISHABLE_KEY=dev \
     VITE_SUPABASE_URL=http://localhost:8787 VITE_SUPABASE_PUBLISHABLE_KEY=dev bunx --bun vite dev --host 127.0.0.1
-    FN_BASE=http://127.0.0.1:5173/fn node scripts/e2e.ts   # 32 end-to-end checks
+    FN_BASE=http://127.0.0.1:5173/fn node scripts/e2e.ts   # 35 end-to-end checks
 Local runs need the Lovable template files listed above; see the Lovable project.

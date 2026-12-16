@@ -1,19 +1,21 @@
 import { useState } from 'react'
-import { categoryToRow, eventTypeToRow, extraToRow, itemToRow, menuToRow, policyToRow, roomToRow, setupStyleToRow, spaceToRows, type CatalogTable } from '@domain/db.ts'
+import { blackoutToRow, categoryToRow, eventTypeToRow, extraToRow, itemToRow, locationToRow, menuToRow, packageToRow, policyToRow, rateSeasonToRow, roomToRow, serviceCategoryToRow, setupStyleToRow, spaceToRows } from '@domain/db.ts'
 import { tx } from '@domain/i18n.ts'
-import type { TablesInsert } from '@/integrations/supabase/types'
 import { split } from '@domain/money.ts'
-import type { Catalog, EventType, Extra, FnbCategory, FnbItem, Policy, PresetMenu, Price, RoomType, SetupStyle, Space } from '@domain/types.ts'
+import type { Blackout, Catalog, EventType, Extra, FnbCategory, FnbItem, Location, Package, Policy, PresetMenu, Price, RateSeason, RoomType, ServiceCategory, SetupStyle, Space, Weekday } from '@domain/types.ts'
 import { money } from '../lib/format'
-import { supabase } from '../lib/supabase'
+import { supabase, table } from '../lib/supabase'
 import { Chips, Drawer, Label, LField, NumberField, PageHead, PriceField, Toggle } from '../ui/fields'
 import { useCatalog } from './session'
 
-const TABS = ['Spaces', 'Food and drinks', 'Extras', 'Rooms', 'Event types', 'Setups', 'Terms'] as const
+const TABS = ['Locations', 'Spaces', 'Food and drinks', 'Services', 'Packages', 'Price calendar', 'Rooms', 'Event types', 'Setups', 'Terms'] as const
 type Tab = (typeof TABS)[number]
 const n = (l: Record<string, string | undefined>) => tx(l, 'en')
 export const newId = (p: string) => `${p}_${crypto.randomUUID().slice(0, 8)}`
 const g = (p?: Price) => (p ? money(split(p).gross) : '—')
+const WEEKDAYS: { id: string; name: string }[] = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d, i) => ({ id: String(i), name: d }))
+const fmtDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+const range = (a: string, b: string) => (a === b ? fmtDate(a) : `${fmtDate(a)} – ${fmtDate(b)}`)
 
 export async function upload(tenantId: string, file: File): Promise<string> {
   const path = `${tenantId}/${Date.now()}-${file.name.replace(/[^\w.-]+/g, '_')}`
@@ -50,6 +52,7 @@ export function Images({ tenantId, value, onChange }: { tenantId: string; value:
 export function CatalogEditor() {
   const { catalog, reload } = useCatalog()
   const [tab, setTab] = useState<Tab>('Spaces')
+  const locName = (id?: string) => (id ? n(catalog?.locations.find((l) => l.id === id)?.name ?? {}) : '')
   const [edit, setEdit] = useState<{ kind: string; value: unknown } | null>(null)
   if (!catalog) return <div className="text-soft">Loading…</div>
   const tid = catalog.tenant.id
@@ -62,18 +65,51 @@ export function CatalogEditor() {
         {TABS.map((t) => <button key={t} onClick={() => setTab(t)} className={`chip !text-sm !px-3 !py-1.5 ${tab === t ? '!bg-ink !text-paper' : ''}`}>{t}</button>)}
       </div>
 
+      {tab === 'Locations' && (
+        <>
+          <p className="text-sm text-soft mb-3">A location is a site of your business: a hotel, a restaurant, a venue at its own address. One site? Add it once so clients see the address. Several? Each hall is assigned to its site and clients can ask for a site by name or city.</p>
+          <List
+            add={() => setEdit({ kind: 'location', value: { id: newId('loc'), tenantId: tid, name: {}, description: {}, images: [], sort: catalog.locations.length, active: true } satisfies Location })}
+            rows={catalog.locations.map((l) => ({ key: l.id, img: l.images[0] ?? '', title: n(l.name), sub: [l.address, l.city, l.country].filter(Boolean).join(', ') + ` · ${catalog.spaces.filter((s) => s.locationId === l.id).length} spaces`, badge: l.active ? undefined : 'hidden', onClick: () => setEdit({ kind: 'location', value: l }) }))}
+          />
+        </>
+      )}
       {tab === 'Spaces' && (
         <List
           add={() => setEdit({ kind: 'space', value: { id: newId('space'), tenantId: tid, name: {}, description: {}, capacity: 0, features: [], images: [], setups: [], eventTypeIds: [], fnbCategoryIds: [], availability: [{ from: '09:00', to: '23:00' }], pricing: { mode: 'flat', rent: { amount: 0, vatRate: catalog.tenant.vat.standard, includesVat: true } }, addOnSpaces: [], exclusivity: 'unspecified', tags: [], sort: catalog.spaces.length, active: false } satisfies Space })}
-          rows={catalog.spaces.map((s) => ({ key: s.id, img: s.images[0], title: n(s.name), sub: `${s.setups.map((x) => `${n(catalog.setupStyles.find((y) => y.id === x.setupStyleId)?.name ?? {})} ${x.capacity}`).join(' · ') || 'No setups yet'}`, right: s.pricing.mode === 'flat' ? g(s.pricing.rent) : `${g(s.pricing.hourly)}/h`, badge: s.active ? undefined : 'draft', onClick: () => setEdit({ kind: 'space', value: s }) }))}
+          rows={catalog.spaces.map((s) => ({ key: s.id, img: s.images[0], title: n(s.name), sub: `${s.locationId ? `${locName(s.locationId)} · ` : ''}${s.areaSqm ? `${s.areaSqm} m² · ` : ''}${s.setups.map((x) => `${n(catalog.setupStyles.find((y) => y.id === x.setupStyleId)?.name ?? {})} ${x.capacity}`).join(' · ') || 'No setups yet'}`, right: s.pricing.mode === 'flat' ? g(s.pricing.rent) : `${g(s.pricing.hourly)}/h`, badge: s.active ? undefined : 'draft', onClick: () => setEdit({ kind: 'space', value: s }) }))}
         />
       )}
       {tab === 'Food and drinks' && <FnbTab catalog={catalog} onEdit={setEdit} />}
-      {tab === 'Extras' && (
-        <List
-          add={() => setEdit({ kind: 'extra', value: { id: newId('extra'), tenantId: tid, name: {}, price: { amount: 0, vatRate: catalog.tenant.vat.standard, includesVat: true }, unit: 'event', maxQty: 1, options: [], spaceIds: [], complimentaryInSpaceIds: [], sort: catalog.extras.length } satisfies Extra })}
-          rows={catalog.extras.map((x) => ({ key: x.id, title: n(x.name), sub: x.complimentaryInSpaceIds.length ? `Free in ${x.complimentaryInSpaceIds.map((id) => n(catalog.spaces.find((s) => s.id === id)?.name ?? {})).join(', ')}` : x.spaceIds.length ? `${x.spaceIds.length} spaces` : 'All spaces', right: g(x.price), onClick: () => setEdit({ kind: 'extra', value: x }) }))}
-        />
+      {tab === 'Services' && <ServicesTab catalog={catalog} onEdit={setEdit} />}
+      {tab === 'Packages' && (
+        <>
+          <p className="text-sm text-soft mb-3">A package sells several things at one price, e.g. a day-delegate package: hall hire, two coffee breaks, lunch and a projector per person. The offer still lists each part (at zero) so the kitchen and ops sheets stay complete.</p>
+          <List
+            add={() => setEdit({ kind: 'package', value: { id: newId('pkg'), tenantId: tid, name: {}, description: {}, pricing: 'per_person', price: { amount: 0, vatRate: catalog.tenant.vat.standard, includesVat: true }, spaceIds: [], includesSpaceRent: true, waivesMinDrinkSpend: false, menuIds: [], items: [], extraIds: [], sort: catalog.packages.length, active: true } satisfies Package })}
+            rows={catalog.packages.map((p) => ({ key: p.id, title: n(p.name), sub: [p.includesSpaceRent ? 'hall hire' : '', ...p.menuIds.map((id) => n(catalog.presetMenus.find((m) => m.id === id)?.name ?? {})), ...p.extraIds.map((id) => n(catalog.extras.find((x) => x.id === id)?.name ?? {}))].filter(Boolean).join(' + ') || 'Nothing included yet', right: `${g(p.price)}${p.pricing === 'per_person' ? ' pp' : ''}`, badge: p.active ? undefined : 'hidden', onClick: () => setEdit({ kind: 'package', value: p }) }))}
+          />
+        </>
+      )}
+      {tab === 'Price calendar' && (
+        <div className="space-y-6">
+          <section>
+            <h3 className="font-display text-lg mb-1">Price periods</h3>
+            <p className="text-sm text-soft mb-3">Change hall hire for dates: +20% in December, a fixed price for summer weekends. When periods overlap, the lower one in this list wins.</p>
+            <List
+              add={() => setEdit({ kind: 'rate_season', value: { id: newId('season'), tenantId: tid, name: {}, from: '', to: '', weekdays: [], spaceIds: [], adjust: { kind: 'percent', value: 10 }, sort: catalog.rateSeasons.length } satisfies RateSeason })}
+              rows={catalog.rateSeasons.map((r) => ({ key: r.id, title: n(r.name), sub: `${range(r.from, r.to)}${r.weekdays.length ? ` · ${r.weekdays.map((d) => WEEKDAYS[d].name).join(', ')}` : ''} · ${r.spaceIds.length ? r.spaceIds.map((id) => n(catalog.spaces.find((s) => s.id === id)?.name ?? {})).join(', ') : 'all spaces'}`, right: r.adjust.kind === 'percent' ? `${r.adjust.value > 0 ? '+' : ''}${r.adjust.value}%` : g(r.adjust.rent), onClick: () => setEdit({ kind: 'rate_season', value: r }) }))}
+            />
+          </section>
+          <section>
+            <h3 className="font-display text-lg mb-1">Closed dates</h3>
+            <p className="text-sm text-soft mb-3">Dates a space (or the whole venue) can't be booked. Clients see the reason and are offered other spaces.</p>
+            <List
+              add={() => setEdit({ kind: 'blackout', value: { id: newId('closed'), tenantId: tid, from: '', to: '', spaceIds: [] } satisfies Blackout })}
+              rows={catalog.blackouts.map((b) => ({ key: b.id, title: range(b.from, b.to), sub: `${b.spaceIds.length ? b.spaceIds.map((id) => n(catalog.spaces.find((s) => s.id === id)?.name ?? {})).join(', ') : 'Whole venue'}${b.reason ? ` · ${n(b.reason)}` : ''}`, onClick: () => setEdit({ kind: 'blackout', value: b }) }))}
+            />
+          </section>
+        </div>
       )}
       {tab === 'Rooms' && (
         <List
@@ -152,9 +188,53 @@ export function FnbTab({ catalog, onEdit }: { catalog: Catalog; onEdit: (e: { ki
   )
 }
 
+export function ServicesTab({ catalog, onEdit }: { catalog: Catalog; onEdit: (e: { kind: string; value: unknown }) => void }) {
+  const tid = catalog.tenant.id
+  const newExtra = (categoryId?: string): Extra => ({ id: newId('extra'), tenantId: tid, categoryId, name: {}, price: { amount: 0, vatRate: catalog.tenant.vat.standard, includesVat: true }, unit: 'event', maxQty: 1, options: [], spaceIds: [], complimentaryInSpaceIds: [], sort: catalog.extras.length })
+  const groups: { cat?: ServiceCategory; items: Extra[] }[] = [
+    ...catalog.serviceCategories.map((cat) => ({ cat, items: catalog.extras.filter((x) => x.categoryId === cat.id) })),
+    { items: catalog.extras.filter((x) => !x.categoryId || !catalog.serviceCategories.some((c) => c.id === x.categoryId)) },
+  ]
+  return (
+    <div className="space-y-5">
+      <p className="text-sm text-soft">Everything beyond food and drinks: equipment, entertainment, decor, staff, transport. Group them however your team thinks about them.</p>
+      {groups.map(({ cat, items }) =>
+        !cat && !items.length && catalog.serviceCategories.length ? null : (
+          <section key={cat?.id ?? 'other'} className="card overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-3 bg-cream/50">
+              {cat ? (
+                <button className="text-left" onClick={() => onEdit({ kind: 'service_category', value: cat })}>
+                  <span className="font-display text-lg">{cat.icon} {n(cat.name)}</span>
+                  {n(cat.description) && <span className="text-sm text-soft ml-2">{n(cat.description)}</span>}
+                </button>
+              ) : (
+                <span className="font-display text-lg">{catalog.serviceCategories.length ? 'Other services' : 'Services'}</span>
+              )}
+              <button className="text-accent text-sm" onClick={() => onEdit({ kind: 'extra', value: newExtra(cat?.id) })}>+ Service</button>
+            </div>
+            <ul className="divide-y divide-line text-sm">
+              {items.map((x) => (
+                <li key={x.id}>
+                  <button className="w-full px-5 py-2.5 flex justify-between gap-4 hover:bg-cream/40" onClick={() => onEdit({ kind: 'extra', value: x })}>
+                    <span className="text-left">{n(x.name)} <span className="text-soft">· {x.complimentaryInSpaceIds.length ? `free in ${x.complimentaryInSpaceIds.map((id) => n(catalog.spaces.find((s) => s.id === id)?.name ?? {})).join(', ')}` : x.spaceIds.length ? `${x.spaceIds.length} spaces` : 'all spaces'}</span></span>
+                    <span className="tabular-nums">{g(x.price)}{x.unit !== 'event' ? ` / ${x.unit}` : ''}</span>
+                  </button>
+                </li>
+              ))}
+              {!items.length && <li className="px-5 py-2.5 text-soft">Nothing here yet.</li>}
+            </ul>
+          </section>
+        ),
+      )}
+      <button className="btn btn-ghost" onClick={() => onEdit({ kind: 'service_category', value: { id: newId('svc'), tenantId: tid, name: {}, description: {}, sort: catalog.serviceCategories.length } satisfies ServiceCategory })}>+ Add service category</button>
+    </div>
+  )
+}
+
 // ─────────────────────────────── Editors ───────────────────────────────
 
-const TABLE: Record<string, Exclude<CatalogTable, 'space_setups'>> = { category: 'fnb_categories', item: 'fnb_items', menu: 'preset_menus', space: 'spaces', extra: 'extras', room: 'room_types', event_type: 'event_types', setup_style: 'setup_styles', policy: 'policies' }
+const TABLE: Record<string, string> = { category: 'fnb_categories', item: 'fnb_items', menu: 'preset_menus', space: 'spaces', extra: 'extras', room: 'room_types', event_type: 'event_types', setup_style: 'setup_styles', policy: 'policies', location: 'locations', service_category: 'service_categories', package: 'packages', rate_season: 'rate_seasons', blackout: 'blackouts' }
+const LABEL: Record<string, string> = { category: 'category', item: 'item', menu: 'menu', space: 'space', extra: 'service', room: 'room type', event_type: 'event type', setup_style: 'setup', policy: 'terms', location: 'location', service_category: 'service category', package: 'package', rate_season: 'price period', blackout: 'closed dates' }
 
 export function Editor({ catalog, kind, initial, onClose }: { catalog: Catalog; kind: string; initial: unknown; onClose: () => void }) {
   // deno-lint-ignore no-explicit-any
@@ -163,7 +243,7 @@ export function Editor({ catalog, kind, initial, onClose }: { catalog: Catalog; 
   const [saving, setSaving] = useState(false)
   const tid = catalog.tenant.id
   const exists = (() => {
-    const lists: Record<string, { id: string }[]> = { category: catalog.fnbCategories, item: catalog.fnbItems, menu: catalog.presetMenus, space: catalog.spaces, extra: catalog.extras, room: catalog.roomTypes, event_type: catalog.eventTypes, setup_style: catalog.setupStyles, policy: catalog.policies }
+    const lists: Record<string, { id: string }[]> = { category: catalog.fnbCategories, item: catalog.fnbItems, menu: catalog.presetMenus, space: catalog.spaces, extra: catalog.extras, room: catalog.roomTypes, event_type: catalog.eventTypes, setup_style: catalog.setupStyles, policy: catalog.policies, location: catalog.locations, service_category: catalog.serviceCategories, package: catalog.packages, rate_season: catalog.rateSeasons, blackout: catalog.blackouts }
     return lists[kind].some((x) => x.id === v.id)
   })()
   const vats = [catalog.tenant.vat.standard, catalog.tenant.vat.accommodation, 0]
@@ -177,13 +257,16 @@ export function Editor({ catalog, kind, initial, onClose }: { catalog: Catalog; 
       if (kind === 'space') {
         const sp = { ...(v as Space), active: (v as Space).active && (v as Space).setups.length > 0, capacity: Math.max((v as Space).capacity || 0, ...(v as Space).setups.map((s) => s.capacity)) }
         const { space, setups } = spaceToRows(sp)
-        await must(supabase.from('spaces').upsert(space))
-        await must(supabase.from('space_setups').delete().eq('space_id', sp.id))
-        if (setups.length) await must(supabase.from('space_setups').insert(setups as TablesInsert<'space_setups'>[]))
+        await must(table('spaces').upsert(space))
+        await must(table('space_setups').delete().eq('space_id', sp.id))
+        if (setups.length) await must(table('space_setups').insert(setups))
       } else {
+        const problem = validate(kind, v)
+        if (problem) throw new Error(problem)
         const row =
-          kind === 'category' ? categoryToRow(v) : kind === 'item' ? itemToRow(v, tid) : kind === 'menu' ? menuToRow(v, tid) : kind === 'extra' ? extraToRow(v) : kind === 'room' ? roomToRow(v) : kind === 'event_type' ? eventTypeToRow(v) : kind === 'setup_style' ? setupStyleToRow({ ...v, key: v.key || n(v.name).toLowerCase().replace(/[^a-z0-9]+/g, '_') }, tid) : policyToRow(v)
-        await must(supabase.from(TABLE[kind]!).upsert(row as never))
+          kind === 'category' ? categoryToRow(v) : kind === 'item' ? itemToRow(v, tid) : kind === 'menu' ? menuToRow(v, tid) : kind === 'extra' ? extraToRow(v) : kind === 'room' ? roomToRow(v) : kind === 'event_type' ? eventTypeToRow(v) : kind === 'setup_style' ? setupStyleToRow({ ...v, key: v.key || n(v.name).toLowerCase().replace(/[^a-z0-9]+/g, '_') }, tid)
+          : kind === 'location' ? locationToRow(v) : kind === 'service_category' ? serviceCategoryToRow(v) : kind === 'package' ? packageToRow(v) : kind === 'rate_season' ? rateSeasonToRow(v) : kind === 'blackout' ? blackoutToRow({ ...v, reason: v.reason && Object.values(v.reason).some(Boolean) ? v.reason : undefined }) : policyToRow(v)
+        await must(table(TABLE[kind]!).upsert(row))
       }
       onClose()
     } catch (e) {
@@ -195,7 +278,7 @@ export function Editor({ catalog, kind, initial, onClose }: { catalog: Catalog; 
   const remove = async () => {
     if (!confirm('Delete this permanently?')) return
     try {
-      await must(supabase.from(TABLE[kind]!).delete().eq('id', v.id))
+      await must(table(TABLE[kind]!).delete().eq('id', v.id))
       onClose()
     } catch (e) {
       setErr((e as Error).message)
@@ -208,11 +291,11 @@ export function Editor({ catalog, kind, initial, onClose }: { catalog: Catalog; 
 
   return (
     <Drawer
-      title={`${exists ? 'Edit' : 'New'} ${kind.replace('_', ' ')}`}
+      title={`${exists ? 'Edit' : 'New'} ${LABEL[kind] ?? kind}`}
       onClose={onClose}
       footer={<>{exists ? <button className="text-bad text-sm" onClick={remove}>Delete</button> : <span />}<span className="text-bad text-sm self-center">{err}</span><button className="btn btn-primary" disabled={saving} onClick={save}>Save</button></>}
     >
-      {kind === 'setup_style' || kind === 'event_type' || kind === 'category' || kind === 'item' || kind === 'menu' || kind === 'space' || kind === 'extra' || kind === 'room' ? (
+      {kind === 'blackout' ? null : kind !== 'policy' ? (
         <LField label="Name" value={v.name} onChange={set('name')} />
       ) : (
         <label className="block"><Label>Name</Label><input className="field" value={v.name} onChange={(e) => set('name')(e.target.value)} /></label>
@@ -221,7 +304,26 @@ export function Editor({ catalog, kind, initial, onClose }: { catalog: Catalog; 
       {kind === 'space' && (
         <>
           <LField label="Description" value={v.description} onChange={set('description')} multiline />
+          {catalog.locations.length > 0 && (
+            <label className="block">
+              <Label>Location</Label>
+              <select className="field" value={v.locationId ?? ''} onChange={(e) => set('locationId')(e.target.value || undefined)}>
+                <option value="">Not assigned</option>
+                {catalog.locations.map((l) => <option key={l.id} value={l.id}>{n(l.name)}</option>)}
+              </select>
+            </label>
+          )}
           <Images tenantId={tid} value={v.images} onChange={set('images')} />
+          <NumberField label="Size" hint="m²" value={v.areaSqm} onChange={(x) => set('areaSqm')(x && x > 0 ? x : undefined)} />
+          <Features value={v.features ?? []} onChange={set('features')} />
+          <div>
+            <Label hint="optional; shown to clients as a download">Floor plan</Label>
+            <div className="flex items-center gap-3 text-sm">
+              {v.floorPlanUrl && <a className="text-accent underline" href={v.floorPlanUrl} target="_blank" rel="noreferrer">current plan</a>}
+              <label className="text-accent cursor-pointer">{v.floorPlanUrl ? 'Replace' : '+ Upload plan (image or PDF)'}<input type="file" accept="image/*,application/pdf" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) set('floorPlanUrl')(await upload(tid, f)) }} /></label>
+              {v.floorPlanUrl && <button className="text-bad" onClick={() => set('floorPlanUrl')(undefined)}>Remove</button>}
+            </div>
+          </div>
           <div>
             <Label hint="capacity per setup; the client sees the photo">Setups</Label>
             <div className="space-y-2">
@@ -329,6 +431,14 @@ export function Editor({ catalog, kind, initial, onClose }: { catalog: Catalog; 
 
       {kind === 'extra' && (
         <>
+          <label className="block">
+            <Label>Service category</Label>
+            <select className="field" value={v.categoryId ?? ''} onChange={(e) => set('categoryId')(e.target.value || undefined)}>
+              <option value="">Other services</option>
+              {catalog.serviceCategories.map((c) => <option key={c.id} value={c.id}>{n(c.name)}</option>)}
+            </select>
+          </label>
+          <LField label="Description (optional)" value={v.description ?? {}} onChange={set('description')} multiline />
           <PriceField label="Price" value={v.price} onChange={set('price')} vatRates={vats} />
           <div className="grid grid-cols-2 gap-3">
             <label><Label>Per</Label><select className="field" value={v.unit} onChange={(e) => set('unit')(e.target.value)}>{['event', 'unit', 'hour', 'person'].map((u) => <option key={u}>{u}</option>)}</select></label>
@@ -356,6 +466,108 @@ export function Editor({ catalog, kind, initial, onClose }: { catalog: Catalog; 
         </>
       )}
 
+      {kind === 'location' && (
+        <>
+          <LField label="Description" value={v.description} onChange={set('description')} multiline />
+          <label className="block"><Label>Street address</Label><input className="field" value={v.address ?? ''} onChange={(e) => set('address')(e.target.value || undefined)} /></label>
+          <div className="grid grid-cols-2 gap-3">
+            <label><Label>City</Label><input className="field" value={v.city ?? ''} onChange={(e) => set('city')(e.target.value || undefined)} /></label>
+            <label><Label>Country</Label><input className="field" value={v.country ?? ''} onChange={(e) => set('country')(e.target.value || undefined)} /></label>
+          </div>
+          <Images tenantId={tid} value={v.images} onChange={set('images')} />
+          <div>
+            <Label hint="assign spaces from each space's own page">Spaces here</Label>
+            <p className="text-sm text-soft">{catalog.spaces.filter((s) => s.locationId === v.id).map((s) => n(s.name)).join(', ') || 'None yet'}</p>
+          </div>
+          <Toggle label="Shown to clients" checked={v.active} onChange={set('active')} />
+        </>
+      )}
+
+      {kind === 'service_category' && (
+        <>
+          <LField label="Description (optional)" value={v.description} onChange={set('description')} />
+          <label className="block"><Label>Icon</Label><input className="field !w-24" value={v.icon ?? ''} onChange={(e) => set('icon')(e.target.value || undefined)} /></label>
+          {exists && <p className="text-xs text-mute">Deleting a category keeps its services; they move to "Other services".</p>}
+        </>
+      )}
+
+      {kind === 'package' && (
+        <>
+          <LField label="What's included, in a sentence" value={v.description} onChange={set('description')} multiline />
+          <div className="grid grid-cols-2 gap-3">
+            <label><Label>Priced</Label><select className="field" value={v.pricing} onChange={(e) => set('pricing')(e.target.value)}><option value="per_person">Per person</option><option value="flat">One price for the event</option></select></label>
+            <div className="grid grid-cols-2 gap-2">
+              <NumberField label="Min guests" value={v.minGuests} onChange={set('minGuests')} />
+              <NumberField label="Max guests" value={v.maxGuests} onChange={set('maxGuests')} />
+            </div>
+          </div>
+          <PriceField label={v.pricing === 'per_person' ? 'Price per person' : 'Price'} value={v.price} onChange={set('price')} vatRates={vats} />
+          <Chips label="Bookable in (none = every space)" options={spaces} value={v.spaceIds} onChange={set('spaceIds')} />
+          <div className="flex flex-col items-start gap-2">
+            <Toggle label="Hall hire is included" checked={v.includesSpaceRent} onChange={set('includesSpaceRent')} />
+            <Toggle label="No minimum drink spend with this package" checked={v.waivesMinDrinkSpend} onChange={set('waivesMinDrinkSpend')} />
+          </div>
+          <Chips label="Menus included (served to every guest)" options={catalog.presetMenus.filter((m) => m.pricing === 'per_person').map((m) => ({ id: m.id, name: n(m.name) }))} value={v.menuIds} onChange={set('menuIds')} />
+          <div>
+            <Label hint="quantity per guest">Items included</Label>
+            <div className="space-y-2">
+              {(v as Package).items.map((it, i) => (
+                <div key={it.itemId} className="flex items-center gap-2 text-sm">
+                  <span className="flex-1">{n(catalog.fnbItems.find((x) => x.id === it.itemId)?.name ?? {})}</span>
+                  <input className="field !w-20 !py-1.5" inputMode="decimal" value={it.qtyPerGuest} onChange={(e) => set('items')(v.items.map((x: typeof it, j: number) => (j === i ? { ...x, qtyPerGuest: Number(e.target.value.replace(',', '.')) || 0 } : x)))} />
+                  <span className="text-soft">per guest</span>
+                  <button className="text-bad" onClick={() => set('items')(v.items.filter((_: unknown, j: number) => j !== i))}>✕</button>
+                </div>
+              ))}
+              <select className="field" value="" onChange={(e) => e.target.value && set('items')([...v.items, { itemId: e.target.value, qtyPerGuest: 1 }])}>
+                <option value="">+ Add an item…</option>
+                {catalog.fnbCategories.map((c) => (
+                  <optgroup key={c.id} label={n(c.name)}>
+                    {catalog.fnbItems.filter((i) => i.categoryId === c.id && !(v as Package).items.some((x) => x.itemId === i.id)).map((i) => <option key={i.id} value={i.id}>{n(i.name)}</option>)}
+                  </optgroup>
+                ))}
+              </select>
+            </div>
+          </div>
+          <Chips label="Services included (one each)" options={catalog.extras.map((x) => ({ id: x.id, name: n(x.name) }))} value={v.extraIds} onChange={set('extraIds')} />
+          <Toggle label="Shown to clients" checked={v.active} onChange={set('active')} />
+        </>
+      )}
+
+      {kind === 'rate_season' && (
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            <label><Label>From</Label><input className="field" type="date" value={v.from} onChange={(e) => set('from')(e.target.value)} /></label>
+            <label><Label>To (inclusive)</Label><input className="field" type="date" value={v.to} onChange={(e) => set('to')(e.target.value)} /></label>
+          </div>
+          <div>
+            <Label>Hall hire in this period</Label>
+            <div className="flex gap-2 mb-2">
+              <button className={`chip !text-sm ${v.adjust.kind === 'percent' ? '!bg-ink !text-paper' : ''}`} onClick={() => set('adjust')({ kind: 'percent', value: 10 })}>Change by %</button>
+              <button className={`chip !text-sm ${v.adjust.kind === 'fixed' ? '!bg-ink !text-paper' : ''}`} onClick={() => set('adjust')({ kind: 'fixed', rent: { amount: 0, vatRate: catalog.tenant.vat.standard, includesVat: true } })}>Fixed price</button>
+            </div>
+            {v.adjust.kind === 'percent' ? (
+              <label className="block"><Label hint="use a minus for a discount, e.g. -15">Percent</Label><input className="field !w-32 tabular-nums" inputMode="numeric" value={v.adjust.value} onChange={(e) => set('adjust')({ kind: 'percent', value: Number(e.target.value.replace(/[^\d.-]/g, '')) || 0 })} /></label>
+            ) : (
+              <PriceField label="Hall hire for the event" value={v.adjust.rent} onChange={(p) => set('adjust')({ kind: 'fixed', rent: p })} vatRates={vats} />
+            )}
+          </div>
+          <Chips label="Only on (none = every day)" options={WEEKDAYS} value={v.weekdays.map(String)} onChange={(d) => set('weekdays')(d.map(Number).sort() as Weekday[])} />
+          <Chips label="Spaces (none = all)" options={spaces} value={v.spaceIds} onChange={set('spaceIds')} />
+        </>
+      )}
+
+      {kind === 'blackout' && (
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            <label><Label>From</Label><input className="field" type="date" value={v.from} onChange={(e) => setV({ ...v, from: e.target.value, to: v.to && v.to >= e.target.value ? v.to : e.target.value })} /></label>
+            <label><Label>To (inclusive)</Label><input className="field" type="date" value={v.to} onChange={(e) => set('to')(e.target.value)} /></label>
+          </div>
+          <Chips label="Spaces (none = the whole venue)" options={spaces} value={v.spaceIds} onChange={set('spaceIds')} />
+          <LField label="Reason shown to clients (optional)" value={v.reason ?? {}} onChange={set('reason')} />
+        </>
+      )}
+
       {kind === 'policy' && (
         <>
           <LField label="Terms (HTML allowed)" value={v.body} onChange={set('body')} multiline />
@@ -364,6 +576,40 @@ export function Editor({ catalog, kind, initial, onClose }: { catalog: Catalog; 
         </>
       )}
     </Drawer>
+  )
+}
+
+function validate(kind: string, v: Record<string, unknown>): string | null {
+  const hasName = (x: unknown) => !!x && Object.values(x as Record<string, string>).some((s) => s?.trim())
+  if (['location', 'service_category', 'package', 'rate_season', 'extra'].includes(kind) && !hasName(v.name)) return 'Give it a name.'
+  if (kind === 'rate_season' || kind === 'blackout') {
+    if (!v.from || !v.to) return 'Choose both dates.'
+    if ((v.from as string) > (v.to as string)) return 'The end date is before the start date.'
+  }
+  if (kind === 'package' && !(v.price as Price)?.amount) return 'Set the package price.'
+  return null
+}
+
+function Features({ value, onChange }: { value: Record<string, string | undefined>[]; onChange: (v: Record<string, string | undefined>[]) => void }) {
+  const [draft, setDraft] = useState('')
+  const add = () => {
+    const t = draft.trim()
+    if (t) onChange([...value, { en: t }])
+    setDraft('')
+  }
+  return (
+    <div>
+      <Label hint="shown on the hall card: daylight, stage, built-in projector…">Features</Label>
+      <div className="flex flex-wrap gap-2 mb-2">
+        {value.map((f, i) => (
+          <span key={i} className="chip !text-sm">{n(f)}<button className="ml-1 text-mute" onClick={() => onChange(value.filter((_, j) => j !== i))}>✕</button></span>
+        ))}
+      </div>
+      <div className="flex gap-2">
+        <input className="field" placeholder="Add a feature and press Enter" value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} />
+        <button className="btn btn-ghost" onClick={add}>Add</button>
+      </div>
+    </div>
   )
 }
 

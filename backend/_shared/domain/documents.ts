@@ -60,6 +60,7 @@ const T = {
   notes: { en: 'Notes from the client', bg: 'Бележки от клиента' },
   version: { en: 'Version', bg: 'Версия' },
   sections: {
+    package: { en: 'Package', bg: 'Пакет' },
     space: { en: 'Venue', bg: 'Зала' },
     fnb: { en: 'Food & beverage', bg: 'Храна и напитки' },
     extras: { en: 'Extras', bg: 'Допълнителни услуги' },
@@ -100,7 +101,7 @@ export function renderOffer(ctx: DocContext): string {
   const l = (x: Localized) => tx(x, locale)
   const cur = catalog.tenant.currency
   const m = (c: number) => money(c, cur, locale)
-  const order = ['space', 'fnb', 'extras', 'rooms', 'fees']
+  const order = ['package', 'space', 'fnb', 'extras', 'rooms', 'fees']
   let body = head(ctx, T.offer)
   for (const sec of order) {
     const ls = lines.filter((x) => x.section === sec)
