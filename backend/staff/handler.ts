@@ -8,11 +8,14 @@
  *   POST /staff/inquiries/:id/send-link
  *   POST /staff/inquiries/:id/reissue  (after staff edits on a confirmed event)
  *   POST /staff/preview               { tenantId } → token for "test as a client"
+ *   POST /staff/rules/parse           { tenantId, text, attachments[] } → rule drafts (saved as drafts, never active)
  */
 import { applyPatch, type CatalogPatch } from '../_shared/domain/catalog-patch.ts'
 import { writeApplied } from '../_shared/catalog-writer.ts'
 import { body, HttpError, json, segments, wrap } from '../_shared/http.ts'
 import { setupTurn, type SetupAttachment } from '../_shared/setup-brain.ts'
+import { rulesTurn } from '../_shared/rules-brain.ts'
+import { ruleToRow } from '../_shared/domain/db.ts'
 import { appUrl, db, loadCatalog, requireRole, requireUser } from '../_shared/store.ts'
 import { reissueConfirmed, sendClientLink, setStatus } from '../_shared/workflows.ts'
 
@@ -25,6 +28,22 @@ export const handler = wrap(async (req) => {
   const [a, b, c] = segments(req, 'staff')
   // deno-lint-ignore no-explicit-any
   const input = await body<Record<string, any>>(req)
+
+  if (a === 'rules' && b === 'parse') {
+    const tenantId = String(input.tenantId)
+    await requireRole(userId, tenantId, MANAGERS)
+    const text = String(input.text ?? '').slice(0, 20000)
+    const attachments = (Array.isArray(input.attachments) ? input.attachments : []).slice(0, 6) as SetupAttachment[]
+    if (!text.trim() && !attachments.length) throw new HttpError(400, 'Write or upload your rules first.', 'empty')
+    const catalog = await loadCatalog({ id: tenantId })
+    const stamp = Date.now().toString(36)
+    const turn = await rulesTurn(catalog, text, attachments, (i) => `rule_${stamp}_${i}`)
+    if (turn.drafts.length) {
+      const { error } = await db().from('rules').insert(turn.drafts.map((r) => ({ ...ruleToRow(r), created_by: userId })))
+      if (error) throw new HttpError(500, error.message)
+    }
+    return json(turn)
+  }
 
   if (a === 'setup') {
     const tenantId = String(input.tenantId)

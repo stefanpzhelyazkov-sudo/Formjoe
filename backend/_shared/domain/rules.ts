@@ -207,3 +207,114 @@ export function describeScope(catalog: Catalog, s: RuleScope): string {
   if (s.startsBefore) parts.push(`starting before ${s.startsBefore}`)
   return parts.join(' · ') || 'Every booking'
 }
+
+// ─────────────────────────────── Normalising AI proposals ───────────────────────────────
+
+// deno-lint-ignore no-explicit-any
+type Any = any
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
+const DATE = /^\d{4}-\d{2}-\d{2}$/
+const loc = (v: unknown): Localized => {
+  if (typeof v === 'string') return { en: v }
+  const o: Localized = {}
+  if (v && typeof v === 'object') for (const [k, x] of Object.entries(v as Record<string, unknown>)) if (typeof x === 'string' && x.trim()) o[k as keyof Localized] = x.trim()
+  return o
+}
+const ids = (v: unknown, valid: (id: string) => boolean): Id[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && valid(x)) : [])
+const posInt = (v: unknown) => (Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : undefined)
+
+/** A money amount from the AI: integer cents, {eur}, or a plain number of euros. */
+function price(v: Any, vat: number): import('./types.ts').Price | null {
+  if (v == null) return null
+  if (typeof v === 'number') return { amount: Math.round(v * 100), vatRate: vat, includesVat: true }
+  if (Number.isInteger(v.amount)) return { amount: v.amount, vatRate: typeof v.vatRate === 'number' ? v.vatRate : vat, includesVat: v.includesVat !== false }
+  const major = Number(v.eur ?? v.value)
+  if (Number.isFinite(major)) return { amount: Math.round(major * 100), vatRate: typeof v.vatRate === 'number' ? v.vatRate : vat, includesVat: (v.vatIncluded ?? v.includesVat) !== false }
+  return null
+}
+
+/**
+ * Turn a loosely-shaped proposal into a valid Rule, or explain why it can't be.
+ * Unknown ids are dropped from scopes; an effect that points at something missing is refused.
+ */
+export function normalizeRule(catalog: Catalog, raw: Any, base: { id: Id; sort: number; source?: Rule['source'] }): { rule: Rule } | { error: string } {
+  const vat = catalog.tenant.vat.standard
+  const s = raw?.scope ?? {}
+  const scope: RuleScope = {
+    spaceIds: ids(s.spaceIds, (id) => catalog.spaces.some((x) => x.id === id)),
+    locationIds: ids(s.locationIds, (id) => (catalog.locations ?? []).some((x) => x.id === id)),
+    eventTypeIds: ids(s.eventTypeIds, (id) => catalog.eventTypes.some((x) => x.id === id)),
+    weekdays: (Array.isArray(s.weekdays) ? s.weekdays : []).map(Number).filter((d: number) => Number.isInteger(d) && d >= 0 && d <= 6) as Weekday[],
+  }
+  if (DATE.test(s.dateFrom ?? '')) scope.dateFrom = s.dateFrom
+  if (DATE.test(s.dateTo ?? '')) scope.dateTo = s.dateTo
+  if (posInt(s.minGuests)) scope.minGuests = posInt(s.minGuests)
+  if (posInt(s.maxGuests)) scope.maxGuests = posInt(s.maxGuests)
+  if (TIME.test(s.endsAfter ?? '')) scope.endsAfter = s.endsAfter
+  if (TIME.test(s.startsBefore ?? '')) scope.startsBefore = s.startsBefore
+
+  const e = raw?.effect ?? {}
+  let effect: RuleEffect
+  switch (e.type) {
+    case 'surcharge': {
+      const amount = price(e.amount, vat)
+      if (!amount || amount.amount <= 0) return { error: 'A surcharge needs an amount.' }
+      const basis = ['event', 'person', 'hour', 'hour_after'].includes(e.basis) ? e.basis : 'event'
+      if (basis === 'hour_after' && !scope.endsAfter) return { error: 'A per-hour-after surcharge needs the time it starts.' }
+      effect = { type: 'surcharge', basis, amount }
+      break
+    }
+    case 'percent': {
+      const value = Number(e.value)
+      if (!Number.isFinite(value) || value === 0 || value <= -100) return { error: 'A percentage rule needs a non-zero percentage.' }
+      effect = { type: 'percent', target: ['space', 'fnb', 'total'].includes(e.target) ? e.target : 'total', value }
+      break
+    }
+    case 'min_spend': {
+      const amount = price(e.amount, vat)
+      if (!amount || amount.amount <= 0) return { error: 'A minimum spend needs an amount.' }
+      effect = { type: 'min_spend', target: e.target === 'fnb' ? 'fnb' : 'total', amount }
+      break
+    }
+    case 'block':
+      effect = { type: 'block' }
+      break
+    case 'lead_time':
+      if (!posInt(e.days)) return { error: 'Lead time needs a number of days.' }
+      effect = { type: 'lead_time', days: posInt(e.days)! }
+      break
+    case 'latest_end':
+      if (!TIME.test(e.time ?? '')) return { error: 'Latest end needs a time (HH:MM).' }
+      effect = { type: 'latest_end', time: e.time }
+      break
+    case 'require_extra':
+      if (!catalog.extras.some((x) => x.id === e.extraId)) return { error: 'The required service is not in your catalog yet. Add it first.' }
+      effect = { type: 'require_extra', extraId: e.extraId, ...(posInt(e.perGuests) ? { perGuests: posInt(e.perGuests) } : {}) }
+      break
+    case 'require_fnb':
+      if (!catalog.fnbCategories.some((x) => x.id === e.categoryId)) return { error: 'The food & drinks category is not in your catalog yet.' }
+      effect = { type: 'require_fnb', categoryId: e.categoryId }
+      break
+    case 'suggest': {
+      const x = {
+        extraIds: ids(e.extraIds, (id) => catalog.extras.some((y) => y.id === id)),
+        menuIds: ids(e.menuIds, (id) => catalog.presetMenus.some((y) => y.id === id)),
+        packageIds: ids(e.packageIds, (id) => (catalog.packages ?? []).some((y) => y.id === id)),
+      }
+      if (!x.extraIds.length && !x.menuIds.length && !x.packageIds.length) return { error: 'Nothing to recommend from your catalog.' }
+      effect = { type: 'suggest', ...x }
+      break
+    }
+    case 'terms':
+    case 'guidance':
+      effect = { type: e.type }
+      break
+    default:
+      return { error: `Unknown rule type "${e.type}".` }
+  }
+  const title = loc(raw?.title)
+  const statement = loc(raw?.statement)
+  if (!Object.keys(statement).length) return { error: 'The rule has no wording.' }
+  if (!Object.keys(title).length) title.en = (statement.en ?? Object.values(statement)[0] ?? '').slice(0, 60)
+  return { rule: { id: base.id, tenantId: catalog.tenant.id, title, statement, scope, effect, status: 'draft', source: base.source, sort: base.sort } }
+}
