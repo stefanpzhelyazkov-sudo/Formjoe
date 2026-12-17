@@ -6,6 +6,7 @@
 import { aiEnabled, chatJson, type ChatMessage } from './ai.ts'
 import { applyPatch, type CatalogPatch, type PatchResult } from './domain/catalog-patch.ts'
 import { tx } from './domain/i18n.ts'
+import { readSite, siteDigest } from './site-reader.ts'
 import type { Catalog } from './domain/types.ts'
 
 export interface SetupAttachment {
@@ -73,7 +74,71 @@ Rules:
 - Prices exactly as written in the source. Menus in this market usually show gross prices (vatIncluded true) unless the source says otherwise.
 - Ask in "questions" only about genuine ambiguities (e.g. per platter or per guest?) and leave those items out of the patch until answered.
 - If the user only asks a question, answer in "reply" and return "patch": null.
+- Photos from a website: put image URLs in a space's "images" (and a setup's "imageUrl") only when the page clearly shows that hall; use only URLs from the "Images found" list, never invent one.
+- From a website, take only what the site actually states (names, capacities, sizes, prices). Leave out anything you would have to guess, and list it in "questions".
 - Keep "reply" short, in the user's language.`
+
+/** What the venue step can prefill from a website. */
+export interface VenueFacts {
+  name?: string
+  venueType?: string
+  address?: string
+  city?: string
+  country?: string
+  phone?: string
+  eventsEmail?: string
+  eventTypes: string[]
+  summary?: string
+  images: string[]
+  error?: string
+}
+
+const VENUE_TYPES = ['Hotel', 'Event venue', 'Restaurant', 'Rooftop / bar', 'Conference centre', 'Other']
+const COUNTRY_CODES = ['BG', 'RO', 'GR', 'NL', 'DE']
+
+/** Read a venue's website and pull out the basics for the first setup step. Works without AI too. */
+export async function venueFromWebsite(url: string): Promise<VenueFacts> {
+  const site = await readSite(url)
+  if (site.error) return { eventTypes: [], images: [], error: site.error }
+  const first = site.pages[0]
+  const guess: VenueFacts = {
+    name: first?.title.split(/\s[|–—-]\s/)[0]?.trim() || undefined,
+    phone: site.phones[0],
+    eventsEmail: site.emails.find((e) => /event|sales|mice|banquet|info|office|reserv/.test(e)) ?? site.emails[0],
+    eventTypes: [],
+    images: site.images.slice(0, 12),
+    summary: first?.description || undefined,
+  }
+  if (!aiEnabled()) return guess
+  const r = await chatJson<Partial<VenueFacts>>(
+    [
+      {
+        role: 'system',
+        content:
+          'Extract the basics of an event venue from its website. Return JSON {"name", "venueType": one of ' + JSON.stringify(VENUE_TYPES) +
+          ', "address" (street and number only), "city", "country": ISO code (one of ' + JSON.stringify(COUNTRY_CODES) + ' or "XX"), "phone", "eventsEmail" (prefer an events/sales address), ' +
+          '"eventTypes": English names of event types the venue says it hosts (e.g. Conference, Meeting, Wedding, Corporate party, Private party, Product launch, Dinner), ' +
+          '"summary": one sentence describing the venue}. Use only what the site states; null when unknown.',
+      },
+      { role: 'user', content: siteDigest({ ...site, images: [] }, 25000) },
+    ],
+    { timeoutMs: 45000, temperature: 0 },
+  )
+  if (!r) return guess
+  const clean = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
+  return {
+    name: clean(r.name) ?? guess.name,
+    venueType: VENUE_TYPES.includes(r.venueType as string) ? (r.venueType as string) : undefined,
+    address: clean(r.address),
+    city: clean(r.city),
+    country: COUNTRY_CODES.includes(r.country as string) ? (r.country as string) : undefined,
+    phone: clean(r.phone) ?? guess.phone,
+    eventsEmail: clean(r.eventsEmail) ?? guess.eventsEmail,
+    eventTypes: Array.isArray(r.eventTypes) ? r.eventTypes.filter((x): x is string => typeof x === 'string' && !!x.trim()).slice(0, 10) : [],
+    summary: clean(r.summary) ?? guess.summary,
+    images: guess.images,
+  }
+}
 
 export async function setupTurn(c: Catalog, message: string, attachments: SetupAttachment[], history: { role: 'user' | 'assistant'; content: string }[]): Promise<SetupTurn> {
   if (!aiEnabled()) {
@@ -83,7 +148,7 @@ export async function setupTurn(c: Catalog, message: string, attachments: SetupA
   for (const a of attachments.slice(0, 6)) {
     if (a.kind === 'image' || a.kind === 'pdf') parts.push({ type: 'image_url', image_url: { url: a.value } })
     else if (a.kind === 'text') parts.push({ type: 'text', text: `Attached ${a.name ?? 'text'}:\n${a.value.slice(0, 30000)}` })
-    else if (a.kind === 'url') parts.push({ type: 'text', text: `Content of ${a.value}:\n${await fetchText(a.value)}` })
+    else if (a.kind === 'url') parts.push({ type: 'text', text: `Website ${a.value} (this page and related pages of the same site):\n${siteDigest(await readSite(a.value))}` })
   }
   const msgs: ChatMessage[] = [{ role: 'system', content: SYSTEM }, ...history.slice(-8).map((h) => ({ role: h.role, content: h.content }) as ChatMessage), { role: 'user', content: parts }]
   const r = await chatJson<{ reply?: string; questions?: string[]; patch?: CatalogPatch | null }>(msgs, { timeoutMs: 90000, temperature: 0.1 })
@@ -91,20 +156,4 @@ export async function setupTurn(c: Catalog, message: string, attachments: SetupA
   const patch = r.patch && Array.isArray(r.patch.ops) && r.patch.ops.length ? r.patch : null
   const preview = patch ? applyPatch(c, patch) : null
   return { reply: r.reply ?? '', questions: (r.questions ?? []).slice(0, 8), patch, preview: preview ? { applied: preview.applied, errors: preview.errors } : null }
-}
-
-async function fetchText(url: string): Promise<string> {
-  try {
-    if (!/^https?:\/\//.test(url)) return ''
-    const res = await fetch(url, { headers: { 'user-agent': 'FormJoe-setup/1.0' } })
-    const t = await res.text()
-    return t
-      .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ')
-      .replace(/<[^>]+>/g, ' ')
-      .replace(/&nbsp;/g, ' ')
-      .replace(/\s+/g, ' ')
-      .slice(0, 30000)
-  } catch {
-    return '(could not fetch the page)'
-  }
 }

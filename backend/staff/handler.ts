@@ -8,12 +8,13 @@
  *   POST /staff/inquiries/:id/send-link
  *   POST /staff/inquiries/:id/reissue  (after staff edits on a confirmed event)
  *   POST /staff/preview               { tenantId } → token for "test as a client"
+ *   POST /staff/import/venue          { url } → venue basics read from a website (before a venue exists)
  *   POST /staff/rules/parse           { tenantId, text, attachments[] } → rule drafts (saved as drafts, never active)
  */
 import { applyPatch, type CatalogPatch } from '../_shared/domain/catalog-patch.ts'
 import { writeApplied } from '../_shared/catalog-writer.ts'
 import { body, HttpError, json, segments, wrap } from '../_shared/http.ts'
-import { setupTurn, type SetupAttachment } from '../_shared/setup-brain.ts'
+import { setupTurn, venueFromWebsite, type SetupAttachment } from '../_shared/setup-brain.ts'
 import { rulesTurn } from '../_shared/rules-brain.ts'
 import { ruleToRow } from '../_shared/domain/db.ts'
 import { appUrl, db, loadCatalog, requireRole, requireUser } from '../_shared/store.ts'
@@ -28,6 +29,12 @@ export const handler = wrap(async (req) => {
   const [a, b, c] = segments(req, 'staff')
   // deno-lint-ignore no-explicit-any
   const input = await body<Record<string, any>>(req)
+
+  if (a === 'import' && b === 'venue') {
+    const url = String(input.url ?? '').trim().slice(0, 500)
+    if (!url) throw new HttpError(400, 'Paste your website address.', 'empty')
+    return json(await venueFromWebsite(url))
+  }
 
   if (a === 'rules' && b === 'parse') {
     const tenantId = String(input.tenantId)
