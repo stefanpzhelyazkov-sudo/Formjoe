@@ -57,7 +57,9 @@ describe('catalog patches from the setup assistant', () => {
   })
 
   it('reports setup progress', () => {
-    expect(setupProgress(catalog)).toMatchObject({ percent: 100, canGoLive: true })
+    // Kitchen59 has no house rules yet: 6 of 7 checks.
+    expect(setupProgress(catalog)).toMatchObject({ percent: 86, canGoLive: true })
+    expect(setupProgress(catalog).checks.rules).toBe(false)
   })
 })
 

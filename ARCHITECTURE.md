@@ -71,7 +71,12 @@ scripts/                     legacy import, seed tools, dev stack, end-to-end ch
       them deterministically: pricing (surcharges, ±%, minimum spend), availability (block, lead time,
       latest end), requirements (auto-added services, required F&B), client recommendations, offer terms
       and assistant guidance. Every change is kept in `rule_events`. Migration `20261217000000_phase8_rules.sql`.
-- [ ] Phase 9: setup v2 · Phase 10: links manager & offers · Phase 11: CRM · Phase 12: launch
+- [x] Phase 9: setup v2 — 9-step wizard where every step explains why it matters, what clients see and
+      one tip; "start from your website" prefills the venue step; halls, food & drinks and services can be
+      filled from the website (page + relevant same-site pages, photos), photos or PDFs through the setup
+      assistant with staff approval; locations in the halls step; services, packages and rooms in one step;
+      a House rules step. `backend/_shared/site-reader.ts` only fetches public http(s) addresses.
+- [ ] Phase 10: links manager & offers · Phase 11: CRM · Phase 12: launch
 
 ## Pricing order (hall hire)
 

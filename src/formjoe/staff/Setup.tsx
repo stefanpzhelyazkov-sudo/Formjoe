@@ -24,6 +24,7 @@ const CHECKS: [keyof ReturnType<typeof setupProgress>['checks'], string, string]
   ['rooms', 'Rooms', 'Group room rates'],
   ['eventTypes', 'Event types', 'Conference, wedding, party…'],
   ['policies', 'Terms', 'Deposit, cancellation, service fee'],
+  ['rules', 'House rules', 'Fees, limits, requirements, tone'],
 ]
 
 const STARTERS = [

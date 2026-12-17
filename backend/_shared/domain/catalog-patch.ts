@@ -484,6 +484,7 @@ export function setupProgress(c: Catalog) {
     rooms: c.roomTypes.length > 0,
     eventTypes: c.eventTypes.length > 0,
     policies: c.policies.length > 0,
+    rules: (c.rules ?? []).some((r) => r.status === 'active'),
   }
   const done = Object.values(checks).filter(Boolean).length
   return { checks, percent: Math.round((done / Object.keys(checks).length) * 100), canGoLive: checks.spaces && checks.fnb }

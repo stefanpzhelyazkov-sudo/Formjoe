@@ -5,15 +5,19 @@ import { tx } from '@domain/i18n.ts'
 import type { Catalog, EventType } from '@domain/types.ts'
 import { fn } from '../lib/api'
 import { supabase } from '../lib/supabase'
+import { checkRules } from '@domain/rules.ts'
 import { Label, LField, NumberField } from '../ui/fields'
-import { Editor, FnbTab, List, newId, upload } from './Catalog'
-import { Review, toAttachment, type Msg } from './Setup'
+import { Editor, FnbTab, List, newId, ServicesTab, upload } from './Catalog'
+import { RuleCard } from './Rules'
+import { Review, toAttachment, type Attachment, type Msg } from './Setup'
+import { table } from '../lib/supabase'
 import { useCatalog, useSession } from './session'
 
 /**
  * Venue setup wizard. Every step saves as you go, so a venue can leave and resume where it stopped
- * (tenants.onboarding.step). The catalog steps reuse the catalog editor, and the F&B step can also
- * read an uploaded menu through the setup assistant (staff approve before anything is saved).
+ * (tenants.onboarding.step). Each step explains why it matters and what clients will see. The catalog
+ * steps reuse the catalog editor and can be filled from the venue's website, photos or PDFs through
+ * the setup assistant; nothing the AI reads is saved until staff approve it.
  */
 
 const STEPS = [
@@ -22,8 +26,9 @@ const STEPS = [
   { key: 'branding', title: 'Branding', hint: 'Logo, photo, colour' },
   { key: 'halls', title: 'Halls and spaces', hint: 'Photos, setups, capacity, pricing' },
   { key: 'fnb', title: 'Food and drinks', hint: 'Menus, bites, drinks, packages' },
-  { key: 'extras', title: 'Extras and rooms', hint: 'Equipment, services, accommodation' },
+  { key: 'extras', title: 'Services and rooms', hint: 'Equipment, entertainment, packages, rooms' },
   { key: 'terms', title: 'Terms', hint: 'Deposit, cancellation, conditions' },
+  { key: 'rules', title: 'House rules', hint: 'Fees, limits, requirements, tone' },
   { key: 'live', title: 'Go live', hint: 'Test and publish your link' },
 ] as const
 type StepKey = (typeof STEPS)[number]['key']
@@ -50,6 +55,55 @@ const EVENT_PRESETS: { en: string; bg: string; icon: string }[] = [
   { en: 'Dinner', bg: 'Вечеря', icon: '🍽️' },
 ]
 
+/** Why each step matters, what clients see, and one practical tip. */
+const WHY: Record<StepKey, { matters: string; clients: string; tip: string }> = {
+  venue: {
+    matters: 'Your name, link and the events you host decide how FormJoe greets clients and which halls and catering it suggests.',
+    clients: 'Your name on the booking page, your address on the offer, and the event types to choose from.',
+    tip: 'Paste your website and we fill in what we can. You check every field.',
+  },
+  business: {
+    matters: 'Offers are sent in the name of your legal entity, with your VAT rates applied to every line.',
+    clients: 'Company name, ID and VAT number in the footer of every offer.',
+    tip: 'Rooms usually have a lower VAT rate than food and drinks. Set both here once.',
+  },
+  branding: {
+    matters: 'Clients decide in seconds whether a page feels like your venue.',
+    clients: 'Your logo in the header and a welcome photo on the first screen.',
+    tip: 'A wide, bright photo of your best space works better than the façade.',
+  },
+  halls: {
+    matters: 'Halls are what clients choose first. FormJoe matches them by capacity per setup, hours, size and the event type.',
+    clients: 'A carousel with your three best photos per hall, the setups that fit their group and a starting price.',
+    tip: 'Add every setup you offer (theatre, banquet, cocktail…) with its own capacity. A hall without setups stays a draft.',
+  },
+  fnb: {
+    matters: 'Food and drinks are most of an event budget. FormJoe pre-selects what the client mentions and prices it exactly.',
+    clients: 'Your categories in your order, set menus per person and single items by quantity.',
+    tip: 'Upload your banquet menu as a PDF or photo. Mark drinks that count toward a minimum spend.',
+  },
+  extras: {
+    matters: 'Equipment, entertainment and packages turn a hall booking into a complete event and a bigger offer.',
+    clients: 'Services grouped the way you organise them, packages at one price, and room rates for overnight guests.',
+    tip: 'Group services in your own categories, e.g. AV, Entertainment, Decor. Mark items that are free in certain halls.',
+  },
+  terms: {
+    matters: 'The conditions every offer carries: deposit, cancellation and deadlines.',
+    clients: 'A Terms section at the end of each offer.',
+    tip: 'Specific conditions (weddings, weekends) go in House rules next, so they print only when they apply.',
+  },
+  rules: {
+    matters: 'Your house rules make FormJoe quote like your best sales manager: late fees, minimum spends, closed slots, must-have services.',
+    clients: 'Correct prices, clear reasons when something is not possible, and suggestions at the right moment.',
+    tip: 'Write them as you would brief a new colleague, or upload your T&Cs. Nothing applies until you approve it.',
+  },
+  live: {
+    matters: 'Clients can only start requests once you go live. Test runs never send emails.',
+    clients: 'Your link, your website widget, or personal links you send from Inquiries.',
+    tip: 'Do one test booking as a client before you share the link.',
+  },
+}
+
 const toSlug = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48)
 
 // deno-lint-ignore no-explicit-any
@@ -74,7 +128,8 @@ export function Onboarding() {
       // Only move the saved progress forward; revisiting an earlier step never rewinds it.
       const saved = (tenantRow?.onboarding as { step?: string } | undefined)?.step
       const order = [...STEPS.map((s) => s.key as string), 'done']
-      if (tenant && order.indexOf(next) > order.indexOf(saved ?? 'venue')) await supabase.from('tenants').update({ onboarding: { step: next } }).eq('id', tenant.id)
+      if (tenant && order.indexOf(next) > order.indexOf(saved ?? 'venue'))
+        await supabase.from('tenants').update({ onboarding: { ...((tenantRow?.onboarding as object) ?? {}), step: next } }).eq('id', tenant.id)
       await reload()
       if (next === 'done') nav('/app')
       else setStep(next)
@@ -110,8 +165,9 @@ export function Onboarding() {
         })}
       </nav>
       <section className="min-w-0">
-        {step === 'venue' && (
+        {step === 'venue' && (!tenant || tenantRow) && (
           <VenueStep
+            key={(tenantRow?.id as string | undefined) ?? 'new'}
             tenantRow={tenantRow}
             catalog={catalog}
             onSaved={async (id) => {
@@ -124,11 +180,12 @@ export function Onboarding() {
         {tenant && catalog && tenantRow && (
           <>
             {step === 'business' && <BusinessStep row={tenantRow} onSaved={() => go(next)} onBack={() => prev && setStep(prev)} />}
-            {step === 'branding' && <BrandingStep row={tenantRow} onSaved={() => go(next)} onBack={() => prev && setStep(prev)} />}
-            {step === 'halls' && <HallsStep catalog={catalog} reload={reload} onNext={() => go(next)} onBack={() => prev && setStep(prev)} />}
-            {step === 'fnb' && <FnbStep catalog={catalog} reload={reload} onNext={() => go(next)} onBack={() => prev && setStep(prev)} />}
-            {step === 'extras' && <ExtrasStep catalog={catalog} reload={reload} onNext={() => go(next)} onBack={() => prev && setStep(prev)} />}
+            {step === 'branding' && <BrandingStep row={tenantRow} siteImages={((tenantRow.onboarding as { siteImages?: string[] } | null)?.siteImages) ?? []} onSaved={() => go(next)} onBack={() => prev && setStep(prev)} />}
+            {step === 'halls' && <HallsStep website={tenantRow.website as string | undefined} catalog={catalog} reload={reload} onNext={() => go(next)} onBack={() => prev && setStep(prev)} />}
+            {step === 'fnb' && <FnbStep website={tenantRow.website as string | undefined} catalog={catalog} reload={reload} onNext={() => go(next)} onBack={() => prev && setStep(prev)} />}
+            {step === 'extras' && <ExtrasStep website={tenantRow.website as string | undefined} catalog={catalog} reload={reload} onNext={() => go(next)} onBack={() => prev && setStep(prev)} />}
             {step === 'terms' && <TermsStep catalog={catalog} onSaved={() => go(next)} onBack={() => prev && setStep(prev)} />}
+            {step === 'rules' && <RulesStep catalog={catalog} reload={reload} onNext={() => go(next)} onBack={() => prev && setStep(prev)} />}
             {step === 'live' && <LiveStep catalog={catalog} row={tenantRow} percent={progress?.percent ?? 0} canGoLive={!!progress?.canGoLive} onDone={() => go('done')} onBack={() => prev && setStep(prev)} />}
           </>
         )}
@@ -137,11 +194,92 @@ export function Onboarding() {
   )
 }
 
-function StepHead({ title, sub }: { title: string; sub: string }) {
+function StepHead({ title, sub, why }: { title: string; sub: string; why?: StepKey }) {
+  const w = why ? WHY[why] : undefined
+  const [open, setOpen] = useState(true)
   return (
     <div className="mb-6">
       <h1 className="font-display text-3xl">{title}</h1>
       <p className="text-soft mt-1 max-w-2xl">{sub}</p>
+      {w && (
+        <div className="mt-4 rounded-2xl border border-line bg-white/70 text-sm max-w-3xl">
+          <button className="w-full flex items-center justify-between px-4 py-2.5 text-left" onClick={() => setOpen(!open)}>
+            <span className="font-medium">Why this step matters</span>
+            <span className="text-mute">{open ? '−' : '+'}</span>
+          </button>
+          {open && (
+            <div className="grid sm:grid-cols-3 gap-4 px-4 pb-4">
+              <div><div className="text-xs uppercase tracking-wide text-mute mb-1">Why</div>{w.matters}</div>
+              <div><div className="text-xs uppercase tracking-wide text-mute mb-1">What clients see</div>{w.clients}</div>
+              <div><div className="text-xs uppercase tracking-wide text-mute mb-1">Tip</div>{w.tip}</div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Fill a step from the venue's website, photos or PDFs. The setup assistant proposes changes;
+ * staff tick what to keep and approve. Nothing is saved before that.
+ */
+function ImportBox({ catalog, reload, what, instruction, website }: { catalog: Catalog; reload: () => Promise<void>; what: string; instruction: string; website?: string }) {
+  const { tenant } = useSession()
+  const [url, setUrl] = useState(website ?? '')
+  const [files, setFiles] = useState<Attachment[]>([])
+  const [reading, setReading] = useState(false)
+  const [proposal, setProposal] = useState<Msg | null>(null)
+  const [keep, setKeep] = useState<Set<number>>(new Set())
+  const [err, setErr] = useState<string | null>(null)
+  void catalog
+
+  const read = async () => {
+    if (!tenant || (!url.trim() && !files.length)) return
+    setErr(null)
+    setReading(true)
+    try {
+      const attachments: Attachment[] = [...files, ...(url.trim() ? [{ kind: 'url' as const, value: url.trim() }] : [])]
+      const r = await fn<{ messageId: number; reply: string; questions: string[]; patch: CatalogPatch | null; preview: Msg['preview'] }>('staff', 'setup/turn', { body: { tenantId: tenant.id, message: instruction, attachments } })
+      if (!r.patch) setErr(r.reply || `I couldn't find ${what} in that.`)
+      setProposal({ id: r.messageId, role: 'assistant', content: [r.reply, ...r.questions.map((q) => `• ${q}`)].join('\n'), patch: r.patch, patch_status: r.patch ? 'proposed' : null, preview: r.preview })
+      if (r.patch) setKeep(new Set(r.patch.ops.map((_, i) => i).filter((i) => !r.preview?.errors.some((e) => e.index === i))))
+    } catch (e) {
+      setErr((e as Error).message)
+    } finally {
+      setReading(false)
+    }
+  }
+  const decide = async (apply: boolean) => {
+    if (!tenant || !proposal?.id) return
+    await fn('staff', `setup/${apply ? 'apply' : 'dismiss'}`, { body: { tenantId: tenant.id, messageId: proposal.id, keep: apply ? [...keep] : undefined } })
+    setProposal({ ...proposal, patch_status: apply ? 'applied' : 'dismissed' })
+    setFiles([])
+    await reload()
+  }
+
+  return (
+    <div className="mb-6">
+      <div className="card p-5 bg-cream/40">
+        <div className="font-medium">Fill this in for me</div>
+        <p className="text-sm text-soft mb-3">From your website, photos or a PDF. We read {what} and show you what we found. Nothing is saved until you approve it.</p>
+        <div className="flex flex-wrap gap-2">
+          <input className="field flex-1 min-w-[220px]" placeholder="https://your-venue.com/events" value={url} onChange={(e) => setUrl(e.target.value)} />
+          <label className="btn btn-ghost cursor-pointer">+ Photos or PDF<input type="file" accept="image/*,application/pdf,.txt,.csv" multiple className="hidden" onChange={async (e) => { const fs = [...(e.target.files ?? [])].slice(0, 6); setFiles([...files, ...(await Promise.all(fs.map(toAttachment)))]); e.target.value = '' }} /></label>
+          <button className="btn btn-primary" disabled={reading || (!url.trim() && !files.length)} onClick={read}>{reading ? 'Reading…' : 'Read it'}</button>
+        </div>
+        {files.length > 0 && (
+          <div className="flex flex-wrap gap-2 mt-3 text-sm">{files.map((f, i) => <span key={i} className="chip">{f.name ?? f.kind}<button className="ml-1 text-mute" onClick={() => setFiles(files.filter((_, j) => j !== i))}>✕</button></span>)}</div>
+        )}
+        {reading && <p className="text-sm text-soft mt-3">Reading your pages and files. This can take up to a minute.</p>}
+      </div>
+      {err && <p className="text-bad text-sm mt-3">{err}</p>}
+      {proposal?.patch && (
+        <div className="mt-4 space-y-2">
+          <p className="font-display text-lg whitespace-pre-wrap">{proposal.content}</p>
+          {proposal.patch_status === 'proposed' ? <Review m={proposal} keep={keep} setKeep={setKeep} onDecide={decide} busy={reading} /> : <p className="text-sm text-soft">{proposal.patch_status === 'applied' ? 'Added. Check the list below and open any item to adjust it.' : 'Dismissed.'}</p>}
+        </div>
+      )}
     </div>
   )
 }
@@ -180,6 +318,50 @@ function VenueStep({ tenantRow, catalog, onSaved }: { tenantRow: Row | null; cat
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value })
+  const [site, setSite] = useState(existing?.website ?? '')
+  const [reading, setReading] = useState(false)
+  const [found, setFound] = useState<{ summary?: string; filled: string[]; images: string[] } | null>(null)
+
+  const readWebsite = async () => {
+    if (!site.trim()) return
+    setErr(null)
+    setReading(true)
+    try {
+      const v = await fn<{ name?: string; venueType?: string; address?: string; city?: string; country?: string; phone?: string; eventsEmail?: string; eventTypes: string[]; summary?: string; images: string[]; error?: string }>('staff', 'import/venue', { body: { url: site.trim() } })
+      if (v.error) return setErr(v.error)
+      const filled: string[] = []
+      const take = <K extends keyof typeof f>(k: K, val: string | undefined, label: string) => {
+        if (val && !String(f[k] ?? '').trim()) {
+          filled.push(label)
+          return val
+        }
+        return f[k]
+      }
+      setF({
+        ...f,
+        name: take('name', v.name, 'name'),
+        venueType: v.venueType && !existing ? (filled.push('type of venue'), v.venueType) : f.venueType,
+        address: take('address', v.address, 'address'),
+        city: take('city', v.city, 'city'),
+        country: v.country && !existing ? v.country : f.country,
+        website: f.website || site.trim(),
+        phone: take('phone', v.phone, 'phone'),
+        eventsEmail: take('eventsEmail', v.eventsEmail, 'events email'),
+      })
+      if (v.eventTypes.length) {
+        const known = EVENT_PRESETS.map((p) => p.en)
+        const add = v.eventTypes.map((t) => known.find((k) => k.toLowerCase() === t.toLowerCase()) ?? t)
+        setTypes((ts) => [...new Set([...ts, ...add])])
+        filled.push('event types')
+      }
+      try { localStorage.setItem('formjoe:siteImages', JSON.stringify(v.images ?? [])) } catch { /* private mode */ }
+      setFound({ summary: v.summary, filled, images: v.images ?? [] })
+    } catch (e) {
+      setErr((e as Error).message)
+    } finally {
+      setReading(false)
+    }
+  }
 
   useEffect(() => {
     if (catalog) setTypes(catalog.eventTypes.map((e) => tx(e.name, 'en')))
@@ -214,12 +396,14 @@ function VenueStep({ tenantRow, catalog, onSaved }: { tenantRow: Row | null; cat
         const c = COUNTRIES.find((x) => x.code === f.country)!
         await supabase.from('tenants').update({ currency: c.currency, vat: { standard: c.vat[0], accommodation: c.vat[1] } }).eq('id', id)
       }
+      let siteImages: string[] = []
+      try { siteImages = JSON.parse(localStorage.getItem('formjoe:siteImages') ?? '[]') } catch { /* none */ }
       const { error } = await supabase
         .from('tenants')
         .update({
           name: f.name.trim(), venue_type: f.venueType, address: f.address, city: f.city, country: f.country, website: f.website, phone: f.phone, events_email: f.eventsEmail,
           notify_emails: f.eventsEmail ? [f.eventsEmail] : [],
-          ...(!existing || existing.onboarding?.step === 'venue' ? { onboarding: { step: 'business' } } : {}),
+          ...(!existing || existing.onboarding?.step === 'venue' ? { onboarding: { step: 'business', ...(siteImages.length ? { siteImages: siteImages.slice(0, 24) } : {}) } } : {}),
         })
         .eq('id', id)
       if (error) throw error
@@ -243,10 +427,26 @@ function VenueStep({ tenantRow, catalog, onSaved }: { tenantRow: Row | null; cat
     }
   }
 
-  const allTypes = [...new Set([...EVENT_PRESETS.map((p) => p.en), ...types])]
+  // One chip per event type, whatever the capitalisation (existing names win over presets).
+  const allTypes = [...types, ...EVENT_PRESETS.map((p) => p.en)].filter((t, i, a) => a.findIndex((x) => x.toLowerCase() === t.toLowerCase()) === i)
   return (
     <div>
-      <StepHead title="Your venue" sub="The basics your clients see first. You can change all of this later in Settings." />
+      <StepHead title="Your venue" sub="The basics your clients see first. You can change all of this later in Settings." why="venue" />
+      <div className="card p-5 mb-4 bg-cream/40">
+        <div className="font-medium">Start from your website</div>
+        <p className="text-sm text-soft mb-3">We read your site and fill in what we find: name, address, contacts and the events you host. You check everything before saving.</p>
+        <div className="flex flex-wrap gap-2">
+          <input className="field flex-1 min-w-[220px]" placeholder="https://your-venue.com" value={site} onChange={(e) => setSite(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); readWebsite() } }} />
+          <button className="btn btn-primary" disabled={reading || !site.trim()} onClick={readWebsite}>{reading ? 'Reading…' : 'Fill in for me'}</button>
+        </div>
+        {found && (
+          <div className="text-sm mt-3 space-y-1">
+            {found.summary && <p className="italic">“{found.summary}”</p>}
+            <p className={found.filled.length ? 'text-ok' : 'text-soft'}>{found.filled.length ? `Filled in: ${found.filled.join(', ')}. Please check them below.` : 'Nothing new to fill in; your fields already had values.'}</p>
+            {found.images.length > 0 && <p className="text-soft">We also found {found.images.length} photos; you can use them in Branding and for your halls.</p>}
+          </div>
+        )}
+      </div>
       <div className="card p-6 grid sm:grid-cols-2 gap-4">
         <label className="sm:col-span-2"><Label>Venue name</Label><input className="field" value={f.name} onChange={set('name')} placeholder="Kitchen59" /></label>
         <label className="sm:col-span-2">
@@ -269,10 +469,10 @@ function VenueStep({ tenantRow, catalog, onSaved }: { tenantRow: Row | null; cat
           <Label hint="clients pick one; it shapes which catering we suggest">Events you host</Label>
           <div className="flex flex-wrap gap-2">
             {allTypes.map((t) => {
-              const on = types.includes(t)
+              const on = types.some((x) => x.toLowerCase() === t.toLowerCase())
               return (
-                <button key={t} type="button" onClick={() => setTypes(on ? types.filter((x) => x !== t) : [...types, t])} className={`text-sm rounded-full border px-3 py-1 ${on ? 'bg-ink text-paper border-ink' : 'border-line bg-white'}`}>
-                  {EVENT_PRESETS.find((p) => p.en === t)?.icon} {t}
+                <button key={t} type="button" onClick={() => setTypes(on ? types.filter((x) => x.toLowerCase() !== t.toLowerCase()) : [...types, t])} className={`text-sm rounded-full border px-3 py-1 ${on ? 'bg-ink text-paper border-ink' : 'border-line bg-white'}`}>
+                  {EVENT_PRESETS.find((p) => p.en.toLowerCase() === t.toLowerCase())?.icon} {t}
                 </button>
               )
             })}
@@ -323,7 +523,7 @@ function BusinessStep({ row, onSaved, onBack }: { row: Row; onSaved: () => void;
   }
   return (
     <div>
-      <StepHead title="Business details" sub="The legal entity that sends offers to your clients. These details appear on every offer and kitchen sheet. You can finish them later, but they're needed before the first offer goes out." />
+      <StepHead why="business" title="Business details" sub="The legal entity that sends offers to your clients. These details appear on every offer and kitchen sheet. You can finish them later, but they're needed before the first offer goes out." />
       <div className="card p-6 grid sm:grid-cols-2 gap-4">
         <label className="sm:col-span-2"><Label>Legal company name</Label><input className="field" value={f.legalName} onChange={set('legalName')} placeholder="Kitchen 59 EOOD" /></label>
         <label><Label hint="ЕИК / registration no.">Company ID</Label><input className="field" value={f.companyId} onChange={set('companyId')} /></label>
@@ -346,7 +546,7 @@ function BusinessStep({ row, onSaved, onBack }: { row: Row; onSaved: () => void;
 
 // ─────────────────────────────── 3. Branding ───────────────────────────────
 
-function BrandingStep({ row, onSaved, onBack }: { row: Row; onSaved: () => void; onBack: () => void }) {
+function BrandingStep({ row, siteImages, onSaved, onBack }: { row: Row; siteImages: string[]; onSaved: () => void; onBack: () => void }) {
   const [b, setB] = useState<{ logoUrl?: string; heroImageUrl?: string; accentColor?: string }>(row.branding ?? {})
   const [busy, setBusy] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
@@ -369,7 +569,7 @@ function BrandingStep({ row, onSaved, onBack }: { row: Row; onSaved: () => void;
   }
   return (
     <div>
-      <StepHead title="Branding" sub="Your logo and a welcome photo on the client page." />
+      <StepHead title="Branding" sub="Your logo and a welcome photo on the client page." why="branding" />
       <div className="grid lg:grid-cols-2 gap-6">
         <div className="card p-6 space-y-5">
           <div>
@@ -380,6 +580,18 @@ function BrandingStep({ row, onSaved, onBack }: { row: Row; onSaved: () => void;
             <Label hint="landscape, at least 1600px wide">Welcome photo</Label>
             <label className="btn btn-ghost cursor-pointer">{busy === 'heroImageUrl' ? 'Uploading…' : b.heroImageUrl ? 'Replace photo' : 'Upload photo'}<input type="file" accept="image/*" className="hidden" onChange={pick('heroImageUrl')} /></label>
           </div>
+          {siteImages.length > 0 && (
+            <div>
+              <Label hint="from your website; click to use as the welcome photo">Photos we found</Label>
+              <div className="grid grid-cols-4 gap-2">
+                {siteImages.slice(0, 12).map((u) => (
+                  <button key={u} type="button" onClick={() => setB({ ...b, heroImageUrl: u })} className={`aspect-[4/3] rounded-lg overflow-hidden border-2 ${b.heroImageUrl === u ? 'border-ink' : 'border-transparent'}`}>
+                    <img src={u} alt="" className="h-full w-full object-cover" loading="lazy" onError={(e) => ((e.target as HTMLImageElement).parentElement!.style.display = 'none')} />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <div>
             <Label>Accent colour</Label>
             <div className="flex items-center gap-3"><input type="color" value={b.accentColor ?? '#26211c'} onChange={(e) => setB({ ...b, accentColor: e.target.value })} className="h-10 w-14 rounded-lg border border-line" /><span className="text-sm text-soft">{b.accentColor ?? 'Default'}</span></div>
@@ -402,8 +614,10 @@ function BrandingStep({ row, onSaved, onBack }: { row: Row; onSaved: () => void;
 
 // ─────────────────────────────── 4. Halls ───────────────────────────────
 
-function HallsStep({ catalog, reload, onNext, onBack }: { catalog: Catalog; reload: () => Promise<void>; onNext: () => void; onBack: () => void }) {
+function HallsStep({ catalog, reload, onNext, onBack, website }: { catalog: Catalog; reload: () => Promise<void>; onNext: () => void; onBack: () => void; website?: string }) {
   const [edit, setEdit] = useState<unknown>(null)
+  const [locEdit, setLocEdit] = useState<unknown>(null)
+  const [multi, setMulti] = useState(catalog.locations.length > 0)
   const active = catalog.spaces.filter((s) => s.active).length
   const blank = () => ({
     id: newId('space'), tenantId: catalog.tenant.id, name: {}, description: {}, capacity: 0, images: [], setups: [], eventTypeIds: catalog.eventTypes.map((e) => e.id), fnbCategoryIds: catalog.fnbCategories.map((c) => c.id),
@@ -411,14 +625,35 @@ function HallsStep({ catalog, reload, onNext, onBack }: { catalog: Catalog; relo
   })
   return (
     <div>
-      <StepHead title="Halls and spaces" sub="Add each space clients can book. For every hall: photos (the first three appear in the client carousel), the setups it offers with their capacity and a photo of each, opening hours and pricing. A hall goes live once it has at least one setup." />
+      <StepHead why="halls" title="Halls and spaces" sub="Add each space clients can book. For every hall: photos (the first three appear in the client carousel), the setups it offers with their capacity and a photo of each, its size, opening hours and pricing. A hall goes live once it has at least one setup." />
+      <ImportBox
+        catalog={catalog}
+        reload={reload}
+        website={website}
+        what="your halls, their capacities, sizes and photos"
+        instruction="Create or update our halls and event spaces from this. For each: name, description, size in m², capacity per setup (theatre, classroom, banquet, cocktail… as stated), features, and photos of that hall from the 'Images found' list. Use prices only if stated. Ask about anything unclear."
+      />
+      <label className="flex items-center gap-2 text-sm mb-3">
+        <input type="checkbox" checked={multi} onChange={(e) => setMulti(e.target.checked)} /> Our halls are at more than one location (several hotels or venues)
+      </label>
+      {multi && (
+        <div className="mb-6">
+          <h2 className="font-display text-xl mb-2">Locations</h2>
+          <List
+            add={() => setLocEdit({ id: newId('loc'), tenantId: catalog.tenant.id, name: {}, description: {}, images: [], sort: catalog.locations.length, active: true })}
+            rows={catalog.locations.map((l) => ({ key: l.id, title: tx(l.name, 'en'), sub: [l.address, l.city].filter(Boolean).join(', ') + ` · ${catalog.spaces.filter((s) => s.locationId === l.id).length} halls`, onClick: () => setLocEdit(l) }))}
+          />
+          {locEdit !== null && <Editor catalog={catalog} kind="location" initial={locEdit} onClose={async () => { setLocEdit(null); await reload() }} />}
+        </div>
+      )}
+      <h2 className="font-display text-xl mb-2">Halls</h2>
       <List
         add={() => setEdit(blank())}
         rows={catalog.spaces.map((s) => ({
           key: s.id,
           img: s.images[0] ?? '',
           title: tx(s.name, 'en'),
-          sub: s.setups.length ? s.setups.map((x) => `${tx(catalog.setupStyles.find((y) => y.id === x.setupStyleId)?.name ?? {}, 'en')} ${x.capacity}`).join(' · ') : 'Add setups and capacities',
+          sub: (s.locationId ? `${tx(catalog.locations.find((l) => l.id === s.locationId)?.name ?? {}, 'en')} · ` : '') + (s.setups.length ? s.setups.map((x) => `${tx(catalog.setupStyles.find((y) => y.id === x.setupStyleId)?.name ?? {}, 'en')} ${x.capacity}`).join(' · ') : 'Add setups and capacities'),
           badge: s.active ? undefined : 'draft',
           onClick: () => setEdit(s),
         }))}
@@ -431,57 +666,19 @@ function HallsStep({ catalog, reload, onNext, onBack }: { catalog: Catalog; relo
 
 // ─────────────────────────────── 5. Food & drinks ───────────────────────────────
 
-function FnbStep({ catalog, reload, onNext, onBack }: { catalog: Catalog; reload: () => Promise<void>; onNext: () => void; onBack: () => void }) {
-  const { tenant } = useSession()
+function FnbStep({ catalog, reload, onNext, onBack, website }: { catalog: Catalog; reload: () => Promise<void>; onNext: () => void; onBack: () => void; website?: string }) {
   const [edit, setEdit] = useState<{ kind: string; value: unknown } | null>(null)
-  const [reading, setReading] = useState(false)
-  const [proposal, setProposal] = useState<Msg | null>(null)
-  const [keep, setKeep] = useState<Set<number>>(new Set())
-  const [err, setErr] = useState<string | null>(null)
   const count = catalog.fnbItems.length + catalog.presetMenus.length
-
-  const importMenu = async (files: FileList | null) => {
-    if (!files?.length || !tenant) return
-    setErr(null)
-    setReading(true)
-    try {
-      const attachments = await Promise.all([...files].slice(0, 6).map(toAttachment))
-      const r = await fn<{ messageId: number; reply: string; questions: string[]; patch: CatalogPatch | null; preview: Msg['preview'] }>('staff', 'setup/turn', {
-        body: { tenantId: tenant.id, message: 'Add this menu to our catalog. Create categories as they appear on the menu, with every item and its price. Ask about anything unclear.', attachments },
-      })
-      if (!r.patch) setErr(r.reply || "I couldn't read a menu from that file.")
-      setProposal({ id: r.messageId, role: 'assistant', content: [r.reply, ...r.questions.map((q) => `• ${q}`)].join('\n'), patch: r.patch, patch_status: r.patch ? 'proposed' : null, preview: r.preview })
-      if (r.patch) setKeep(new Set(r.patch.ops.map((_, i) => i).filter((i) => !r.preview?.errors.some((e) => e.index === i))))
-    } catch (e) {
-      setErr((e as Error).message)
-    } finally {
-      setReading(false)
-    }
-  }
-  const decide = async (apply: boolean) => {
-    if (!tenant || !proposal?.id) return
-    await fn('staff', `setup/${apply ? 'apply' : 'dismiss'}`, { body: { tenantId: tenant.id, messageId: proposal.id, keep: apply ? [...keep] : undefined } })
-    setProposal({ ...proposal, patch_status: apply ? 'applied' : 'dismissed' })
-    await reload()
-  }
-
   return (
     <div>
-      <StepHead title="Food and drinks" sub="Create the categories you offer (for example Coffee breaks, Lunch, Drinks) and add items or set menus to each. You can upload a menu (a PDF or a photo) and we'll fill it in for you to check." />
-      <div className="card p-5 mb-5 flex flex-wrap items-center justify-between gap-3 bg-cream/40">
-        <div>
-          <div className="font-medium">Import from a menu</div>
-          <div className="text-sm text-soft">PDF or photo. Nothing is saved until you approve it.</div>
-        </div>
-        <label className="btn btn-ghost cursor-pointer">{reading ? 'Reading the menu…' : 'Upload menu'}<input type="file" accept="image/*,application/pdf" multiple className="hidden" disabled={reading} onChange={(e) => importMenu(e.target.files)} /></label>
-      </div>
-      {err && <p className="text-bad text-sm mb-3">{err}</p>}
-      {proposal?.patch && (
-        <div className="mb-5 space-y-2">
-          <p className="font-display text-lg whitespace-pre-wrap">{proposal.content}</p>
-          <Review m={proposal} keep={keep} setKeep={setKeep} onDecide={decide} busy={reading} />
-        </div>
-      )}
+      <StepHead why="fnb" title="Food and drinks" sub="Create the categories you offer (for example Coffee breaks, Lunch, Drinks) and add items or set menus to each. Upload your banquet menu or point us to the menu page and we fill it in for you to check." />
+      <ImportBox
+        catalog={catalog}
+        reload={reload}
+        website={website}
+        what="your menus, items and prices"
+        instruction="Add this menu to our catalog. Create categories as they appear on the menu, with every item and its price. Set menus per person become menus with their courses. Ask about anything unclear."
+      />
       <FnbTab catalog={catalog} onEdit={setEdit} />
       {edit && <Editor catalog={catalog} kind={edit.kind} initial={edit.value} onClose={async () => { setEdit(null); await reload() }} />}
       <Nav onBack={onBack} onNext={onNext} disabled={count === 0} hint={count ? `${count} items and menus` : 'Add at least one item or menu'} />
@@ -491,25 +688,35 @@ function FnbStep({ catalog, reload, onNext, onBack }: { catalog: Catalog; reload
 
 // ─────────────────────────────── 6. Extras & rooms ───────────────────────────────
 
-function ExtrasStep({ catalog, reload, onNext, onBack }: { catalog: Catalog; reload: () => Promise<void>; onNext: () => void; onBack: () => void }) {
+function ExtrasStep({ catalog, reload, onNext, onBack, website }: { catalog: Catalog; reload: () => Promise<void>; onNext: () => void; onBack: () => void; website?: string }) {
   const [edit, setEdit] = useState<{ kind: string; value: unknown } | null>(null)
   const tid = catalog.tenant.id
   const vat = catalog.tenant.vat
+  const n = (l: Record<string, string | undefined>) => tx(l, 'en')
   return (
     <div>
-      <StepHead title="Extras and rooms" sub="Equipment and services clients can add (projector, DJ, extra tables…), and group room rates if you're a hotel. Both are optional; you can skip this step." />
-      <h2 className="font-display text-xl mb-2">Extras</h2>
+      <StepHead why="extras" title="Services, packages and rooms" sub="Everything clients can add beyond the hall and catering: equipment, entertainment, decor, staff. Packages sell several things at one price. Room rates are for hotels. All optional; you can skip this step." />
+      <ImportBox
+        catalog={catalog}
+        reload={reload}
+        website={website}
+        what="your services, packages and room rates"
+        instruction="Add the services, equipment and packages this describes. Group services into service categories the way the venue presents them (e.g. AV & equipment, Entertainment, Decor). Packages: include what they contain, priced per person or per event as stated. Add group room rates if listed. Ask about anything unclear."
+      />
+      <h2 className="font-display text-xl mb-2">Services</h2>
+      <ServicesTab catalog={catalog} onEdit={setEdit} />
+      <h2 className="font-display text-xl mt-8 mb-2">Packages</h2>
       <List
-        add={() => setEdit({ kind: 'extra', value: { id: newId('extra'), tenantId: tid, name: {}, price: { amount: 0, vatRate: vat.standard, includesVat: true }, unit: 'event', maxQty: 1, options: [], spaceIds: [], complimentaryInSpaceIds: [], sort: catalog.extras.length } })}
-        rows={catalog.extras.map((x) => ({ key: x.id, title: tx(x.name, 'en'), sub: x.complimentaryInSpaceIds.length ? 'Included in some halls' : '', onClick: () => setEdit({ kind: 'extra', value: x }) }))}
+        add={() => setEdit({ kind: 'package', value: { id: newId('pkg'), tenantId: tid, name: {}, description: {}, pricing: 'per_person', price: { amount: 0, vatRate: vat.standard, includesVat: true }, spaceIds: [], includesSpaceRent: true, waivesMinDrinkSpend: false, menuIds: [], items: [], extraIds: [], sort: catalog.packages.length, active: true } })}
+        rows={catalog.packages.map((p) => ({ key: p.id, title: n(p.name), sub: n(p.description), onClick: () => setEdit({ kind: 'package', value: p }) }))}
       />
       <h2 className="font-display text-xl mt-8 mb-2">Rooms</h2>
       <List
         add={() => setEdit({ kind: 'room', value: { id: newId('room'), tenantId: tid, name: {}, amenities: {}, images: [], priceSingle: { amount: 0, vatRate: vat.accommodation, includesVat: false }, priceDouble: { amount: 0, vatRate: vat.accommodation, includesVat: false }, sort: catalog.roomTypes.length } })}
-        rows={catalog.roomTypes.map((r) => ({ key: r.id, img: r.images[0] ?? '', title: tx(r.name, 'en'), sub: tx(r.amenities, 'en'), onClick: () => setEdit({ kind: 'room', value: r }) }))}
+        rows={catalog.roomTypes.map((r) => ({ key: r.id, img: r.images[0] ?? '', title: n(r.name), sub: n(r.amenities), onClick: () => setEdit({ kind: 'room', value: r }) }))}
       />
       {edit && <Editor catalog={catalog} kind={edit.kind} initial={edit.value} onClose={async () => { setEdit(null); await reload() }} />}
-      <Nav onBack={onBack} onNext={onNext} nextLabel={catalog.extras.length + catalog.roomTypes.length ? 'Continue' : 'Skip for now'} />
+      <Nav onBack={onBack} onNext={onNext} nextLabel={catalog.extras.length + catalog.roomTypes.length + catalog.packages.length ? 'Continue' : 'Skip for now'} />
     </div>
   )
 }
@@ -545,7 +752,7 @@ function TermsStep({ catalog, onSaved, onBack }: { catalog: Catalog; onSaved: ()
   }
   return (
     <div>
-      <StepHead title="Terms" sub="The conditions printed on every offer: deposit, cancellation, deadlines. We've drafted a starting point; adjust it to how you work." />
+      <StepHead why="terms" title="Terms" sub="The conditions printed on every offer: deposit, cancellation, deadlines. We've drafted a starting point; adjust it to how you work." />
       {multiple ? (
         <p className="card p-5 text-sm">You have {catalog.policies.length} sets of terms for different event types. Edit them in Catalog → Terms.</p>
       ) : (
@@ -560,7 +767,99 @@ function TermsStep({ catalog, onSaved, onBack }: { catalog: Catalog; onSaved: ()
   )
 }
 
-// ─────────────────────────────── 8. Go live ───────────────────────────────
+// ─────────────────────────────── 8. House rules ───────────────────────────────
+
+const RULE_STARTERS = [
+  'Music and service end at 23:00 from Sunday to Thursday.',
+  '€100 per hour for every hour after midnight.',
+  'Weddings need a 30% deposit when the offer is accepted.',
+  'Minimum food and drinks spend of €1,500 on Saturdays.',
+  'No events can be booked less than 7 days ahead.',
+]
+
+function RulesStep({ catalog, reload, onNext, onBack }: { catalog: Catalog; reload: () => Promise<void>; onNext: () => void; onBack: () => void }) {
+  const { tenant } = useSession()
+  const [text, setText] = useState('')
+  const [files, setFiles] = useState<Attachment[]>([])
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const [last, setLast] = useState<{ reply: string; questions: string[]; skipped: { text: string; reason: string }[] } | null>(null)
+  const drafts = catalog.rules.filter((r) => r.status === 'draft')
+  const active = catalog.rules.filter((r) => r.status === 'active')
+  const errors = useMemo(() => new Set(checkRules(catalog, drafts.map((d) => ({ ...d, status: 'active' as const }))).filter((p) => p.severity === 'error').map((p) => p.ruleId)), [catalog, drafts])
+
+  const parse = async () => {
+    if (!tenant) return
+    setBusy(true)
+    setErr(null)
+    try {
+      const r = await fn<{ reply: string; questions: string[]; skipped: { text: string; reason: string }[] }>('staff', 'rules/parse', { body: { tenantId: tenant.id, text, attachments: files } })
+      setLast(r)
+      setText('')
+      setFiles([])
+      await reload()
+    } catch (e) {
+      setErr((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const status = async (ids: string[], s: 'active' | null) => {
+    for (const id of ids) {
+      const { error } = s ? await table('rules').update({ status: s }).eq('id', id) : await table('rules').delete().eq('id', id)
+      if (error) return setErr(error.message)
+    }
+    await reload()
+  }
+
+  return (
+    <div>
+      <StepHead why="rules" title="House rules" sub="The things your sales team always checks: late fees, minimum spends, when you can't host, what is mandatory, what you recommend. Write them in your own words or upload your terms and conditions." />
+      <div className="card p-5">
+        <textarea className="field min-h-[120px]" placeholder={'For example:\n' + RULE_STARTERS.slice(0, 3).join('\n')} value={text} onChange={(e) => setText(e.target.value)} />
+        <div className="flex flex-wrap gap-2 mt-3">
+          {RULE_STARTERS.map((x) => <button key={x} className="chip !text-xs" onClick={() => setText((t) => (t ? `${t}\n${x}` : x))}>{x}</button>)}
+        </div>
+        {files.length > 0 && <div className="flex flex-wrap gap-2 mt-3 text-sm">{files.map((f, i) => <span key={i} className="chip">{f.name ?? f.kind}<button className="ml-1 text-mute" onClick={() => setFiles(files.filter((_, j) => j !== i))}>✕</button></span>)}</div>}
+        <div className="flex items-center justify-between mt-4 gap-3">
+          <label className="text-sm text-accent cursor-pointer">+ Upload your T&amp;Cs or a past offer<input type="file" multiple accept="image/*,application/pdf,.txt,.md" className="hidden" onChange={async (e) => { const fs = [...(e.target.files ?? [])].slice(0, 6); setFiles([...files, ...(await Promise.all(fs.map(toAttachment)))]); e.target.value = '' }} /></label>
+          <button className="btn btn-primary" disabled={busy || (!text.trim() && !files.length)} onClick={parse}>{busy ? 'Reading…' : 'Turn into rules'}</button>
+        </div>
+        {last && (
+          <div className="mt-4 rounded-xl bg-cream/60 p-4 text-sm space-y-2">
+            {last.reply && <p>{last.reply}</p>}
+            {last.questions.length > 0 && <ul className="list-disc pl-5">{last.questions.map((q, i) => <li key={i}>{q}</li>)}</ul>}
+            {last.skipped.length > 0 && <ul className="list-disc pl-5 text-soft">{last.skipped.map((s, i) => <li key={i}>“{s.text}”: {s.reason}</li>)}</ul>}
+          </div>
+        )}
+      </div>
+      {err && <p className="text-bad text-sm mt-3">{err}</p>}
+
+      {drafts.length > 0 && (
+        <div className="mt-6">
+          <div className="flex items-end justify-between mb-3">
+            <h2 className="font-display text-xl">Check these ({drafts.length})</h2>
+            {drafts.length > 1 && <button className="btn btn-primary !py-1.5" onClick={() => status(drafts.filter((d) => !errors.has(d.id)).map((d) => d.id), 'active')}>Approve all</button>}
+          </div>
+          <div className="space-y-3">
+            {drafts.map((r) => (
+              <RuleCard key={r.id} c={catalog} r={r} actions={
+                <>
+                  <button className="text-bad text-sm" onClick={() => status([r.id], null)}>Discard</button>
+                  <button className="btn btn-primary !py-1.5" disabled={errors.has(r.id)} onClick={() => status([r.id], 'active')}>Approve</button>
+                </>
+              } />
+            ))}
+          </div>
+        </div>
+      )}
+      {active.length > 0 && <p className="text-sm text-ok mt-4">{active.length} rule{active.length > 1 ? 's' : ''} active. Edit, pause or test them any time under Rules &amp; memory.</p>}
+      <Nav onBack={onBack} onNext={onNext} nextLabel={active.length ? 'Continue' : 'Skip for now'} hint={drafts.length ? `${drafts.length} waiting for your check` : undefined} />
+    </div>
+  )
+}
+
+// ─────────────────────────────── 9. Go live ───────────────────────────────
 
 function LiveStep({ catalog, row, percent, canGoLive, onDone, onBack }: { catalog: Catalog; row: Row; percent: number; canGoLive: boolean; onDone: () => void; onBack: () => void }) {
   const [busy, setBusy] = useState(false)
@@ -570,6 +869,8 @@ function LiveStep({ catalog, row, percent, canGoLive, onDone, onBack }: { catalo
     if (!row.legal?.legalName) m.push('Legal company name (Business details)')
     if (!row.events_email) m.push('Events email (Your venue)')
     if (catalog.spaces.some((s) => !s.images.length)) m.push('Photos for every hall')
+    if (catalog.spaces.some((s) => s.active && !s.areaSqm)) m.push('Size (m²) for every hall')
+    if (catalog.rules.some((r) => r.status === 'draft')) m.push('House rules waiting for your check')
     return m
   }, [row, catalog])
   const test = async () => {
@@ -584,7 +885,7 @@ function LiveStep({ catalog, row, percent, canGoLive, onDone, onBack }: { catalo
   }
   return (
     <div>
-      <StepHead title="Go live" sub="Try your booking flow as a client would, then publish your link. Clients can't start requests until you go live; test runs never send emails." />
+      <StepHead why="live" title="Go live" sub="Try your booking flow as a client would, then publish your link. Clients can't start requests until you go live; test runs never send emails." />
       <div className="grid lg:grid-cols-2 gap-6">
         <div className="card p-6 space-y-4">
           <div className="flex justify-between items-baseline"><span className="font-display text-xl">Setup</span><span className="text-soft">{percent}%</span></div>

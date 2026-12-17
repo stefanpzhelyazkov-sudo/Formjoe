@@ -249,7 +249,7 @@ function blankRule(c: Catalog): Rule {
   return { id: newId('rule'), tenantId: c.tenant.id, title: {}, statement: {}, scope: emptyScope(), effect: { type: 'terms' }, status: 'draft', source: { kind: 'typed' }, sort: c.rules.length }
 }
 
-function RuleCard({ c, r, problems, actions }: { c: Catalog; r: Rule; problems?: RuleProblem[]; actions?: React.ReactNode }) {
+export function RuleCard({ c, r, problems, actions }: { c: Catalog; r: Rule; problems?: RuleProblem[]; actions?: React.ReactNode }) {
   return (
     <div className="card p-4">
       <div className="flex items-start justify-between gap-4">
