@@ -378,6 +378,67 @@ export interface Policy {
   depositPercent?: number
 }
 
+// ─────────────────────────────── Rules & memory ───────────────────────────────
+
+/**
+ * A venue rule, written by staff in their own words and structured by the AI.
+ * Only `active` rules affect offers. The engine evaluates them deterministically;
+ * the AI never decides whether a rule applies.
+ */
+export interface Rule {
+  id: Id
+  tenantId: Id
+  /** Short name staff see in lists, e.g. "Late-night surcharge". */
+  title: Localized
+  /**
+   * The rule in plain language. Clients see it for availability, requirements,
+   * suggestions and terms; for guidance it is an internal instruction to the AI.
+   */
+  statement: Localized
+  scope: RuleScope
+  effect: RuleEffect
+  status: 'draft' | 'active' | 'paused'
+  /** Where it came from: the words staff typed or the document it was read from. */
+  source?: { kind: 'typed' | 'document' | 'guided'; text?: string; name?: string }
+  sort: number
+}
+
+/** When a rule applies. Empty lists and missing values mean "no restriction". */
+export interface RuleScope {
+  locationIds: Id[]
+  spaceIds: Id[]
+  eventTypeIds: Id[]
+  weekdays: Weekday[]
+  dateFrom?: string // YYYY-MM-DD inclusive
+  dateTo?: string // YYYY-MM-DD inclusive
+  minGuests?: number
+  maxGuests?: number
+  /** The event ends after this time ("23:00"; an end past midnight counts as later). */
+  endsAfter?: string
+  /** The event starts before this time ("08:00"). */
+  startsBefore?: string
+}
+
+export type RuleEffect =
+  // Pricing (lines in the fees section; negative values are discounts)
+  | { type: 'surcharge'; basis: 'event' | 'person' | 'hour' | 'hour_after'; amount: Price }
+  | { type: 'percent'; target: 'space' | 'fnb' | 'total'; value: number }
+  | { type: 'min_spend'; target: 'fnb' | 'total'; amount: Price }
+  // Availability (the booking can't be submitted)
+  | { type: 'block' }
+  | { type: 'lead_time'; days: number }
+  | { type: 'latest_end'; time: string }
+  // Requirements
+  | { type: 'require_extra'; extraId: Id; perGuests?: number }
+  | { type: 'require_fnb'; categoryId: Id }
+  // Recommendations shown to the client
+  | { type: 'suggest'; extraIds: Id[]; menuIds: Id[]; packageIds: Id[] }
+  // Text
+  | { type: 'terms' }
+  | { type: 'guidance' }
+
+export type RuleKind = 'pricing' | 'availability' | 'requirement' | 'upsell' | 'terms' | 'guidance'
+
 // ─────────────────────────────── Catalog bundle ───────────────────────────────
 
 /** Everything the AI and the pricing engine need about one tenant. */
@@ -397,4 +458,6 @@ export interface Catalog {
   policies: Policy[]
   rateSeasons: RateSeason[]
   blackouts: Blackout[]
+  /** Active rules only for clients; staff also see drafts and paused rules. */
+  rules: Rule[]
 }

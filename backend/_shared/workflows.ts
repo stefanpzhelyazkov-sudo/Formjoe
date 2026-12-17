@@ -8,7 +8,7 @@
  *  - Edits after confirmation create a new offer version and re-send the sheets,
  *    marked as an update.
  */
-import { canSubmit, type FlowState } from './domain/flow.ts'
+import { canSubmit, selectionOf, type FlowState } from './domain/flow.ts'
 import { renderKitchenSheet, renderOffer, renderOpsSheet, type DocContext } from './domain/documents.ts'
 import { tx } from './domain/i18n.ts'
 import { priceSelection, type OfferLine, type Totals } from './domain/pricing.ts'
@@ -58,7 +58,7 @@ export async function submitInquiry(catalog: Catalog, inq: Row, clientNote?: str
   if (inq.status === 'submitted' || inq.status === 'confirmed') throw new HttpError(409, 'Already submitted.', 'already_submitted')
   const check = canSubmit(catalog, flow)
   if (!check.ok) throw new HttpError(422, `Cannot submit yet: ${check.reasons.join(', ')}`, 'not_ready')
-  const offer = priceSelection(catalog, flow.selection)
+  const offer = priceSelection(catalog, selectionOf(flow))
   const next: FlowState = { ...flow, step: 'submitted', brief: flow.brief && clientNote ? { ...flow.brief, notes: [flow.brief.notes, clientNote].filter(Boolean).join('\n') } : flow.brief }
   const saved = await saveFlow(inq, next, { status: 'submitted', submitted_at: new Date().toISOString() })
   const row = await insertOffer(saved, offer, catalog)
@@ -143,7 +143,7 @@ export async function setStatus(inquiryId: string, action: 'confirm' | 'decline'
 /** Staff edited a confirmed event: new version, sheets re-sent as an update. */
 export async function reissueConfirmed(catalog: Catalog, inq: Row) {
   const flow = inq.flow as FlowState
-  const offer = priceSelection(catalog, flow.selection)
+  const offer = priceSelection(catalog, selectionOf(flow))
   const row = await insertOffer(inq, offer, catalog, 'staff')
   if (inq.status === 'confirmed') await sendSheets(catalog, inq, row, true)
   return row

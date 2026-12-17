@@ -7,6 +7,7 @@
  * The same code runs in the browser (optimistic UI) and in the edge function.
  */
 import { L, tx } from './i18n.ts'
+import { availabilityIssues } from './rules.ts'
 import { blackoutFor, durationHours, packagesFor, priceSelection, type Selection } from './pricing.ts'
 import type { Catalog, Cents, Id, Locale, Localized, Space } from './types.ts'
 
@@ -196,7 +197,10 @@ export function matchSpaces(catalog: Catalog, sel: Selection, brief?: Brief): Sp
       problems.push(closed.reason && Object.keys(closed.reason).length ? closed.reason : L('Not available on this date', 'Не е налична на тази дата'))
       score -= 40
     }
-    const available = hoursOk && !closed
+    const ruled = availabilityIssues(catalog, { date: sel.date, startTime: sel.startTime, endTime: sel.endTime, guests: sel.guests, spaceId: space.id, eventTypeId: brief?.eventTypeId, today: sel.today })
+    for (const r of ruled) problems.push(r.message)
+    if (ruled.length) score -= 40
+    const available = hoursOk && !closed && !ruled.length
 
     const location = space.locationId ? catalog.locations?.find((l) => l.id === space.locationId) : undefined
     if (brief?.locationId) {
@@ -516,9 +520,14 @@ export function reduce(catalog: Catalog, state: FlowState, action: FlowAction): 
   }
 }
 
+/** The selection as the engine prices it: plus the event type from the brief and today's date. */
+export function selectionOf(state: FlowState, today = new Date().toISOString().slice(0, 10)): Selection {
+  return { ...state.selection, eventTypeId: state.brief?.eventTypeId, today: state.selection.today ?? today }
+}
+
 /** Price the current state; `blocking` = issues that prevent submitting. */
 export function quote(catalog: Catalog, state: FlowState) {
-  const offer = priceSelection(catalog, state.selection)
+  const offer = priceSelection(catalog, selectionOf(state))
   return { ...offer, blocking: offer.issues }
 }
 

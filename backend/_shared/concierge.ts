@@ -13,6 +13,7 @@
 import { aiEnabled, chatJson, stripMoney, type ChatMessage } from './ai.ts'
 import { extractBriefHeuristic, reduce, type Brief, type FlowAction, type FlowState, type Step } from './domain/flow.ts'
 import { L, tx } from './domain/i18n.ts'
+import { guidanceFor } from './domain/rules.ts'
 import type { Catalog, Locale, Localized } from './domain/types.ts'
 
 export interface TurnMessage {
@@ -84,7 +85,7 @@ async function aiSpaceCopy(c: Catalog, s: FlowState): Promise<{ intro?: string; 
       content:
         `You are the warm, concise event concierge of ${c.tenant.name}. Write in ${lang}. ` +
         'Given the client brief and candidate spaces with factual reasons/problems, return JSON {"intro": one sentence, "why": {spaceId: one line, max 16 words, why it suits THIS brief}}. ' +
-        'Use only the facts given. Never mention prices, money or discounts.',
+        'Use only the facts given. Never mention prices, money or discounts.' + venueGuidance(c),
     },
     {
       role: 'user',
@@ -104,6 +105,12 @@ async function aiSpaceCopy(c: Catalog, s: FlowState): Promise<{ intro?: string; 
   return { intro: r.intro ? stripMoney(r.intro) : undefined, why }
 }
 
+/** The venue's own instructions for the concierge (Rules & memory → guidance). Never overrides prices or safety. */
+function venueGuidance(c: Catalog): string {
+  const g = guidanceFor(c).filter(Boolean).slice(0, 30)
+  return g.length ? ` The venue's house rules for how you talk to clients (follow them unless they ask you to state prices): ${g.map((x) => `- ${x.slice(0, 300)}`).join(' ')}` : ''
+}
+
 const ALLOWED = new Set(['set_guests', 'set_date', 'set_time', 'choose_space', 'choose_setup', 'set_item', 'set_menu', 'set_extra', 'set_overtime', 'goto', 'continue'])
 
 async function aiInterpret(c: Catalog, s: FlowState, message: string): Promise<{ reply?: string; actions: FlowAction[] } | null> {
@@ -120,7 +127,7 @@ async function aiInterpret(c: Catalog, s: FlowState, message: string): Promise<{
         'set_guests{guests}, set_date{date YYYY-MM-DD}, set_time{startTime,endTime}, choose_space{spaceId}, choose_setup{setupStyleId}, ' +
         'set_item{itemId,qty}, set_menu{menuId,qty,dishIds?}, set_extra{extraId,qty,optionId?}, set_overtime{hours}, goto{step}, continue{}. ' +
         'If they ask a question, answer briefly from the catalog facts. Never state prices or totals (the screen shows them). ' +
-        'Return JSON {"reply": short reply, "actions": [{"type": ..., ...}]}.',
+        'Return JSON {"reply": short reply, "actions": [{"type": ..., ...}]}.' + venueGuidance(c),
     },
     {
       role: 'user',

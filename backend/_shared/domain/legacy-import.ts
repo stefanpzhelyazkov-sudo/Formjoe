@@ -437,7 +437,7 @@ export function importLegacyConfig(
   }
 
   return {
-    catalog: { tenant, locations: [], spaces, setupStyles, eventTypes, fnbCategories, fnbItems, presetMenus, serviceCategories: [], extras, packages: [], roomTypes, policies, rateSeasons: [], blackouts: [] },
+    catalog: { tenant, locations: [], spaces, setupStyles, eventTypes, fnbCategories, fnbItems, presetMenus, serviceCategories: [], extras, packages: [], roomTypes, policies, rateSeasons: [], blackouts: [], rules: [] },
     warnings,
   }
 }

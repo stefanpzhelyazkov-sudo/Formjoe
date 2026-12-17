@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { reduce, type FlowAction, type FlowState, type Step } from '@domain/flow.ts'
+import { reduce, selectionOf, type FlowAction, type FlowState, type Step } from '@domain/flow.ts'
 import { priceSelection, type OfferLine, type Totals } from '@domain/pricing.ts'
 import type { Catalog, Locale, Localized } from '@domain/types.ts'
 import { tx } from '@domain/i18n.ts'
@@ -127,7 +127,7 @@ export function ClientFlow() {
       if (payload.action) {
         const r = reduce(data.catalog, data.flow, payload.action)
         if (r.error) return setError(r.error)
-        const q = priceSelection(data.catalog, r.state.selection)
+        const q = priceSelection(data.catalog, selectionOf(r.state))
         setData({ ...data, flow: r.state, quote: { lines: q.lines, totals: q.totals, issues: q.issues } })
       } else if (payload.message) {
         setData({ ...data, messages: [...data.messages, { role: 'client', content: payload.message }] })

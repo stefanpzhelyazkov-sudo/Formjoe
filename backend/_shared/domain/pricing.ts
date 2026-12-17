@@ -13,6 +13,7 @@
  *
  * The AI never calls anything but this function to talk about money.
  */
+import { availabilityIssues, hoursAfter, requiredExtras, rulesFor, type RuleContext } from './rules.ts'
 import type { Blackout, Catalog, Cents, Id, Localized, Package, Price, RateSeason, Space, Weekday } from './types.ts'
 
 // ─────────────────────────────── Input ───────────────────────────────
@@ -26,6 +27,10 @@ export interface Selection {
   setupStyleId?: Id
   /** A package sold at one price; its components are listed at zero. */
   packageId?: Id
+  /** The event type from the brief; venue rules can depend on it. */
+  eventTypeId?: Id
+  /** Today in the venue timezone (YYYY-MM-DD), for lead-time rules. */
+  today?: string
   overtimeHours?: number
   addOnSpaceIds?: Id[]
   items?: { itemId: Id; qty: number }[]
@@ -80,6 +85,8 @@ export interface Issue {
     | 'date_unavailable'
     | 'package_not_available'
     | 'package_guests'
+    | 'rule_unavailable'
+    | 'rule_required'
   ref?: string
   message: string
 }
@@ -203,6 +210,9 @@ export function priceSelection(catalog: Catalog, sel: Selection): PricedOffer {
   const weekday = weekdayOf(sel.date)
   const space = sel.spaceId ? catalog.spaces.find((s) => s.id === sel.spaceId) : undefined
   const L = catalog.tenant.defaultLocale
+
+  const ctx: RuleContext = { date: sel.date, startTime: sel.startTime, endTime: sel.endTime, guests: sel.guests, spaceId: sel.spaceId, eventTypeId: sel.eventTypeId, today: sel.today }
+  for (const a of availabilityIssues(catalog, ctx)) issues.push({ code: 'rule_unavailable', ref: a.rule.id, message: a.message[L] ?? a.message.en ?? '' })
 
   // ── Package ──
   let season: RateSeason | undefined
@@ -363,8 +373,18 @@ export function priceSelection(catalog: Catalog, sel: Selection): PricedOffer {
       lines.push(netLine('space', `${space.id}:min_drinks`, { en: 'Minimum beverage spend top-up', bg: 'Доплащане до минимална консумация на напитки' }, shortfall, minDrinkSpend.vatRate))
   }
 
-  // ── Extras ──
-  for (const x of sel.extras ?? []) {
+  // ── Extras (plus services a venue rule makes mandatory) ──
+  const requiredBy = new Map<Id, Localized>()
+  const chosenExtras = (sel.extras ?? []).map((x) => ({ ...x }))
+  for (const req of requiredExtras(catalog, ctx)) {
+    const extra = catalog.extras.find((e) => e.id === req.extraId)!
+    if (space && extra.spaceIds.length && !extra.spaceIds.includes(space.id)) continue
+    const have = chosenExtras.find((x) => x.extraId === req.extraId)
+    if (have) have.qty = Math.max(have.qty, req.qty)
+    else chosenExtras.push({ extraId: req.extraId, qty: req.qty })
+    requiredBy.set(req.extraId, req.rule.title)
+  }
+  for (const x of chosenExtras) {
     if (x.qty <= 0) continue
     const extra = catalog.extras.find((e) => e.id === x.extraId)
     if (!extra) {
@@ -373,7 +393,7 @@ export function priceSelection(catalog: Catalog, sel: Selection): PricedOffer {
     }
     if (space && extra.spaceIds.length && !extra.spaceIds.includes(space.id))
       issues.push({ code: 'extra_not_in_space', ref: extra.id, message: `${extra.name[L]} is not available in ${space.name[L]}.` })
-    if (x.qty > extra.maxQty) issues.push({ code: 'over_max_qty', ref: extra.id, message: `Maximum ${extra.maxQty} × ${extra.name[L]}.` })
+    if (x.qty > extra.maxQty && !requiredBy.has(extra.id)) issues.push({ code: 'over_max_qty', ref: extra.id, message: `Maximum ${extra.maxQty} × ${extra.name[L]}.` })
     const option = x.optionId ? extra.options.find((o) => o.id === x.optionId) : undefined
     const free = !!space && extra.complimentaryInSpaceIds.includes(space.id)
     const unitPrice = option?.price ?? extra.price
@@ -382,7 +402,7 @@ export function priceSelection(catalog: Catalog, sel: Selection): PricedOffer {
     if (free) lines.push(line('extras', extra.id, name, x.qty, { ...unitPrice, amount: 0 }, { complimentary: true }))
     else {
       if (inPkg) lines.push(line('extras', extra.id, name, 1, { ...unitPrice, amount: 0 }, { complimentary: true, detail: INCLUDED }))
-      if (x.qty - inPkg > 0) lines.push(line('extras', extra.id, name, x.qty - inPkg, unitPrice))
+      if (x.qty - inPkg > 0) lines.push(line('extras', extra.id, name, x.qty - inPkg, unitPrice, requiredBy.has(extra.id) ? { detail: requiredBy.get(extra.id) } : {}))
     }
   }
 
@@ -410,6 +430,38 @@ export function priceSelection(catalog: Catalog, sel: Selection): PricedOffer {
     const fee = (fnbNet * space.serviceFeePercent) / 100
     if (fee > 0)
       lines.push(netLine('fees', 'service_fee', { en: `Service fee (${space.serviceFeePercent}%)`, bg: `Такса обслужване (${space.serviceFeePercent}%)` }, fee, catalog.tenant.vat.standard))
+  }
+
+  // ── Venue rules: required F&B, then pricing (after everything else, so nothing compounds) ──
+  for (const r of rulesFor(catalog, ctx, ['requirement'])) {
+    if (r.effect.type !== 'require_fnb') continue
+    const cat = r.effect.categoryId
+    if (!lines.some((l) => l.section === 'fnb' && l.group === cat)) issues.push({ code: 'rule_required', ref: r.id, message: r.statement[L] ?? r.statement.en ?? '' })
+  }
+  const baseLines = [...lines]
+  const netByRate = (pick: (l: OfferLine) => boolean) => {
+    const m = new Map<number, number>()
+    for (const l of baseLines) if (pick(l) && l.net) m.set(l.vatRate, (m.get(l.vatRate) ?? 0) + l.net)
+    return m
+  }
+  const ruleHours = hours + (sel.overtimeHours ?? 0)
+  for (const r of rulesFor(catalog, ctx, ['pricing'])) {
+    const e = r.effect
+    const ref = `rule:${r.id}`
+    if (e.type === 'surcharge') {
+      const qty = e.basis === 'person' ? sel.guests : e.basis === 'hour' ? Math.ceil(ruleHours - 1e-9) : e.basis === 'hour_after' ? hoursAfter(sel.startTime, sel.endTime, r.scope.endsAfter ?? '23:59') + (sel.overtimeHours ?? 0) : 1
+      if (qty > 0) lines.push(line('fees', ref, r.title, qty, e.amount, { detail: r.statement }))
+    } else if (e.type === 'percent') {
+      const pick = e.target === 'space' ? (l: OfferLine) => l.section === 'space' && !l.ref.endsWith(':min_drinks') : e.target === 'fnb' ? (l: OfferLine) => l.section === 'fnb' : () => true
+      for (const [rate, net] of netByRate(pick)) {
+        const amount = (net * e.value) / 100
+        if (Math.round(amount) !== 0) lines.push(netLine('fees', `${ref}:${rate}`, label(r.title, ` (${e.value > 0 ? '+' : ''}${e.value}%)`), amount, rate, { detail: r.statement }))
+      }
+    } else if (e.type === 'min_spend') {
+      const minNet = e.amount.includesVat ? Math.round(e.amount.amount / (1 + e.amount.vatRate / 100)) : e.amount.amount
+      const have = [...netByRate(e.target === 'fnb' ? (l) => l.section === 'fnb' : () => true).values()].reduce((a, b) => a + b, 0)
+      if (minNet - have > 0) lines.push(netLine('fees', ref, r.title, minNet - have, e.amount.vatRate, { detail: r.statement }))
+    }
   }
 
   return { lines, totals: totalsOf(lines), issues, meta: { hours, weekday, minDrinkSpend: pkg?.waivesMinDrinkSpend ? undefined : minDrinkSpend?.amount, drinksNet, seasonId: season?.id, packageId: pkg?.id } }

@@ -8,6 +8,7 @@ import type {
   Location,
   Package,
   RateSeason,
+  Rule,
   ServiceCategory,
   EventType,
   Extra,
@@ -41,6 +42,7 @@ export const CATALOG_TABLES = [
   'packages',
   'rate_seasons',
   'blackouts',
+  'rules',
 ] as const
 export type CatalogTable = (typeof CATALOG_TABLES)[number]
 
@@ -147,6 +149,7 @@ export function catalogFromRows(tenantRow: Row, rows: Record<CatalogTable, Row[]
         adjust: r.adjust,
         sort: r.sort ?? 0,
       })),
+    rules: rowsOf('rules').sort(bySort).map(ruleFromRow),
     blackouts: rowsOf('blackouts').map((r): Blackout => ({ id: r.id, tenantId: r.tenant_id, from: r.date_from, to: r.date_to, spaceIds: r.space_ids ?? [], reason: u(r.reason) })),
     spaces: spaces.sort((a, b) => a.sort - b.sort),
     setupStyles: rows.setup_styles.map((r): SetupStyle => ({ id: r.id, key: r.key, name: r.name })),
@@ -441,4 +444,28 @@ export const blackoutToRow = (b: Blackout): Row => ({
   date_to: b.to,
   space_ids: b.spaceIds,
   reason: b.reason ?? null,
+})
+
+export const ruleFromRow = (r: Row): Rule => ({
+  id: r.id,
+  tenantId: r.tenant_id,
+  title: r.title ?? {},
+  statement: r.statement ?? {},
+  scope: { locationIds: [], spaceIds: [], eventTypeIds: [], weekdays: [], ...(r.scope ?? {}) },
+  effect: r.effect,
+  status: r.status ?? 'draft',
+  source: u(r.source),
+  sort: r.sort ?? 0,
+})
+
+export const ruleToRow = (r: Rule): Row => ({
+  id: r.id,
+  tenant_id: r.tenantId,
+  title: r.title,
+  statement: r.statement,
+  scope: r.scope,
+  effect: r.effect,
+  status: r.status,
+  source: r.source ?? null,
+  sort: r.sort,
 })

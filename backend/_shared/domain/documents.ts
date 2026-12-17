@@ -4,6 +4,7 @@
  * from the same immutable offer lines, they can never diverge.
  * Output is self-contained, email-safe HTML (inline styles, tables).
  */
+import { termsFor } from './rules.ts'
 import { tx } from './i18n.ts'
 import type { OfferLine, Totals } from './pricing.ts'
 import type { Catalog, Locale, Localized } from './types.ts'
@@ -124,7 +125,14 @@ export function renderOffer(ctx: DocContext): string {
   }
   body += `<tr><td style="padding:10px 0;font-size:18px;font-family:Georgia,serif">${esc(l(T.grand))}</td><td style="text-align:right;font-size:18px;font-family:Georgia,serif">${m(totals.gross)}</td></tr></table>`
   const policy = catalog.policies.find((p) => p.eventTypeIds.includes(ctx.inquiry.eventTypeId ?? '')) ?? (catalog.policies.length === 1 ? catalog.policies[0] : undefined)
-  if (policy) body += `<h2 style="font-family:Georgia,serif;font-weight:normal;font-size:16px;margin:26px 0 6px">${esc(l(T.policy))}</h2><div style="font-size:12px;color:#6b6259;line-height:1.55">${tx(policy.body, locale)}</div>`
+  const i = ctx.inquiry
+  const ruleTerms = termsFor(catalog, { date: i.date, startTime: i.startTime, endTime: i.endTime, guests: i.guests, spaceId: i.spaceId, eventTypeId: i.eventTypeId })
+  if (policy || ruleTerms.length) {
+    body += `<h2 style="font-family:Georgia,serif;font-weight:normal;font-size:16px;margin:26px 0 6px">${esc(l(T.policy))}</h2><div style="font-size:12px;color:#6b6259;line-height:1.55">`
+    if (policy) body += tx(policy.body, locale)
+    if (ruleTerms.length) body += `<ul style="padding-left:18px;margin:8px 0 0">${ruleTerms.map((r) => `<li>${esc(l(r.statement))}</li>`).join('')}</ul>`
+    body += `</div>`
+  }
   const lg = catalog.tenant.legal
   if (lg?.legalName) {
     const parts = [lg.legalName, lg.companyId && `ID ${lg.companyId}`, lg.vatNumber && `VAT ${lg.vatNumber}`, lg.address, lg.representative].filter(Boolean)
