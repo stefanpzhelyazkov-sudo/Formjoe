@@ -66,7 +66,7 @@ const T = {
     fnb: { en: 'Food & beverage', bg: 'Храна и напитки' },
     extras: { en: 'Extras', bg: 'Допълнителни услуги' },
     rooms: { en: 'Accommodation', bg: 'Настаняване' },
-    fees: { en: 'Fees', bg: 'Такси' },
+    fees: { en: 'Fees and adjustments', bg: 'Такси и корекции' },
   } as Record<string, Localized>,
   policy: { en: 'Terms', bg: 'Условия' },
   view: { en: 'View and download your offer', bg: 'Вижте и изтеглете офертата' },

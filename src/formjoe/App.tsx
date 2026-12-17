@@ -12,6 +12,7 @@ import { Onboarding } from './staff/Onboarding'
 import { SessionProvider } from './staff/session'
 import { Settings } from './staff/Settings'
 import { Setup } from './staff/Setup'
+import { Rules } from './staff/Rules'
 import { Team } from './staff/Team'
 
 export default function App() {
@@ -42,6 +43,7 @@ function StaffRoutes() {
         <Route path="inquiries/:id" element={<InquiryDetail />} />
         <Route path="setup" element={<Setup />} />
         <Route path="catalog" element={<CatalogEditor />} />
+        <Route path="rules" element={<Rules />} />
         <Route path="team" element={<Team />} />
         <Route path="developers" element={<Developers />} />
         <Route path="settings" element={<Settings />} />

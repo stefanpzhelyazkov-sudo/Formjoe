@@ -85,6 +85,8 @@ const link = await call('staff/links', { tenantId: 't_kitchen59', firstName: 'Iv
 check('staff creates a scoped client link', link.status === 201 && link.data.url.includes('/kitchen59/i/'), link.data)
 const scoped = await call(`public/inquiry/${link.data.token}`)
 check('scoped link prefills client details', scoped.data.flow.contact?.firstName === 'Ivan' && scoped.data.flow.selection.spaceId === 'v_1774966243624', scoped.data.flow)
+const parsed = await call('staff/rules/parse', { tenantId: 't_kitchen59', text: 'No confetti indoors. Live bands must stop at 23:00.' }, auth)
+check('rules: parse saves drafts (no AI → guidance notes)', parsed.status === 200 && parsed.data.drafts?.length === 2 && parsed.data.drafts.every((d: { status: string }) => d.status === 'draft'), parsed.data)
 const prev = await call('staff/preview', { tenantId: 't_kitchen59' }, auth)
 check('test-as-client creates a preview inquiry', !!prev.data?.token)
 
@@ -103,8 +105,16 @@ const dec = await call('api/v1/quote', { date: '2026-12-09', startTime: '09:00',
 check('price period: December hall hire is 20% higher', Math.round(dec.data.totals?.gross * 100) === Math.round(nov.data.totals?.gross * 120), [nov.data.totals?.gross, dec.data.totals?.gross])
 const nye = await call('api/v1/quote', { date: '2026-12-31', startTime: '09:00', endTime: '12:00', guests: 20, spaceId: 'v_1774878922902' }, H)
 check('closed date is flagged', nye.data.issues?.some((i: { code: string }) => i.code === 'date_unavailable'), nye.data.issues)
-const pk = await call('api/v1/quote', { date: '2026-11-11', startTime: '09:00', endTime: '12:00', guests: 20, spaceId: 'v_1774878922902', packageId: 'pkg_day_delegate', menus: [{ menuId: 'cc1', qty: 20 }] }, H)
+const pk = await call('api/v1/quote', { date: '2027-01-13', startTime: '09:00', endTime: '12:00', guests: 20, spaceId: 'v_1774878922902', packageId: 'pkg_day_delegate', menus: [{ menuId: 'cc1', qty: 20 }] }, H)
 check('package: 20 × €35 with hall and coffee included', pk.data.totals?.gross === 700 && pk.data.issues?.length === 0, pk.data)
+// Phase 8 (dev-stack demo rules): late-night fee after midnight, 3-day lead time, draft ignored.
+const late = await call('api/v1/quote', { date: '2027-01-15', startTime: '19:00', endTime: '02:00', guests: 60, spaceId: 'v_1774966243624' }, H)
+const fee = late.data.lines?.find((l: { ref: string }) => l.ref === 'rule:rule_late')
+check('rule: €100 per hour after midnight (2h = €200)', fee?.gross === 200 && fee?.qty === 2, late.data.lines)
+const soon = await call('api/v1/quote', { date: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10), startTime: '10:00', endTime: '12:00', guests: 20, spaceId: 'v_1774878922902' }, H)
+check('rule: lead time blocks tomorrow', soon.data.issues?.some((i: { code: string; ref: string }) => i.code === 'rule_unavailable' && i.ref === 'rule_lead'), soon.data.issues)
+const wed = await call('api/v1/quote', { date: '2027-01-13', startTime: '10:00', endTime: '12:00', guests: 20, spaceId: 'v_1774878922902' }, H)
+check('rule: drafts never price', !wed.data.lines?.some((l: { ref: string }) => l.ref.startsWith('rule:rule_draft')), wed.data.lines)
 const inq = await call('api/v1/inquiries', { firstName: 'Ana', lastName: 'K', email: 'ana@x.bg', guests: 40 }, H)
 check('API creates inquiry with client link', inq.status === 201 && inq.data.clientUrl.includes('/i/'), inq.data)
 

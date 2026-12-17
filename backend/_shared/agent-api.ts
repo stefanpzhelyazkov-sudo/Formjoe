@@ -1,6 +1,7 @@
 /** Operations exposed to machines (REST API and MCP). Tenant comes from the API key. */
 import { matchSpaces, shortlist } from './domain/flow.ts'
 import { tx } from './domain/i18n.ts'
+import { ruleKind } from './domain/rules.ts'
 import { priceSelection, type Selection } from './domain/pricing.ts'
 import type { Catalog, Locale } from './domain/types.ts'
 import { HttpError } from './http.ts'
@@ -35,6 +36,7 @@ export function catalogSummary(c: Catalog, locale: Locale = c.tenant.defaultLoca
     serviceCategories: c.serviceCategories.map((x) => ({ id: x.id, name: n(x.name) })),
     extras: c.extras.map((x) => ({ id: x.id, categoryId: x.categoryId, name: n(x.name), price: money(x.price), maxQty: x.maxQty, spaceIds: x.spaceIds })),
     packages: c.packages.filter((p) => p.active).map((p) => ({ id: p.id, name: n(p.name), description: n(p.description), pricing: p.pricing, price: money(p.price), minGuests: p.minGuests, maxGuests: p.maxGuests, spaceIds: p.spaceIds, includesSpaceRent: p.includesSpaceRent, menuIds: p.menuIds, extraIds: p.extraIds })),
+    houseRules: c.rules.filter((r) => r.status === 'active' && r.effect.type !== 'guidance').map((r) => ({ id: r.id, kind: ruleKind(r), title: n(r.title), rule: n(r.statement) })),
     closedDates: c.blackouts.map((b) => ({ from: b.from, to: b.to, spaceIds: b.spaceIds, reason: b.reason ? n(b.reason) : undefined })),
     rooms: c.roomTypes.map((r) => ({ id: r.id, name: n(r.name), single: money(r.priceSingle), double: money(r.priceDouble) })),
   }
@@ -60,7 +62,7 @@ export async function opSearchSpaces(tenantId: string, q: { date: string; startT
 export async function opQuote(tenantId: string, sel: Selection) {
   if (!sel?.date || !sel.startTime || !sel.endTime || !sel.guests) throw new HttpError(400, 'date, startTime, endTime and guests are required.', 'bad_input')
   const c = await loadCatalog({ id: tenantId })
-  const o = priceSelection(c, sel)
+  const o = priceSelection(c, { ...sel, today: sel.today ?? new Date().toISOString().slice(0, 10) })
   return {
     currency: c.tenant.currency,
     lines: o.lines.map((l) => ({ section: l.section, ref: l.ref, label: l.label.en ?? l.label.bg, qty: l.qty, net: l.net / 100, vat: l.vat / 100, gross: l.gross / 100, vatRate: l.vatRate, complimentary: !!l.complimentary })),

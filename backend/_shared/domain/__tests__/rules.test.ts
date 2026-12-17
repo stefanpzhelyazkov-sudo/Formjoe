@@ -166,15 +166,18 @@ describe('suggestions, terms and guidance', () => {
 describe('checks for staff', () => {
   it('finds broken references, impossible scopes, duplicates and stacking', () => {
     const a = rule({ type: 'percent', target: 'total', value: 10 }, { weekdays: [6] })
-    const b = rule({ type: 'percent', target: 'total', value: 10 }, { weekdays: [6] })
+    const b = rule({ type: 'percent', target: 'total', value: 10 }, { weekdays: [6] }, { statement: a.statement })
     const c2 = rule({ type: 'percent', target: 'total', value: 5 }, { weekdays: [5, 6] })
     const broken = rule({ type: 'require_extra', extraId: 'gone' }, { minGuests: 50, maxGuests: 10 })
     const noTime = rule({ type: 'surcharge', basis: 'hour_after', amount: eur(10) })
-    const c = withRules(a, b, c2, broken, noTime)
+    const g1 = rule({ type: 'guidance' })
+    const g2 = rule({ type: 'guidance' })
+    const c = withRules(a, b, c2, broken, noTime, g1, g2)
     const msgs = checkRules(c).map((p) => `${p.severity}:${p.ruleId}`)
     expect(msgs).toContain(`warning:${b.id}`) // duplicate of a
     expect(msgs).toContain(`warning:${c2.id}`) // stacks with a
     expect(msgs.filter((m) => m === `error:${broken.id}`)).toHaveLength(2)
     expect(msgs).toContain(`error:${noTime.id}`)
+    expect(msgs.some((m) => m.endsWith(g2.id))).toBe(false) // different guidance notes are not duplicates
   })
 })

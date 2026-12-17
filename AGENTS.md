@@ -38,7 +38,7 @@ there and imported into Lovable. Lovable hosts it, runs Lovable Cloud and serves
 - Do NOT edit `backend/_shared/domain/**`. It is the tested pricing and catalog core.
 - Money is integer cents everywhere. Never introduce float prices.
 - Every client-facing string must exist in both `en` and `bg`.
-- `bun run test` must pass before any commit (67+ tests).
+- `bun run test` must pass before any commit (83+ tests).
 - The database schema lives in `db/migrations/` (already applied in Lovable Cloud).
 - Read `ARCHITECTURE.md` before making any change.
 

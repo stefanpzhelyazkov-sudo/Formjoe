@@ -7,6 +7,7 @@ const NAV = [
   { to: '/app', label: 'Inquiries', end: true },
   { to: '/app/setup', label: 'Setup assistant' },
   { to: '/app/catalog', label: 'Catalog' },
+  { to: '/app/rules', label: 'Rules & memory' },
   { to: '/app/team', label: 'Team' },
   { to: '/app/developers', label: 'API, MCP and embed' },
   { to: '/app/settings', label: 'Settings' },

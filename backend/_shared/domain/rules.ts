@@ -172,7 +172,7 @@ export function checkRules(catalog: Catalog, rules: Rule[] = catalog.rules ?? []
     for (let j = i + 1; j < active.length; j++) {
       const a = active[i]
       const b = active[j]
-      if (JSON.stringify([a.scope, a.effect]) === JSON.stringify([b.scope, b.effect]))
+      if (JSON.stringify([a.scope, a.effect, a.statement]) === JSON.stringify([b.scope, b.effect, b.statement]))
         out.push({ ruleId: b.id, otherId: a.id, severity: 'warning', message: `${name(b)} does the same as ${name(a)}; both will apply.` })
       else if (a.effect.type === b.effect.type && ['percent', 'min_spend', 'latest_end', 'lead_time'].includes(a.effect.type) && scopesOverlap(a.scope, b.scope) && sameTarget(a.effect, b.effect))
         out.push({ ruleId: b.id, otherId: a.id, severity: 'warning', message: `${name(b)} and ${name(a)} can apply to the same booking; check they are meant to stack.` })

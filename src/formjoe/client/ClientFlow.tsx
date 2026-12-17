@@ -17,7 +17,7 @@ interface Msg {
 interface Quote {
   lines: OfferLine[]
   totals: Totals
-  issues: { code: string; message: string }[]
+  issues: { code: string; ref?: string; message: string }[]
 }
 interface Loaded {
   catalog: Catalog
@@ -204,7 +204,7 @@ export function ClientFlow() {
                 {step === 'fnb' && <FnbPicker catalog={catalog} flow={flow} act={act} busy={busy} />}
                 {step === 'extras' && <ExtrasPicker catalog={catalog} flow={flow} act={act} busy={busy} />}
                 {step === 'rooms' && <RoomsPicker catalog={catalog} flow={flow} act={act} busy={busy} />}
-                {step === 'review' && <ReviewCard issues={quote.issues} busy={busy} preview={data.preview} onSubmit={submit} />}
+                {step === 'review' && <ReviewCard issues={quote.issues} busy={busy} preview={data.preview} onSubmit={submit} catalog={data.catalog} />}
               </div>
             )}
             {locked && <Submitted slug={slug} token={token} />}

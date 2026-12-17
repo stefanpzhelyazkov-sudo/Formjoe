@@ -66,12 +66,20 @@ scripts/                     legacy import, seed tools, dev stack, end-to-end ch
 - [x] Phase 7: catalog data model — locations (sites), space size/features/floor plan, venue-defined service
       categories, packages (one price, components listed at zero), price periods (± % or fixed hall hire by
       date/weekday/space) and closed dates. Migration `20261216000000_phase7_catalog.sql`.
-- [ ] Phase 8: Rules & Memory · Phase 9: setup v2 · Phase 10: links manager & offers · Phase 11: CRM · Phase 12: launch
+- [x] Phase 8: Rules & memory — venues write or upload their rules; the AI proposes structured drafts
+      (`backend/_shared/rules-brain.ts`), staff approve them on /app/rules, and `domain/rules.ts` applies
+      them deterministically: pricing (surcharges, ±%, minimum spend), availability (block, lead time,
+      latest end), requirements (auto-added services, required F&B), client recommendations, offer terms
+      and assistant guidance. Every change is kept in `rule_events`. Migration `20261217000000_phase8_rules.sql`.
+- [ ] Phase 9: setup v2 · Phase 10: links manager & offers · Phase 11: CRM · Phase 12: launch
 
 ## Pricing order (hall hire)
 
 weekday rule rent or base pricing (flat / hourly with tiers and minimum) → price period on top
 (percent multiplies, fixed replaces; the last matching period wins) → zero if the chosen package includes hall hire.
+Venue rules come last: required services are added before pricing; pricing rules add lines to
+`fees` after everything else (service fee included), each computed from the lines before any rule, so
+rules never compound. Only `active` rules count; drafts can be tried on /app/rules → "Try a booking".
 Closed dates raise `date_unavailable`; the shortlist shows the reason and offers other spaces.
 Packages: one `package` line (per person × guests, or flat); included menus, per-guest item quantities and
 one of each included service are listed at zero; anything above that is charged normally. The service fee

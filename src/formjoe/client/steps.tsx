@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { FlowAction, FlowState, SpaceCandidate } from '@domain/flow.ts'
-import { extrasFor, packagesNow } from '@domain/flow.ts'
+import { extrasFor, packagesNow, selectionOf } from '@domain/flow.ts'
+import { requiredExtras, suggestionsFor } from '@domain/rules.ts'
 import type { Catalog, Extra, FnbCategory, Id, Package, PresetMenu } from '@domain/types.ts'
 import { split } from '@domain/money.ts'
 import { useT } from '../lib/i18n'
@@ -328,6 +329,7 @@ export function FnbPicker({ catalog, flow, act, busy }: StepProps) {
   const pkgs = packagesNow(catalog, flow)
   return (
     <div className="space-y-3 fade-in">
+      <Recommendations catalog={catalog} flow={flow} act={act} busy={busy} only="fnb" />
       {pkgs.length > 0 && <PackagePicker catalog={catalog} flow={flow} act={act} busy={busy} packages={pkgs} />}
       {cats.map((cat) => {
         const items = catalog.fnbItems.filter((i) => i.categoryId === cat.id)
@@ -386,6 +388,43 @@ export function FnbPicker({ catalog, flow, act, busy }: StepProps) {
   )
 }
 
+/** What the venue recommends for this booking (Rules & memory → recommendations). */
+export function Recommendations({ catalog, flow, act, busy, only }: StepProps & { only: 'fnb' | 'extras' }) {
+  const { t, l, locale } = useT()
+  const sel = selectionOf(flow)
+  const ctx = { date: sel.date, startTime: sel.startTime, endTime: sel.endTime, guests: sel.guests, spaceId: sel.spaceId, eventTypeId: sel.eventTypeId, today: sel.today }
+  const allowed = new Set(extrasFor(catalog, sel.spaceId).map((x) => x.id))
+  const space = catalog.spaces.find((x) => x.id === sel.spaceId)
+  const recs = suggestionsFor(catalog, ctx, { extraIds: (sel.extras ?? []).filter((e) => e.qty > 0).map((e) => e.extraId), menuIds: (sel.menus ?? []).map((m) => m.menuId), packageId: sel.packageId })
+    .map((r) => ({
+      rule: r.rule,
+      items:
+        only === 'extras'
+          ? r.extraIds.filter((id) => allowed.has(id)).map((id) => { const x = catalog.extras.find((e) => e.id === id)!; return { key: id, name: l(x.name), price: money(gross(x.options[0]?.price ?? x.price), catalog.tenant.currency, locale), add: () => act({ type: 'set_extra', extraId: id, qty: 1 }) } })
+          : [
+              ...r.packageIds.filter((id) => packagesNow(catalog, flow).some((p) => p.id === id)).map((id) => { const p = catalog.packages.find((x) => x.id === id)!; return { key: id, name: l(p.name), price: money(gross(p.price), catalog.tenant.currency, locale), add: () => act({ type: 'set_package', packageId: id }) } }),
+              ...r.menuIds.filter((id) => !space || space.fnbCategoryIds.includes(catalog.presetMenus.find((m) => m.id === id)!.categoryId)).map((id) => { const m = catalog.presetMenus.find((x) => x.id === id)!; return { key: id, name: l(m.name), price: money(gross(m.price), catalog.tenant.currency, locale), add: () => act({ type: 'set_menu', menuId: id, qty: m.pricing === 'per_person' ? flow.selection.guests : 1 }) } }),
+            ],
+    }))
+    .filter((r) => r.items.length)
+  if (!recs.length) return null
+  return (
+    <section className="card p-5 space-y-3 border-accent/30">
+      <div className="font-display text-lg">{t('recommended')}</div>
+      {recs.map(({ rule, items }) => (
+        <div key={rule.id}>
+          {l(rule.statement) && <p className="text-sm text-soft mb-2">{l(rule.statement)}</p>}
+          <div className="flex flex-wrap gap-2">
+            {items.map((it) => (
+              <button key={it.key} className="chip !text-sm hover:!bg-ink hover:!text-paper" disabled={busy} onClick={it.add}>+ {it.name} · {it.price}</button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </section>
+  )
+}
+
 function PackagePicker({ catalog, flow, act, busy, packages }: StepProps & { packages: Package[] }) {
   const { t, l, locale } = useT()
   const chosen = flow.selection.packageId
@@ -441,6 +480,8 @@ export function ExtrasPicker({ catalog, flow, act, busy }: StepProps) {
   const space = catalog.spaces.find((s) => s.id === flow.selection.spaceId)
   const pkg = flow.selection.packageId ? catalog.packages?.find((p) => p.id === flow.selection.packageId) : undefined
   const cats = catalog.serviceCategories ?? []
+  const sx = selectionOf(flow)
+  const requiredHere = new Map(requiredExtras(catalog, { date: sx.date, startTime: sx.startTime, endTime: sx.endTime, guests: sx.guests, spaceId: sx.spaceId, eventTypeId: sx.eventTypeId, today: sx.today }).map((r) => [r.extraId, r]))
   const groups: { name?: string; items: Extra[] }[] = [
     ...cats.map((c) => ({ name: l(c.name), items: list.filter((x) => x.categoryId === c.id) })),
     { name: cats.length ? t('otherServices') : undefined, items: list.filter((x) => !x.categoryId || !cats.some((c) => c.id === x.categoryId)) },
@@ -449,6 +490,7 @@ export function ExtrasPicker({ catalog, flow, act, busy }: StepProps) {
     const sel = flow.selection.extras?.find((e) => e.extraId === x.id)
     const free = !!space && x.complimentaryInSpaceIds.includes(space.id)
     const inPkg = !free && !!pkg?.extraIds.includes(x.id)
+    const required = requiredHere.get(x.id)
     const price = sel?.optionId ? x.options.find((o) => o.id === sel.optionId)?.price ?? x.price : x.options[0]?.price ?? x.price
     return (
       <li key={x.id} className="px-5 py-4 flex items-center gap-3">
@@ -456,6 +498,7 @@ export function ExtrasPicker({ catalog, flow, act, busy }: StepProps) {
         <div className="flex-1">
           <div className="text-[15px]">{l(x.name)}</div>
           {x.description && l(x.description) && <div className="text-sm text-soft">{l(x.description)}</div>}
+          {required && <div className="text-sm text-warn">{t('requiredByVenue')}: {required.qty} × · {l(required.rule.statement)}</div>}
           <div className="text-sm text-soft">{free ? <span className="text-ok">{t('included')}</span> : inPkg ? <span className="text-ok">{t('inPackage')}</span> : money(gross(price), catalog.tenant.currency, locale)}</div>
           {x.options.length > 1 && (
             <div className="flex flex-wrap gap-2 mt-2">
@@ -479,6 +522,7 @@ export function ExtrasPicker({ catalog, flow, act, busy }: StepProps) {
   }
   return (
     <div className="fade-in space-y-3">
+      <Recommendations catalog={catalog} flow={flow} act={act} busy={busy} only="extras" />
       {groups.map((g, gi) => (
         <section key={gi} className="card overflow-hidden">
           {g.name && <div className="px-5 pt-4 font-display text-lg">{g.name}</div>}
@@ -566,8 +610,13 @@ export function RoomsPicker({ catalog, flow, act, busy }: StepProps) {
 
 // ─────────────────────────────── Review ───────────────────────────────
 
-export function ReviewCard({ issues, onSubmit, busy, preview }: { issues: { message: string }[]; onSubmit: (note: string) => void; busy?: boolean; preview?: boolean }) {
-  const { t } = useT()
+export function ReviewCard({ issues, onSubmit, busy, preview, catalog }: { issues: { code?: string; ref?: string; message: string }[]; onSubmit: (note: string) => void; busy?: boolean; preview?: boolean; catalog?: Catalog }) {
+  const { t, l } = useT()
+  // Venue-rule messages in the client's language.
+  issues = issues.map((i) => {
+    const r = i.code?.startsWith('rule_') ? catalog?.rules?.find((x) => x.id === i.ref) : undefined
+    return r ? { ...i, message: l(r.statement) || i.message } : i
+  })
   const [note, setNote] = useState('')
   const blocked = issues.length > 0
   return (
