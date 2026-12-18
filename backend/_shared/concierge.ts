@@ -66,14 +66,16 @@ async function aiBrief(c: Catalog, s: FlowState, text: string): Promise<Brief | 
       role: 'system',
       content:
         'You extract structured event requirements for a venue booking assistant. Use ONLY ids from the catalog. ' +
-        'Return JSON: {"locationId": string|null, "eventTypeId": string|null, "setupStyleId": string|null, "fnbCategoryIds": string[], "wantsRooms": boolean, "notes": string|null, "guests": number|null, "startTime": "HH:MM"|null, "endTime": "HH:MM"|null}. ' +
+        'Return JSON: {"locationId": string|null, "eventTypeId": string|null, "setupStyleId": string|null, "fnbCategoryIds": string[], "wantsRooms": boolean, "notes": string|null, "guests": number|null, "date": "YYYY-MM-DD"|null, "startTime": "HH:MM"|null, "endTime": "HH:MM"|null}. ' +
+        '"date" only when the brief names a specific day (resolve "next Friday" from "today"); null for vague periods like "next spring". "guests": the upper number of a range. ' +
         '"notes" = dietary needs, timing, special wishes worth passing to the team, in the client\'s language. Never invent ids.',
     },
-    { role: 'user', content: JSON.stringify({ catalog: catalogDigest(c, s.locale), current: { guests: s.selection.guests, startTime: s.selection.startTime, endTime: s.selection.endTime }, brief: text }) },
+    { role: 'user', content: JSON.stringify({ catalog: catalogDigest(c, s.locale), today: new Date().toISOString().slice(0, 10), current: { guests: s.selection.guests, startTime: s.selection.startTime, endTime: s.selection.endTime }, brief: text }) },
   ]
-  const r = await chatJson<{ locationId?: string; eventTypeId?: string; setupStyleId?: string; fnbCategoryIds?: string[]; wantsRooms?: boolean; notes?: string; guests?: number; startTime?: string; endTime?: string }>(msgs)
+  const r = await chatJson<{ locationId?: string; eventTypeId?: string; setupStyleId?: string; fnbCategoryIds?: string[]; wantsRooms?: boolean; notes?: string; guests?: number; date?: string; startTime?: string; endTime?: string }>(msgs)
   if (!r) return null
-  return { text, locationId: r.locationId ?? undefined, eventTypeId: r.eventTypeId ?? undefined, setupStyleId: r.setupStyleId ?? undefined, fnbCategoryIds: r.fnbCategoryIds ?? [], wantsRooms: !!r.wantsRooms, notes: r.notes ?? undefined }
+  const facts = { guests: r.guests ?? undefined, date: r.date ?? undefined, startTime: r.startTime ?? undefined, endTime: r.endTime ?? undefined }
+  return { text, locationId: r.locationId ?? undefined, eventTypeId: r.eventTypeId ?? undefined, setupStyleId: r.setupStyleId ?? undefined, fnbCategoryIds: r.fnbCategoryIds ?? [], wantsRooms: !!r.wantsRooms, notes: r.notes ?? undefined, facts }
 }
 
 async function aiSpaceCopy(c: Catalog, s: FlowState): Promise<{ intro?: string; why: Record<string, string> } | null> {
@@ -197,7 +199,7 @@ export async function runTurn(c: Catalog, state: FlowState, input: { action?: Fl
       if (r.error) return { state: s, messages, error: r.error }
       s = r.state
     } else if (s.step === 'basics') {
-      return { state: s, messages: [], error: L('Please fill in your details first.', 'Моля, първо попълнете данните си.') }
+      return { state: s, messages: [], error: L('Please confirm your details first.', 'Моля, първо потвърдете данните си.') }
     } else {
       const ai = await aiInterpret(c, s, text)
       const actions = ai?.actions ?? heuristicActions(text)

@@ -63,7 +63,19 @@ describe('space matching', () => {
 })
 
 describe('conversation state machine', () => {
-  it('walks basics → brief → space → setup → fnb with smart defaults', () => {
+  it('starts with the description and prefills the details from it', () => {
+    let s = initialState('en')
+    expect(s.step).toBe('brief')
+    s = run([{ type: 'set_brief', brief: extractBriefHeuristic(catalog, 'A sales offsite for 25–30 people with lunch') }], s)
+    expect(s.step).toBe('basics')
+    expect(s.selection.guests).toBe(30)
+    expect(s.brief!.facts).toEqual({ guests: 30 })
+    s = run([basics], s)
+    expect(s.step).toBe('space')
+    expect(s.selection.guests).toBe((basics as { guests: number }).guests) // the client's confirmed number wins
+  })
+
+  it('skips details already given and walks brief → space → setup → fnb with smart defaults', () => {
     let s = run([basics])
     expect(s.step).toBe('brief')
     s = run([{ type: 'set_brief', brief: extractBriefHeuristic(catalog, 'conference, theatre style, coffee breaks') }], s)
@@ -81,7 +93,7 @@ describe('conversation state machine', () => {
   it('rejects invalid input with a bilingual error and keeps state', () => {
     const r = reduce(catalog, initialState('bg'), { ...basics, contact: { ...(basics as { contact: never }).contact, email: 'nope' } } as FlowAction)
     expect(r.error?.bg).toContain('имейл')
-    expect(r.state.step).toBe('basics')
+    expect(r.state.step).toBe('brief') // unchanged
   })
 
   it('keeps per-person menus in sync with the headcount', () => {

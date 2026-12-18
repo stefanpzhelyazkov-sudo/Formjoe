@@ -11,7 +11,8 @@ import { availabilityIssues } from './rules.ts'
 import { blackoutFor, durationHours, packagesFor, priceSelection, type Selection } from './pricing.ts'
 import type { Catalog, Cents, Id, Locale, Localized, Space } from './types.ts'
 
-export const STEPS = ['basics', 'brief', 'space', 'setup', 'fnb', 'extras', 'rooms', 'review', 'submitted'] as const
+/** The client describes the event first (in their own words), then confirms the details we read from it. */
+export const STEPS = ['brief', 'basics', 'space', 'setup', 'fnb', 'extras', 'rooms', 'review', 'submitted'] as const
 export type Step = (typeof STEPS)[number]
 
 export interface Contact {
@@ -31,6 +32,8 @@ export interface Brief {
   fnbCategoryIds: Id[]
   wantsRooms: boolean
   notes?: string
+  /** Details read from the description, used to prefill the details step. */
+  facts?: { guests?: number; date?: string; startTime?: string; endTime?: string }
 }
 
 export interface SpaceCandidate {
@@ -83,10 +86,13 @@ export interface ReduceResult {
 // ─────────────────────────────── Initial state ───────────────────────────────
 
 export function initialState(locale: Locale, prefill: Partial<Selection> = {}, scope?: Step[]): FlowState {
+  const first = STEPS.find((x) => !scope || scope.includes(x)) ?? 'brief'
   return {
-    step: 'basics',
+    // Describe-first; a staff link limited to some steps starts at the first of them.
+    step: first === 'brief' || first === 'basics' ? first : 'basics',
     locale,
-    selection: { date: '', startTime: '09:00', endTime: '17:00', guests: 0, ...prefill },
+    // Times stay empty until the client (or their description) sets them; the form suggests 09:00–17:00.
+    selection: { date: '', startTime: '', endTime: '', guests: 0, ...prefill },
     scope,
   }
 }
@@ -137,7 +143,11 @@ export function extractBriefHeuristic(catalog: Catalog, text: string): Brief {
   const fnbCategoryIds = catalog.fnbCategories.filter((c) => nameMatches(text, c.name)).map((c) => c.id)
   const location = (catalog.locations ?? []).filter((l) => l.active).find((l) => nameMatches(text, l.name) || (!!l.city && new RegExp(`\\b${l.city.replace(/[.*+?^${}()|[\]\\]/g, '')}`, 'i').test(text)))
   const wantsRooms = /\b(room|rooms|stay|overnight|accommodation|hotel|nights?)\b|нощувк|стаи|настаняване|хотел/i.test(text)
-  return { text, locationId: location?.id, eventTypeId: eventType?.id, setupStyleId, fnbCategoryIds, wantsRooms }
+  const g = /(?:^|\D)(\d{1,4})\s*(?:-|–|to|до)?\s*(?:\d{1,4}\s*)?(?:people|persons|guests|pax|attendees|participants|delegates|души|човека|гости|участници|човек)/i.exec(text)
+  const range = /(\d{1,4})\s*(?:-|–|to|до)\s*(\d{1,4})\s*(?:people|persons|guests|pax|души|човека|гости)/i.exec(text)
+  const guests = range ? Number(range[2]) : g ? Number(g[1]) : undefined
+  const facts = guests && guests > 0 && guests <= 5000 ? { guests } : undefined
+  return { text, locationId: location?.id, eventTypeId: eventType?.id, setupStyleId, fnbCategoryIds, wantsRooms, facts }
 }
 
 const toMin = (hhmm: string) => {
@@ -406,8 +416,26 @@ export function reduce(catalog: Catalog, state: FlowState, action: FlowAction): 
         wantsRooms: !!b.wantsRooms,
         notes: b.notes?.slice(0, 2000),
       }
-      const next = { ...state, brief }
-      return { state: enterStep(catalog, next, nextStep(catalog, next, 'brief')) }
+      // Prefill the details step with what the description states; never overwrite what is set.
+      const f = b.facts ?? {}
+      const facts: Brief['facts'] = {}
+      if (Number.isInteger(f.guests) && f.guests! > 0 && f.guests! <= 5000) facts.guests = f.guests
+      if (isDate(f.date ?? '')) facts.date = f.date
+      if (isTime(f.startTime ?? '')) facts.startTime = f.startTime
+      if (isTime(f.endTime ?? '')) facts.endTime = f.endTime
+      if (Object.keys(facts).length) brief.facts = facts
+      const filled: Selection = {
+        ...sel,
+        guests: sel.guests || facts.guests || 0,
+        date: sel.date || facts.date || '',
+        startTime: sel.startTime || facts.startTime || '',
+        endTime: sel.endTime || facts.endTime || '',
+      }
+      const next = { ...state, brief, selection: filled }
+      // Details already given (e.g. a staff link with the client's details) are not asked again.
+      let to = nextStep(catalog, next, 'brief')
+      if (to === 'basics' && stepComplete(next, 'basics')) to = nextStep(catalog, next, 'basics')
+      return { state: enterStep(catalog, next, to) }
     }
 
     case 'set_guests': {
