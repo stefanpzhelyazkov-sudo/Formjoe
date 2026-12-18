@@ -7,13 +7,16 @@
 import { aiEnabled, chatJson, type ChatMessage } from './ai.ts'
 import { tx } from './domain/i18n.ts'
 import { checkRules, normalizeRule, type RuleProblem } from './domain/rules.ts'
-import type { Catalog, Rule } from './domain/types.ts'
+import type { Catalog, Fee, Rule } from './domain/types.ts'
+import { feeInputFromRule, normalizeFee } from './domain/fees.ts'
 import type { SetupAttachment } from './setup-brain.ts'
 
 export interface RulesTurn {
   /** Short reply to staff, in their language. */
   reply: string
   drafts: Rule[]
+  /** Charges and surcharges found in the text, saved as fees that are switched off until the team turns them on. */
+  feeDrafts: Fee[]
   /** Sentences that could not become a rule, with the reason. */
   skipped: { text: string; reason: string }[]
   /** Things only staff can answer before a rule can be made. */
@@ -38,6 +41,7 @@ function digest(c: Catalog) {
     services: c.extras.map((x) => ({ id: x.id, name: n(x.name) })),
     packages: (c.packages ?? []).map((p) => ({ id: p.id, name: n(p.name) })),
     existingRules: (c.rules ?? []).map((r) => ({ id: r.id, status: r.status, title: n(r.title), statement: n(r.statement), effect: r.effect.type })),
+    existingFees: (c.fees ?? []).map((f) => ({ id: f.id, name: n(f.name), active: f.active })),
   }
 }
 
@@ -46,8 +50,8 @@ Read the venue's text and attachments. Split them into single rules. For each, r
 {"title": {"en","bg"} (max 6 words), "statement": {"en","bg"} (one clear sentence, as the client should read it; for guidance: an instruction to the booking assistant),
  "scope": {"spaceIds"?, "locationIds"?, "eventTypeIds"?, "weekdays"? (0=Sunday … 6=Saturday), "dateFrom"?, "dateTo"? (YYYY-MM-DD), "minGuests"?, "maxGuests"?, "endsAfter"?, "startsBefore"? ("HH:MM")},
  "effect": one of
-   {"type":"surcharge","basis":"event"|"person"|"hour"|"hour_after","amount":{"eur":n,"vatIncluded":bool}}   (hour_after = per hour after scope.endsAfter)
-   {"type":"percent","target":"space"|"fnb"|"total","value":n}   (positive = surcharge, negative = discount)
+   {"type":"surcharge","basis":"event"|"person"|"hour"|"hour_after","amount":{"eur":n,"vatIncluded":bool}}   (a fee the venue charges, e.g. a service fee or late-night fee; hour_after = per hour after scope.endsAfter)
+   {"type":"percent","target":"space"|"fnb"|"total","value":n}   (a percentage fee or discount, e.g. "10% service fee on food", "+20% on Saturdays")
    {"type":"min_spend","target":"fnb"|"total","amount":{"eur":n,"vatIncluded":bool}}
    {"type":"block"}   (the booking is not possible when the scope matches; e.g. "no events under 30 guests on Saturdays" = block with weekdays [6], maxGuests 29)
    {"type":"lead_time","days":n}   (must be booked at least n days ahead)
@@ -72,7 +76,7 @@ export async function rulesTurn(c: Catalog, text: string, attachments: SetupAtta
     // Without AI: keep every sentence as a guidance draft, so nothing staff wrote is lost.
     const sentences = text.split(/\n+|(?<=[.!?])\s+/).map((x) => x.trim()).filter((x) => x.length > 3).slice(0, 30)
     const drafts = sentences.map((t, i) => ({ id: idFor(i), tenantId: c.tenant.id, title: { en: t.slice(0, 50) }, statement: { en: t }, scope: { locationIds: [], spaceIds: [], eventTypeIds: [], weekdays: [] }, effect: { type: 'guidance' as const }, status: 'draft' as const, source: source(), sort: (c.rules?.length ?? 0) + i }))
-    return { reply: 'Saved as notes for the assistant. Structured rules (prices, closures, requirements) need the AI to be switched on.', drafts, skipped: [], questions: [], problems: [], fallback: true }
+    return { feeDrafts: [], reply: 'Saved as notes for the assistant. Structured rules (prices, closures, requirements) need the AI to be switched on.', drafts, skipped: [], questions: [], problems: [], fallback: true }
   }
   const parts: Exclude<ChatMessage, { role: 'system' | 'assistant' }>['content'] = [{ type: 'text', text: JSON.stringify({ catalog: digest(c), venueText: text }) }]
   for (const a of attachments.slice(0, 6)) {
@@ -83,17 +87,24 @@ export async function rulesTurn(c: Catalog, text: string, attachments: SetupAtta
     [{ role: 'system', content: SYSTEM }, { role: 'user', content: parts }],
     { timeoutMs: 90000, temperature: 0.1 },
   )
-  if (!r) return { reply: "I couldn't read that. Try a clearer photo, a PDF, or paste the text.", drafts: [], skipped: [], questions: [], problems: [] }
+  if (!r) return { reply: "I couldn't read that. Try a clearer photo, a PDF, or paste the text.", drafts: [], feeDrafts: [], skipped: [], questions: [], problems: [] }
   const drafts: Rule[] = []
+  const feeDrafts: Fee[] = []
   const skipped = [...(r.skipped ?? [])].filter((x) => x && typeof x.text === 'string').slice(0, 30)
   for (const [i, raw] of (r.rules ?? []).slice(0, 40).entries()) {
-    const out = normalizeRule(c, raw, { id: idFor(i), sort: (c.rules?.length ?? 0) + i, source: source(docName) })
+    const id = idFor(i)
+    const out = normalizeRule(c, raw, { id, sort: (c.rules?.length ?? 0) + i, source: source(docName) })
     if ('rule' in out) drafts.push(out.rule)
-    else skipped.push({ text: tx(((raw as { statement?: Record<string, string> })?.statement ?? {}) as Record<string, string>, 'en') || '(unnamed rule)', reason: out.error })
+    else if (out.isFee) {
+      // Charges are fees: saved switched off, so nothing is charged until the team turns it on.
+      const f = normalizeFee(c, feeInputFromRule(raw as never), { id: `fee_${id}`, sort: (c.fees?.length ?? 0) + feeDrafts.length, active: false })
+      if ('fee' in f) feeDrafts.push(f.fee)
+      else skipped.push({ text: tx(((raw as { statement?: Record<string, string> })?.statement ?? {}) as Record<string, string>, 'en') || '(unnamed fee)', reason: f.error })
+    } else skipped.push({ text: tx(((raw as { statement?: Record<string, string> })?.statement ?? {}) as Record<string, string>, 'en') || '(unnamed rule)', reason: out.error })
   }
   // Check the drafts as if they were switched on, next to the venue's active rules.
   const asActive = drafts.map((d) => ({ ...d, status: 'active' as const }))
   const draftIds = new Set(drafts.map((d) => d.id))
   const problems = checkRules(c, [...(c.rules ?? []).filter((x) => x.status === 'active'), ...asActive]).filter((p) => draftIds.has(p.ruleId) || (p.otherId && draftIds.has(p.otherId)))
-  return { reply: r.reply ?? '', drafts, skipped, questions: (r.questions ?? []).slice(0, 8), problems }
+  return { reply: r.reply ?? '', drafts, feeDrafts, skipped, questions: (r.questions ?? []).slice(0, 8), problems }
 }

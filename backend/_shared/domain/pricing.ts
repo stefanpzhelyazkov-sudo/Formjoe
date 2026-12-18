@@ -16,6 +16,7 @@
 import { availabilityIssues, hoursAfter, requiredExtras, rulesFor, type RuleContext } from './rules.ts'
 import type { Blackout, Catalog, Cents, Extra, Id, Localized, Package, Price, RateSeason, Space, Weekday } from './types.ts'
 import { catalogAt } from './sites.ts'
+import { feeQuantity, feesOn, type FeeChoice } from './fees.ts'
 
 // ─────────────────────────────── Input ───────────────────────────────
 
@@ -42,8 +43,8 @@ export interface Selection {
    */
   menus?: { menuId: Id; qty?: number; dishIds?: Id[] }[]
   extras?: { extraId: Id; optionId?: Id; qty: number }[]
-  /** Always-added extras that staff waived for this event. */
-  waivedExtras?: Id[]
+  /** Fees the team added by hand or waived on this event (clients never set this). */
+  fees?: FeeChoice
   rooms?: { roomTypeId: Id; occupancy: 'single' | 'double'; rooms: number; nights: number; breakfast?: boolean }[]
 }
 
@@ -381,11 +382,6 @@ export function priceSelection(shared: Catalog, sel: Selection): PricedOffer {
   // ── Extras (plus services a venue rule makes mandatory) ──
   const requiredBy = new Map<Id, Localized>()
   const chosenExtras = (sel.extras ?? []).map((x) => ({ ...x }))
-  const waived = new Set(sel.waivedExtras ?? [])
-  const fits = (e: Extra) => !space || !e.spaceIds.length || e.spaceIds.includes(space.id)
-  for (const e of catalog.extras)
-    if (e.addedBy === 'auto' && fits(e) && !waived.has(e.id) && !chosenExtras.some((x) => x.extraId === e.id)) chosenExtras.push({ extraId: e.id, qty: 1 })
-  const percentExtras: { extra: Extra; name: Localized }[] = []
   for (const req of requiredExtras(catalog, ctx)) {
     const extra = catalog.extras.find((e) => e.id === req.extraId)!
     if (space && extra.spaceIds.length && !extra.spaceIds.includes(space.id)) continue
@@ -403,10 +399,6 @@ export function priceSelection(shared: Catalog, sel: Selection): PricedOffer {
     }
     if (space && extra.spaceIds.length && !extra.spaceIds.includes(space.id))
       issues.push({ code: 'extra_not_in_space', ref: extra.id, message: `${extra.name[L]} is not available in ${space.name[L]}.` })
-    if (extra.percent) {
-      percentExtras.push({ extra, name: extra.name })
-      continue
-    }
     if (x.qty > extra.maxQty && !requiredBy.has(extra.id)) issues.push({ code: 'over_max_qty', ref: extra.id, message: `Maximum ${extra.maxQty} × ${extra.name[L]}.` })
     const option = x.optionId ? extra.options.find((o) => o.id === x.optionId) : undefined
     const free = !!space && extra.complimentaryInSpaceIds.includes(space.id)
@@ -438,15 +430,21 @@ export function priceSelection(shared: Catalog, sel: Selection): PricedOffer {
     }
   }
 
-  // ── Percentage add-ons (service fee, tips…): % of the net of what they are based on ──
-  const beforePercent = [...lines]
-  for (const { extra, name } of percentExtras) {
-    const p = extra.percent!
-    const inBase = (l: OfferLine) =>
-      p.of === 'all' ? true : p.of === 'space' ? (l.section === 'space' || l.section === 'package') && !l.ref.endsWith(':min_drinks') : l.section === p.of
-    const base = beforePercent.filter(inBase).reduce((sum, l) => sum + l.net, 0)
-    const amount = (base * p.value) / 100
-    if (Math.round(amount) !== 0) lines.push(netLine('fees', extra.id, label(name, ` (${p.value}%)`), amount, extra.price.vatRate))
+  // ── Fees: venue charges (automatic by conditions, or added by the team). Each is computed
+  //    from the lines before any fee, so fees never compound. ──
+  const beforeFees = [...lines]
+  for (const f of feesOn(catalog, ctx, sel.fees)) {
+    if (f.charge.kind === 'percent') {
+      const p = f.charge
+      const inBase = (l: OfferLine) =>
+        p.of === 'all' ? true : p.of === 'space' ? (l.section === 'space' || l.section === 'package') && !l.ref.endsWith(':min_drinks') : l.section === p.of
+      const base = beforeFees.filter(inBase).reduce((sum, l) => sum + l.net, 0)
+      const amount = (base * p.value) / 100
+      if (Math.round(amount) !== 0) lines.push(netLine('fees', `fee:${f.id}`, label(f.name, ` (${p.value}%)`), amount, p.vatRate, { detail: f.description }))
+    } else {
+      const qty = feeQuantity(f, ctx, hours + (sel.overtimeHours ?? 0))
+      if (qty > 0) lines.push(line('fees', `fee:${f.id}`, f.name, qty, f.charge.price, { detail: f.description }))
+    }
   }
 
   // ── Venue rules: required F&B, then pricing (after everything else, so nothing compounds) ──
@@ -465,16 +463,7 @@ export function priceSelection(shared: Catalog, sel: Selection): PricedOffer {
   for (const r of rulesFor(catalog, ctx, ['pricing'])) {
     const e = r.effect
     const ref = `rule:${r.id}`
-    if (e.type === 'surcharge') {
-      const qty = e.basis === 'person' ? sel.guests : e.basis === 'hour' ? Math.ceil(ruleHours - 1e-9) : e.basis === 'hour_after' ? hoursAfter(sel.startTime, sel.endTime, r.scope.endsAfter ?? '23:59') + (sel.overtimeHours ?? 0) : 1
-      if (qty > 0) lines.push(line('fees', ref, r.title, qty, e.amount, { detail: r.statement }))
-    } else if (e.type === 'percent') {
-      const pick = e.target === 'space' ? (l: OfferLine) => l.section === 'space' && !l.ref.endsWith(':min_drinks') : e.target === 'fnb' ? (l: OfferLine) => l.section === 'fnb' : () => true
-      for (const [rate, net] of netByRate(pick)) {
-        const amount = (net * e.value) / 100
-        if (Math.round(amount) !== 0) lines.push(netLine('fees', `${ref}:${rate}`, label(r.title, ` (${e.value > 0 ? '+' : ''}${e.value}%)`), amount, rate, { detail: r.statement }))
-      }
-    } else if (e.type === 'min_spend') {
+    if (e.type === 'min_spend') {
       const minNet = e.amount.includesVat ? Math.round(e.amount.amount / (1 + e.amount.vatRate / 100)) : e.amount.amount
       const have = [...netByRate(e.target === 'fnb' ? (l) => l.section === 'fnb' : () => true).values()].reduce((a, b) => a + b, 0)
       if (minNet - have > 0) lines.push(netLine('fees', ref, r.title, minNet - have, e.amount.vatRate, { detail: r.statement }))

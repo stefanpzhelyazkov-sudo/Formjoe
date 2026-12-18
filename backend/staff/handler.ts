@@ -9,7 +9,7 @@
  *   POST /staff/inquiries/:id/status  { action: confirm|decline|payment_pending|deposit_received|final_paid|reopen }
  *   POST /staff/inquiries/:id/send-link
  *   POST /staff/inquiries/:id/reissue  (after staff edits on a confirmed event)
- *   POST /staff/inquiries/:id/extras  { extraId, on } (staff add-ons per event; waive an always-added one)
+ *   POST /staff/inquiries/:id/fees  { feeId, on } (add a fee to one event, or waive an automatic one)
  *   POST /staff/preview               { tenantId } → token for "test as a client"
  *   POST /staff/import/venue          { url } → venue basics read from a website (before a venue exists)
  *   POST /staff/rules/parse           { tenantId, text, attachments[] } → rule drafts (saved as drafts, never active)
@@ -19,13 +19,13 @@ import { writeApplied } from '../_shared/catalog-writer.ts'
 import { body, HttpError, json, segments, wrap } from '../_shared/http.ts'
 import { setupTurn, venueFromWebsite, type SetupAttachment } from '../_shared/setup-brain.ts'
 import { rulesTurn } from '../_shared/rules-brain.ts'
-import { ruleToRow } from '../_shared/domain/db.ts'
+import { ruleToRow, feeToRow } from '../_shared/domain/db.ts'
 import { activity, upsertContact } from '../_shared/crm-store.ts'
 import { appUrl, db, loadCatalog, requireRole, requireUser } from '../_shared/store.ts'
 
 // deno-lint-ignore no-explicit-any
 type Row = Record<string, any>
-import { reissueConfirmed, setStaffExtra, sendClientLink, setStatus } from '../_shared/workflows.ts'
+import { reissueConfirmed, setEventFee, sendClientLink, setStatus } from '../_shared/workflows.ts'
 
 const MANAGERS = ['owner', 'manager']
 const ALL = ['owner', 'manager', 'sales']
@@ -54,6 +54,10 @@ export const handler = wrap(async (req) => {
     const turn = await rulesTurn(catalog, text, attachments, (i) => `rule_${stamp}_${i}`)
     if (turn.drafts.length) {
       const { error } = await db().from('rules').insert(turn.drafts.map((r) => ({ ...ruleToRow(r), created_by: userId })))
+      if (error) throw new HttpError(500, error.message)
+    }
+    if (turn.feeDrafts.length) {
+      const { error } = await db().from('fees').insert(turn.feeDrafts.map(feeToRow))
       if (error) throw new HttpError(500, error.message)
     }
     return json(turn)
@@ -205,7 +209,7 @@ export const handler = wrap(async (req) => {
     if (c === 'status') return json({ inquiry: await setStatus(inq.id, input.action, { lostReason: input.lostReason, by: userId }) })
     if (c === 'send-link') return json({ url: await sendClientLink(inq, await loadCatalog({ id: inq.tenant_id })) })
     if (c === 'reissue') return json({ offer: await reissueConfirmed(await loadCatalog({ id: inq.tenant_id }), inq) })
-    if (c === 'extras') return json(await setStaffExtra(await loadCatalog({ id: inq.tenant_id }), inq, String(input.extraId), !!input.on, userId))
+    if (c === 'fees') return json(await setEventFee(await loadCatalog({ id: inq.tenant_id }), inq, String(input.feeId), !!input.on, userId))
   }
 
   throw new HttpError(404, 'Not found.', 'not_found')

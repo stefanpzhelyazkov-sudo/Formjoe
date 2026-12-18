@@ -277,21 +277,34 @@ export interface Extra {
   spaceIds: Id[]
   /** Spaces where it's included free. */
   complimentaryInSpaceIds: Id[]
-  /**
-   * Percentage add-on (a service fee, a tip, a surcharge): `value`% of the net total of `of`,
-   * charged at this extra's VAT rate (price.vatRate). price.amount is ignored. Any value is allowed.
-   */
-  percent?: { value: number; of: PercentBase }
-  /**
-   * Who puts it on an offer: the client picks it (default), staff add it per event, or it is
-   * always added (staff can still waive it on one event).
-   */
-  addedBy: ExtraAddedBy
   sort: number
 }
 
+// ─────────────────────────────── Fees ───────────────────────────────
+
+/** What a percentage fee is calculated on (net, before other fees). */
 export type PercentBase = 'fnb' | 'space' | 'extras' | 'rooms' | 'all'
-export type ExtraAddedBy = 'client' | 'staff' | 'auto'
+
+/**
+ * A charge the venue decides on (a service fee, a late-night fee, a weekend surcharge, a
+ * discount when negative). Clients never choose fees; they only see them as lines on the offer.
+ * A venue may have none. `auto` fees are added whenever `when` matches the event (an empty
+ * `when` = every event); the others are added by the team on a specific event. The team can
+ * also waive an automatic fee on one event.
+ */
+export interface Fee {
+  id: Id
+  tenantId: Id
+  name: Localized
+  description?: Localized
+  charge:
+    | { kind: 'percent'; value: number; of: PercentBase; vatRate: number }
+    | { kind: 'fixed'; price: Price; per: 'event' | 'guest' | 'hour' | 'hour_after' }
+  auto: boolean
+  when: RuleScope
+  active: boolean
+  sort: number
+}
 
 // ─────────────────────────────── Site overrides ───────────────────────────────
 
@@ -453,9 +466,7 @@ export interface RuleScope {
 }
 
 export type RuleEffect =
-  // Pricing (lines in the fees section; negative values are discounts)
-  | { type: 'surcharge'; basis: 'event' | 'person' | 'hour' | 'hour_after'; amount: Price }
-  | { type: 'percent'; target: 'space' | 'fnb' | 'total'; value: number }
+  // Pricing (charges and surcharges are Fees, not rules)
   | { type: 'min_spend'; target: 'fnb' | 'total'; amount: Price }
   // Availability (the booking can't be submitted)
   | { type: 'block' }
@@ -495,4 +506,6 @@ export interface Catalog {
   rules: Rule[]
   /** Per-site price changes and hidden items on the shared catalog. */
   locationOverrides: LocationOverride[]
+  /** Venue-side charges; empty for a venue that charges none. */
+  fees: Fee[]
 }

@@ -90,25 +90,31 @@ scripts/                     legacy import, seed tools, dev stack, end-to-end ch
       confirmed, staff notices), Bulgarian completeness test, offer/link validity settings, plan and trial
       status (`domain/billing.ts`, Plan and billing page; nothing is locked when a trial ends).
       Needs the owner: Resend key + sender domain, Stripe for paid plans, formjoe.com DNS (docs/DEPLOY.md).
-- [x] 2026-12-19 (owner's decisions): the service fee is no longer a hall setting; it is an ordinary
-      add-on. Any add-on can be a percentage (any value) of food and drinks, hall hire, services, rooms or
-      everything, and each add-on says who puts it on an offer: the client, the team per event, or always
-      (the team can waive it on one event). Anyone on the team can write and approve rules. Sites share one
+- [x] 2026-12-19 (owner's decisions): anyone on the team can write and approve rules. Sites share one
       catalog; a site can re-price an item or stop selling it there (`location_overrides`, `domain/sites.ts`).
-      Migration `20261219000000_fees_sites_rules.sql` moves existing hall service fees into add-ons.
+      Migration `20261219000000_fees_sites_rules.sql`.
+- [x] 2026-12-20 Fees (`domain/fees.ts`, table `fees`, Catalog → Fees): charges the venue decides on, separate
+      from services. Name chosen by the venue; a percentage (any value, of F&B / hall hire / services / rooms /
+      everything) or a fixed amount per event / guest / hour / hour after a time; automatic when its
+      conditions match (halls, sites, event types, weekdays, dates, guests, times; empty = every event) or
+      only when the team adds it to an event. On a request the team adds a fee or waives an automatic one
+      (`POST staff/inquiries/:id/fees`). Clients never choose fees. A venue may have none. Charge-type rules
+      (surcharge / percent) are gone: the rules assistant saves such sentences as fees, switched off.
+      Migration `20261220000000_fees.sql` moves the old service-fee add-ons and charge rules into fees.
 
 ## Pricing order (hall hire)
 
 weekday rule rent or base pricing (flat / hourly with tiers and minimum) → price period on top
 (percent multiplies, fixed replaces; the last matching period wins) → zero if the chosen package includes hall hire.
 Venue rules come last: required services are added before pricing; pricing rules add lines to
-`fees` after everything else (percentage add-ons included), each computed from the lines before any rule, so
+`fees` after everything else (fees included), each computed from the lines before any rule, so
 rules never compound. Only `active` rules count; drafts can be tried on /app/rules → "Try a booking".
 Closed dates raise `date_unavailable`; the shortlist shows the reason and offers other spaces.
 Packages: one `package` line (per person × guests, or flat); included menus, per-guest item quantities and
 one of each included service are listed at zero; anything above that is charged normally.
-Percentage add-ons (e.g. a service fee) are ordinary extras: `percent.value`% of the net of their base
-(fnb / space incl. package / extras / rooms / all), computed after rooms and before venue rules. The
+Fees come after rooms: each is computed from the lines before any fee (no compounding); a percentage fee
+is `value`% of the net of its base (fnb / space incl. package / extras / rooms / all). Rules come after
+fees and only add minimum-spend top-ups. The
 catalog used for pricing is `catalogAt(catalog, site of the hall)`: site price changes and hidden items applied.
 
 ## Catalog rule

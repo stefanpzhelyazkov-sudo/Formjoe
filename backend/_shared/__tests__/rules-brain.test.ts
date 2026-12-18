@@ -23,13 +23,14 @@ describe('rulesTurn', () => {
   it('validates AI proposals into drafts and explains what it skipped', async () => {
     const c: Catalog = {
       ...structuredClone(seed),
-      rules: [{ id: 'old', tenantId: seed.tenant.id, title: { en: 'Weekend uplift' }, statement: { en: 'Saturdays +10%.' }, scope: { ...emptyScope(), weekdays: [6] }, effect: { type: 'percent', target: 'total', value: 10 }, status: 'active', sort: 0 }],
+      rules: [{ id: 'old', tenantId: seed.tenant.id, title: { en: 'Weekend minimum' }, statement: { en: 'Saturdays: minimum spend €1000.' }, scope: { ...emptyScope(), weekdays: [6] }, effect: { type: 'min_spend', target: 'total', amount: { amount: 100000, vatRate: 20, includesVat: true } }, status: 'active', sort: 0 }],
     }
     aiSays({
       reply: 'Found 4 rules.',
       rules: [
         { title: { en: 'Late fee', bg: 'Късна такса' }, statement: { en: '€100 per hour after 23:00.', bg: '100 € на час след 23:00.' }, scope: { endsAfter: '23:00', spaceIds: [ROOFTOP, 'ghost'] }, effect: { type: 'surcharge', basis: 'hour_after', amount: { eur: 100, vatIncluded: true } } },
         { title: { en: 'Saturday uplift' }, statement: { en: 'Saturdays cost 5% more.' }, scope: { weekdays: [6] }, effect: { type: 'percent', target: 'total', value: 5 } },
+        { title: { en: 'Saturday minimum' }, statement: { en: 'Saturdays: minimum spend €800.' }, scope: { weekdays: [6] }, effect: { type: 'min_spend', target: 'total', amount: { eur: 800, vatIncluded: true } } },
         { statement: { en: 'Security staff required for 100+ guests.' }, scope: { minGuests: 100 }, effect: { type: 'require_extra', extraId: 'security' } },
         { title: { en: 'Flipchart for seminars' }, statement: { en: 'We recommend a flipchart.' }, effect: { type: 'suggest', extraIds: [FLIPCHART] } },
       ],
@@ -39,15 +40,21 @@ describe('rulesTurn', () => {
     let i = 0
     const turn = await rulesTurn(c, 'our rules…', [], () => `d${i++}`)
     expect(turn.drafts.map((d) => [d.id, d.effect.type, d.status])).toEqual([
-      ['d0', 'surcharge', 'draft'],
-      ['d1', 'percent', 'draft'],
-      ['d3', 'suggest', 'draft'],
+      ['d2', 'min_spend', 'draft'],
+      ['d4', 'suggest', 'draft'],
     ])
-    expect(turn.drafts[0].scope.spaceIds).toEqual([ROOFTOP]) // unknown id dropped
-    expect(turn.drafts[0].effect).toEqual({ type: 'surcharge', basis: 'hour_after', amount: { amount: 10000, vatRate: 20, includesVat: true } })
+    // Charges become fees, switched off until the team turns them on.
+    expect(turn.feeDrafts.map((f) => [f.id, f.charge.kind, f.active, f.auto])).toEqual([
+      ['fee_d0', 'fixed', false, true],
+      ['fee_d1', 'percent', false, true],
+    ])
+    expect(turn.feeDrafts[0].when.spaceIds).toEqual([ROOFTOP]) // unknown id dropped
+    expect(turn.feeDrafts[0].when.endsAfter).toBe('23:00')
+    expect(turn.feeDrafts[0].charge).toEqual({ kind: 'fixed', price: { amount: 10000, vatRate: 20, includesVat: true }, per: 'hour_after' })
+    expect(turn.feeDrafts[1].charge).toEqual({ kind: 'percent', value: 5, of: 'all', vatRate: 20 })
     expect(turn.skipped.map((s) => s.reason)).toEqual(['Not a rule', 'The required service is not in your catalog yet. Add it first.'])
     expect(turn.questions).toEqual(['How much is the cleaning fee?'])
-    expect(turn.problems.map((p) => [p.ruleId, p.otherId])).toContainEqual(['d1', 'old']) // stacks with the active weekend uplift
+    expect(turn.problems.map((p) => [p.ruleId, p.otherId])).toContainEqual(['d2', 'old']) // stacks with the active weekend minimum
     expect(turn.drafts[0].source).toEqual({ kind: 'typed', text: 'our rules…' })
   })
 

@@ -284,9 +284,9 @@ export function fnbCategoriesFor(catalog: Catalog, state: FlowState): Id[] {
   return [...ids.filter((id) => wanted.has(id)), ...ids.filter((id) => !wanted.has(id))]
 }
 
-/** Extras offered in a hall. By default only those the client may choose themselves. */
-export function extrasFor(catalog: Catalog, spaceId?: Id, who: 'client' | 'any' = 'client') {
-  return catalog.extras.filter((x) => (who === 'any' || (x.addedBy ?? 'client') === 'client') && (!spaceId || !x.spaceIds.length || x.spaceIds.includes(spaceId)))
+/** Services offered in a hall (all services are the client's choice; fees are separate). */
+export function extrasFor(catalog: Catalog, spaceId?: Id) {
+  return catalog.extras.filter((x) => !spaceId || !x.spaceIds.length || x.spaceIds.includes(spaceId))
 }
 
 /** Packages the client may pick now (for the chosen space and headcount). */
@@ -476,7 +476,7 @@ export function reduce(catalog: Catalog, state: FlowState, action: FlowAction): 
       const setupStyleId =
         space.setups.length === 1 ? space.setups[0].setupStyleId : (cand?.setupStyleId ?? (space.setups.some((s) => s.setupStyleId === state.brief?.setupStyleId) ? state.brief?.setupStyleId : undefined))
       // Drop anything not offered in the new space.
-      const extras = (sel.extras ?? []).filter((x) => extrasFor(catalog, space.id, 'any').some((e) => e.id === x.extraId))
+      const extras = (sel.extras ?? []).filter((x) => extrasFor(catalog, space.id).some((e) => e.id === x.extraId))
       const items = (sel.items ?? []).filter((i) => space.fnbCategoryIds.includes(catalog.fnbItems.find((x) => x.id === i.itemId)?.categoryId ?? ''))
       const menus = (sel.menus ?? []).filter((m) => space.fnbCategoryIds.includes(catalog.presetMenus.find((x) => x.id === m.menuId)?.categoryId ?? ''))
       const keepPkg = sel.packageId && packagesFor(catalog, space.id).some((p) => p.id === sel.packageId)
@@ -501,7 +501,7 @@ export function reduce(catalog: Catalog, state: FlowState, action: FlowAction): 
       // Add the package's components so the offer, kitchen and ops sheets list them (priced at zero).
       const menus = [...(cleared.menus ?? []).filter((m) => !pkg.menuIds.includes(m.menuId)), ...pkg.menuIds.filter((id) => catalog.presetMenus.some((m) => m.id === id)).map((menuId) => ({ menuId, qty: g }))]
       const items = [...(cleared.items ?? []).filter((i) => !pkg.items.some((x) => x.itemId === i.itemId)), ...pkg.items.map((x) => ({ itemId: x.itemId, qty: Math.ceil(x.qtyPerGuest * g - 1e-9) })).filter((x) => x.qty > 0)]
-      const extras = [...(cleared.extras ?? []).filter((e) => !pkg.extraIds.includes(e.extraId)), ...pkg.extraIds.filter((id) => extrasFor(catalog, sel.spaceId, 'any').some((x) => x.id === id)).map((extraId) => ({ extraId, qty: 1 }))]
+      const extras = [...(cleared.extras ?? []).filter((e) => !pkg.extraIds.includes(e.extraId)), ...pkg.extraIds.filter((id) => extrasFor(catalog, sel.spaceId).some((x) => x.id === id)).map((extraId) => ({ extraId, qty: 1 }))]
       return { state: { ...state, selection: { ...cleared, packageId: pkg.id, menus, items, extras } } }
     }
 

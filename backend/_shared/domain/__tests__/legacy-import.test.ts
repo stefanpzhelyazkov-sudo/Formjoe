@@ -129,10 +129,11 @@ describe('importLegacyConfig', () => {
     expect(r.addOnSpaces).toEqual([{ spaceId: 'v_vitosha', price: { amount: 51200, vatRate: 20, includesVat: true } }])
     expect(r.exclusivity).toBe('exclusive')
     expect(space('v_vitosha').exclusivity).toBe('shared')
-    const fee = catalog.extras.find((x) => x.percent)!
-    expect(fee).toMatchObject({ percent: { value: 7, of: 'fnb' }, addedBy: 'auto' })
-    expect(fee.spaceIds.sort()).toEqual(['v_roof', 'v_vitosha'])
-    expect(fee.spaceIds).not.toContain(g.id)
+    expect(catalog.fees).toHaveLength(1)
+    const fee = catalog.fees[0]
+    expect(fee).toMatchObject({ charge: { kind: 'percent', value: 7, of: 'fnb' }, auto: true, active: true })
+    expect(fee.when.spaceIds.sort()).toEqual(['v_roof', 'v_vitosha'])
+    expect(fee.when.spaceIds).not.toContain(g.id)
   })
 
   it('drops dangling references and reports them', () => {

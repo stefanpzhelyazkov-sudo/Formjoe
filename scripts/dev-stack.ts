@@ -13,7 +13,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { randomBytes, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import type { Catalog } from '../backend/_shared/domain/types.ts'
-import { categoryToRow, eventTypeToRow, extraToRow, itemToRow, menuToRow, policyToRow, roomToRow, setupStyleToRow, spaceToRows } from '../backend/_shared/domain/db.ts'
+import { categoryToRow, eventTypeToRow, extraToRow, feeToRow, itemToRow, menuToRow, policyToRow, roomToRow, setupStyleToRow, spaceToRows } from '../backend/_shared/domain/db.ts'
 
 const PORT = Number(process.env.PORT ?? 8787)
 process.env.SUPABASE_URL = `http://localhost:${PORT}`
@@ -40,8 +40,10 @@ for (const x of c.fnbCategories) tbl('fnb_categories').push(categoryToRow(x))
 for (const x of c.fnbItems) tbl('fnb_items').push(itemToRow(x, tid))
 for (const x of c.presetMenus) tbl('preset_menus').push(menuToRow(x, tid))
 for (const x of c.extras) tbl('extras').push(extraToRow(x))
-// A staff-only add-on, to exercise "your team adds it per event".
-tbl('extras').push(extraToRow({ id: 'ext_staff_tip', tenantId: tid, name: { en: 'Staff gratuity', bg: 'Бакшиш за персонала' }, price: { amount: 0, vatRate: 20, includesVat: false }, unit: 'event', maxQty: 1, options: [], spaceIds: [], complimentaryInSpaceIds: [], percent: { value: 5, of: 'all' }, addedBy: 'staff', sort: 999 }))
+for (const f of c.fees ?? []) tbl('fees').push(feeToRow(f))
+// A fee the team adds by hand, to exercise "only when your team adds it".
+const scope0 = { locationIds: [], spaceIds: [], eventTypeIds: [], weekdays: [] }
+tbl('fees').push(feeToRow({ id: 'fee_gratuity', tenantId: tid, name: { en: 'Staff gratuity', bg: 'Бакшиш за персонала' }, charge: { kind: 'percent', value: 5, of: 'all', vatRate: 20 }, auto: false, when: scope0, active: true, sort: 10 }))
 for (const x of c.roomTypes) tbl('room_types').push(roomToRow(x))
 for (const x of c.policies) tbl('policies').push(policyToRow(x))
 // Phase 7 demo data (dev only): a service category, a package, a price period and a closed day.
@@ -52,11 +54,13 @@ if (process.env.DEMO_PHASE7 !== '0') {
   tbl('rate_seasons').push({ id: 'season_dec', tenant_id: tid, name: { en: 'December', bg: 'Декември' }, date_from: '2026-12-01', date_to: '2026-12-31', weekdays: [], space_ids: [], adjust: { kind: 'percent', value: 20 }, sort: 0 })
   const sc = (x: Record<string, unknown> = {}) => ({ locationIds: [], spaceIds: [], eventTypeIds: [], weekdays: [], ...x })
   tbl('rules').push(
-    { id: 'rule_late', tenant_id: tid, title: { en: 'Late-night fee', bg: 'Такса след полунощ' }, statement: { en: '€100 for every hour after midnight.', bg: '100 € за всеки час след полунощ.' }, scope: sc({ endsAfter: '00:00' }), effect: { type: 'surcharge', basis: 'hour_after', amount: { amount: 10000, vatRate: 20, includesVat: true } }, status: 'active', source: { kind: 'typed' }, sort: 0 },
     { id: 'rule_lead', tenant_id: tid, title: { en: 'Book 3 days ahead', bg: 'Резервация 3 дни предварително' }, statement: { en: 'Events must be booked at least 3 days in advance.', bg: 'Събитията се резервират поне 3 дни предварително.' }, scope: sc(), effect: { type: 'lead_time', days: 3 }, status: 'active', sort: 1 },
     { id: 'rule_flip', tenant_id: tid, title: { en: 'Flipchart for meetings', bg: 'Флипчарт за срещи' }, statement: { en: 'Most meetings in the Green Room add a flipchart.', bg: 'Повечето срещи в Green Room добавят флипчарт.' }, scope: sc({ spaceIds: ['v_1774878922902'] }), effect: { type: 'suggest', extraIds: ['svc_1774869010306'], menuIds: [], packageIds: [] }, status: 'active', sort: 2 },
     { id: 'rule_dep', tenant_id: tid, title: { en: 'Saturday deposit', bg: 'Депозит в събота' }, statement: { en: 'Saturday events need a 50% deposit to confirm.', bg: 'Събитията в събота изискват 50% депозит за потвърждение.' }, scope: sc({ weekdays: [6] }), effect: { type: 'terms' }, status: 'active', sort: 3 },
-    { id: 'rule_draft', tenant_id: tid, title: { en: 'Weekday discount', bg: 'Отстъпка в делничен ден' }, statement: { en: '10% off hall hire Monday to Thursday.', bg: '10% отстъпка от наема от понеделник до четвъртък.' }, scope: sc({ weekdays: [1, 2, 3, 4] }), effect: { type: 'percent', target: 'space', value: -10 }, status: 'draft', sort: 4 },
+  )
+  tbl('fees').push(
+    feeToRow({ id: 'fee_late', tenantId: tid, name: { en: 'Late-night fee', bg: 'Такса след полунощ' }, description: { en: '€100 for every hour after midnight.', bg: '100 € за всеки час след полунощ.' }, charge: { kind: 'fixed', price: { amount: 10000, vatRate: 20, includesVat: true }, per: 'hour_after' }, auto: true, when: sc({ endsAfter: '00:00' }) as never, active: true, sort: 1 }),
+    feeToRow({ id: 'fee_weekday', tenantId: tid, name: { en: 'Weekday discount', bg: 'Отстъпка в делничен ден' }, charge: { kind: 'percent', value: -10, of: 'space', vatRate: 20 }, auto: true, when: sc({ weekdays: [1, 2, 3, 4] }) as never, active: false, sort: 2 }),
   )
   tbl('blackouts').push({ id: 'closed_nye', tenant_id: tid, date_from: '2026-12-31', date_to: '2026-12-31', space_ids: [], reason: { en: "Closed for New Year's Eve", bg: 'Затворено за Нова година' } })
 }

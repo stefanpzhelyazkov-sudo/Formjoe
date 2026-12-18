@@ -48,47 +48,23 @@ describe('scope', () => {
 })
 
 describe('pricing rules', () => {
-  it('charges a late-night surcharge per hour after 23:00', () => {
-    const c = withRules(rule({ type: 'surcharge', basis: 'hour_after', amount: eur(100) }, { endsAfter: '23:00' }))
-    expect(feeLines(c, sel())).toHaveLength(0)
-    const [l] = feeLines(c, sel({ endTime: '01:30' }))
-    expect([l.qty, l.gross, l.section]).toEqual([3, 30000, 'fees'])
-  })
-
-  it('adds a per-person surcharge only for the event type it names', () => {
-    const wedding = seed.eventTypes[0].id
-    const c = withRules(rule({ type: 'surcharge', basis: 'person', amount: eur(5) }, { eventTypeIds: [wedding] }))
-    expect(feeLines(c, sel())).toHaveLength(0)
-    expect(feeLines(c, sel({ eventTypeId: wedding }))[0].gross).toBe(20000)
-  })
-
-  it('takes a percentage of hall hire, keeping the hall VAT rate', () => {
-    const c = withRules(rule({ type: 'percent', target: 'space', value: -10 }, { weekdays: [0, 1, 2, 3, 4] }))
-    expect(feeLines(c, sel())).toHaveLength(0) // Saturday
-    const [l] = feeLines(c, sel({ date: '2027-03-10' })) // Wednesday
-    const rent = priceSelection(c, sel({ date: '2027-03-10' })).lines.find((x) => x.section === 'space' && x.ref === ROOFTOP)!
-    expect(priceSelection(c, sel({ date: '2027-03-10' })).lines.filter((x) => x.section === 'space')).toHaveLength(2) // rent + drinks top-up, which is not discounted
-    expect(l.vatRate).toBe(rent.vatRate)
-    expect(l.net).toBe(Math.round(-rent.net / 10))
-  })
-
-  it('tops up to a minimum F&B spend and never compounds with other rules', () => {
-    const c = withRules(
-      rule({ type: 'min_spend', target: 'fnb', amount: eur(500) }, { spaceIds: [GREEN] }),
-      rule({ type: 'percent', target: 'total', value: 10 }, { spaceIds: [GREEN] }),
-    )
+  it('tops up to a minimum F&B spend and never compounds with fees', () => {
+    const c: Catalog = {
+      ...withRules(rule({ type: 'min_spend', target: 'fnb', amount: eur(500) }, { spaceIds: [GREEN] })),
+      fees: [{ id: 'f10', tenantId: seed.tenant.id, name: { en: 'Ten percent' }, charge: { kind: 'percent', value: 10, of: 'all', vatRate: 20 }, auto: true, when: { ...emptyScope(), spaceIds: [GREEN] }, active: true, sort: 0 }],
+    }
     const s = sel({ spaceId: GREEN, startTime: '09:00', endTime: '12:00', guests: 20, menus: [{ menuId: COFFEE, qty: 20 }] })
     const offer = priceSelection(c, s)
-    const [minLine, pctLine] = offer.lines.filter((l) => l.ref.startsWith('rule:'))
+    const [minLine] = offer.lines.filter((l) => l.ref.startsWith('rule:'))
     const fnbNet = offer.lines.filter((l) => l.section === 'fnb').reduce((a, l) => a + l.net, 0)
     expect(minLine.net).toBe(Math.round(50000 / 1.2) - fnbNet)
-    const before = offer.lines.filter((l) => !l.ref.startsWith('rule:'))
-    expect(pctLine.net).toBe(Math.round(before.filter((l) => l.vatRate === pctLine.vatRate).reduce((a, l) => a + l.net, 0) / 10))
+    const feeLine = offer.lines.find((l) => l.ref === 'fee:f10')!
+    const before = offer.lines.filter((l) => l.section !== 'fees')
+    expect(feeLine.net).toBe(Math.round(before.reduce((a, l) => a + l.net, 0) / 10)) // the minimum top-up is not in the fee's base
   })
 
-  it('ignores drafts and paused rules', () => {
-    const c = withRules(rule({ type: 'surcharge', basis: 'event', amount: eur(50) }, {}, { status: 'draft' }), rule({ type: 'surcharge', basis: 'event', amount: eur(50) }, {}, { status: 'paused' }))
-    expect(feeLines(c, sel())).toHaveLength(0)
+  it('charges are not rules: the AI path turns them into fees', () => {
+    expect(feeLines(withRules(), sel())).toHaveLength(0)
   })
 })
 
@@ -165,11 +141,11 @@ describe('suggestions, terms and guidance', () => {
 
 describe('checks for staff', () => {
   it('finds broken references, impossible scopes, duplicates and stacking', () => {
-    const a = rule({ type: 'percent', target: 'total', value: 10 }, { weekdays: [6] })
-    const b = rule({ type: 'percent', target: 'total', value: 10 }, { weekdays: [6] }, { statement: a.statement })
-    const c2 = rule({ type: 'percent', target: 'total', value: 5 }, { weekdays: [5, 6] })
+    const a = rule({ type: 'min_spend', target: 'total', amount: eur(1000) }, { weekdays: [6] })
+    const b = rule({ type: 'min_spend', target: 'total', amount: eur(1000) }, { weekdays: [6] }, { statement: a.statement })
+    const c2 = rule({ type: 'min_spend', target: 'total', amount: eur(500) }, { weekdays: [5, 6] })
     const broken = rule({ type: 'require_extra', extraId: 'gone' }, { minGuests: 50, maxGuests: 10 })
-    const noTime = rule({ type: 'surcharge', basis: 'hour_after', amount: eur(10) })
+    const noTime = rule({ type: 'min_spend', target: 'fnb', amount: eur(0) })
     const g1 = rule({ type: 'guidance' })
     const g2 = rule({ type: 'guidance' })
     const c = withRules(a, b, c2, broken, noTime, g1, g2)

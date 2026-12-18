@@ -7,6 +7,7 @@ import type {
   Catalog,
   Location,
   LocationOverride,
+  Fee,
   Package,
   RateSeason,
   Rule,
@@ -45,6 +46,7 @@ export const CATALOG_TABLES = [
   'blackouts',
   'rules',
   'location_overrides',
+  'fees',
 ] as const
 export type CatalogTable = (typeof CATALOG_TABLES)[number]
 
@@ -152,6 +154,7 @@ export function catalogFromRows(tenantRow: Row, rows: Record<CatalogTable, Row[]
       })),
     rules: rowsOf('rules').sort(bySort).map(ruleFromRow),
     locationOverrides: rowsOf('location_overrides').map(overrideFromRow),
+    fees: rowsOf('fees').sort(bySort).map(feeFromRow),
     blackouts: rowsOf('blackouts').map((r): Blackout => ({ id: r.id, tenantId: r.tenant_id, from: r.date_from, to: r.date_to, spaceIds: r.space_ids ?? [], reason: u(r.reason) })),
     spaces: spaces.sort((a, b) => a.sort - b.sort),
     setupStyles: rows.setup_styles.map((r): SetupStyle => ({ id: r.id, key: r.key, name: r.name })),
@@ -220,8 +223,6 @@ export function catalogFromRows(tenantRow: Row, rows: Record<CatalogTable, Row[]
         options: r.options ?? [],
         spaceIds: r.space_ids ?? [],
         complimentaryInSpaceIds: r.complimentary_in_space_ids ?? [],
-        percent: r.percent && r.percent.value != null ? { value: Number(r.percent.value), of: r.percent.of ?? 'fnb' } : undefined,
-        addedBy: r.added_by ?? 'client',
         sort: r.sort,
       })),
     roomTypes: rows.room_types
@@ -347,8 +348,6 @@ export const extraToRow = (x: Extra): Row => ({
   options: x.options,
   space_ids: x.spaceIds,
   complimentary_in_space_ids: x.complimentaryInSpaceIds,
-  percent: x.percent ?? null,
-  added_by: x.addedBy ?? 'client',
   sort: x.sort,
 })
 
@@ -495,4 +494,28 @@ export const overrideToRow = (o: LocationOverride): Row => ({
   price: o.price ?? null,
   price_double: o.priceDouble ?? null,
   hidden: o.hidden,
+})
+
+export const feeFromRow = (r: Row): Fee => ({
+  id: r.id,
+  tenantId: r.tenant_id,
+  name: r.name ?? {},
+  description: u(r.description),
+  charge: r.charge,
+  auto: !!r.auto,
+  when: { locationIds: [], spaceIds: [], eventTypeIds: [], weekdays: [], ...(r.conditions ?? {}) },
+  active: r.active !== false,
+  sort: r.sort ?? 0,
+})
+
+export const feeToRow = (f: Fee): Row => ({
+  id: f.id,
+  tenant_id: f.tenantId,
+  name: f.name,
+  description: f.description ?? null,
+  charge: f.charge,
+  auto: f.auto,
+  conditions: f.when,
+  active: f.active,
+  sort: f.sort,
 })

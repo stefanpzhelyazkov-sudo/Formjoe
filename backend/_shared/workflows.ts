@@ -8,6 +8,7 @@
  *  - Edits after confirmation create a new offer version and re-send the sheets,
  *    marked as an update.
  */
+import { feeMatches } from './domain/fees.ts'
 import { canSubmit, selectionOf, type FlowState } from './domain/flow.ts'
 import { renderKitchenSheet, renderOffer, renderOpsSheet, type DocContext } from './domain/documents.ts'
 import { tx } from './domain/i18n.ts'
@@ -182,24 +183,25 @@ export async function reissueConfirmed(catalog: Catalog, inq: Row) {
 }
 
 /**
- * Staff add or remove an add-on on one event (a service fee, a staff-only service) or waive
- * an always-added one. If the client already has an offer, a new version is made; the client
- * is not emailed automatically.
+ * The team adds a fee to one event or waives an automatic one there. If the client already has
+ * an offer, a new version is made; the client is not emailed automatically.
  */
-export async function setStaffExtra(catalog: Catalog, inq: Row, extraId: string, on: boolean, by?: string) {
-  const extra = catalog.extras.find((x) => x.id === extraId)
-  if (!extra) throw new HttpError(404, 'Unknown add-on.', 'not_found')
+export async function setEventFee(catalog: Catalog, inq: Row, feeId: string, on: boolean, by?: string) {
+  const fee = (catalog.fees ?? []).find((x) => x.id === feeId)
+  if (!fee) throw new HttpError(404, 'Unknown fee.', 'not_found')
   const flow = inq.flow as FlowState
   const sel = flow.selection
-  let extras = (sel.extras ?? []).filter((x) => x.extraId !== extraId)
-  let waived = (sel.waivedExtras ?? []).filter((id) => id !== extraId)
-  if (extra.addedBy === 'auto') {
-    if (!on) waived = [...waived, extraId]
-  } else if (on) extras = [...extras, { extraId, qty: 1 }]
-  const next: FlowState = { ...flow, selection: { ...sel, extras, waivedExtras: waived.length ? waived : undefined } }
+  let added = (sel.fees?.added ?? []).filter((id) => id !== feeId)
+  let waived = (sel.fees?.waived ?? []).filter((id) => id !== feeId)
+  // An automatic fee that applies here is waived when switched off; anything else is added by hand.
+  const ctx = { date: sel.date, startTime: sel.startTime, endTime: sel.endTime, guests: sel.guests, spaceId: sel.spaceId, eventTypeId: sel.eventTypeId }
+  const automatic = fee.auto && feeMatches(catalog, fee, ctx)
+  if (on && !automatic) added = [...added, feeId]
+  if (!on && automatic) waived = [...waived, feeId]
+  const next: FlowState = { ...flow, selection: { ...sel, fees: { added, waived } } }
   const saved = await saveFlow(inq, next)
-  const name = extra.name.en ?? Object.values(extra.name)[0] ?? 'Add-on'
-  await activity({ tenantId: inq.tenant_id, inquiryId: inq.id, contactId: inq.contact_id, kind: 'note', body: `${on ? 'Added' : extra.addedBy === 'auto' ? 'Waived' : 'Removed'}: ${name}`, createdBy: by })
+  const name = fee.name.en ?? Object.values(fee.name)[0] ?? 'Fee'
+  await activity({ tenantId: inq.tenant_id, inquiryId: inq.id, contactId: inq.contact_id, kind: 'note', body: `${on ? 'Fee added' : automatic ? 'Fee waived' : 'Fee removed'}: ${name}`, createdBy: by })
   let offer: Row | null = null
   if (['submitted', 'payment_pending', 'confirmed'].includes(saved.status)) offer = await reissueConfirmed(catalog, saved)
   return { inquiry: saved, offer }

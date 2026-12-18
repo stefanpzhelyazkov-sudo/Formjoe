@@ -41,7 +41,8 @@ function digest(c: Catalog) {
       items: c.fnbItems.filter((i) => i.categoryId === f.id).map((i) => ({ id: i.id, name: n(i.name), price: p(i.price) })),
       menus: c.presetMenus.filter((m) => m.categoryId === f.id).map((m) => ({ id: m.id, name: n(m.name), pricing: m.pricing, price: p(m.price) })),
     })),
-    extras: c.extras.map((x) => ({ id: x.id, name: n(x.name), price: p(x.price), spaceIds: x.spaceIds, complimentaryInSpaceIds: x.complimentaryInSpaceIds, percent: x.percent, addedBy: x.addedBy })),
+    extras: c.extras.map((x) => ({ id: x.id, name: n(x.name), price: p(x.price), spaceIds: x.spaceIds, complimentaryInSpaceIds: x.complimentaryInSpaceIds})),
+    fees: (c.fees ?? []).map((f) => ({ id: f.id, name: n(f.name), charge: f.charge, auto: f.auto, when: f.when, active: f.active })),
     rooms: c.roomTypes.map((r) => ({ id: r.id, name: n(r.name), single: p(r.priceSingle), double: p(r.priceDouble) })),
     locations: c.locations.map((l) => ({ id: l.id, name: n(l.name), city: l.city })),
     serviceCategories: c.serviceCategories.map((x) => ({ id: x.id, name: n(x.name), services: c.extras.filter((e) => e.categoryId === x.id).map((e) => e.id) })),
@@ -58,9 +59,10 @@ Op is one of:
  {"op":"upsert_item","value":{"id"?, "categoryId", "name":{"en","bg"}, "description"?:{"en","bg"}, "price":{"eur":number,"vatIncluded":bool}, "unit":"piece"|"portion"|"person"|"bottle", "serving"?: "330ml", "dietary"?: ["vegetarian","vegan","gluten_free"]}}
  {"op":"upsert_menu","value":{"id"?, "categoryId", "name":{...}, "pricing":"per_person"|"per_pack", "price":{"eur":number,"vatIncluded":bool}, "minPeople"?: int, "courses"?: [{"name":{...},"dishes":[{"name":{...},"price"?:{"eur":..}}]}]}}
  {"op":"upsert_space","value":{"id"?, "locationId"?, "areaSqm"?: number, "features"?: [{"en","bg"}], "name":{...}, "description"?:{...}, "setups":[{"setupStyleId","capacity"}], "pricing":{"mode":"flat","rent":{"eur":..}} | {"mode":"hourly","hourly":{"eur":..},"minimumCharge"?:{"eur":..}}, "availability"?:[{"from":"HH:MM","to":"HH:MM"}], "fnbCategoryIds"?: [], "eventTypeIds"?: []}}
- {"op":"upsert_extra","value":{"id"?, "categoryId"?, "name":{...}, "description"?:{...}, "price":{"eur":..}, "unit":"unit"|"event"|"hour"|"person", "maxQty": int, "spaceIds"?: [], "complimentaryInSpaceIds"?: [], "percent"?: {"value": number, "of": "fnb"|"space"|"extras"|"rooms"|"all"}, "addedBy"?: "client"|"staff"|"auto"}}
-   A service fee, tip or surcharge in percent is an ordinary extra with "percent" (any value; price then only carries the VAT rate).
-   "addedBy": "client" = the client can choose it, "staff" = the team adds it per event, "auto" = always added. Only add a service fee if the venue's material says so.
+ {"op":"upsert_extra","value":{"id"?, "categoryId"?, "name":{...}, "description"?:{...}, "price":{"eur":..}, "unit":"unit"|"event"|"hour"|"person", "maxQty": int, "spaceIds"?: [], "complimentaryInSpaceIds"?: []}}
+   Extras are services the client chooses. A charge the venue decides on (service fee, late-night fee, surcharge) is NOT an extra; use upsert_fee.
+ {"op":"upsert_fee","value":{"id"?, "name":{...}, "description"?:{...}, "charge": {"kind":"percent","value":n,"of":"fnb"|"space"|"extras"|"rooms"|"all"} | {"kind":"fixed","price":{"eur":n,"vatIncluded":bool},"per":"event"|"guest"|"hour"|"hour_after"}, "auto": bool (true = added automatically when "when" matches), "when"?: {"spaceIds"?, "locationIds"?, "eventTypeIds"?, "weekdays"?, "dateFrom"?, "dateTo"?, "minGuests"?, "maxGuests"?, "endsAfter"?, "startsBefore"?}}}
+   Only add a fee if the venue's material says it charges one.
  {"op":"upsert_service_category","value":{"id"?, "name":{...}, "description"?:{...}}}   (groups of services: AV, entertainment, decor, staffing… whatever the venue uses)
  {"op":"upsert_location","value":{"id"?, "name":{...}, "address"?, "city"?, "country"?}}   (a site of the business; spaces point to it with "locationId")
  {"op":"upsert_package","value":{"id"?, "name":{...}, "description"?:{...}, "pricing":"per_person"|"flat", "price":{"eur":..}, "minGuests"?, "maxGuests"?, "spaceIds":[], "includesSpaceRent": bool, "waivesMinDrinkSpend": bool, "menuIds":[], "items":[{"itemId","qtyPerGuest"}], "extraIds":[]}}

@@ -3,7 +3,8 @@ import { Link, useParams } from 'react-router-dom'
 import type { FlowState } from '@domain/flow.ts'
 import { tx } from '@domain/i18n.ts'
 import type { OfferLine, Totals } from '@domain/pricing.ts'
-import type { Catalog, Extra } from '@domain/types.ts'
+import type { Catalog, Fee } from '@domain/types.ts'
+import { describeFee, feeMatches, feesOn } from '@domain/fees.ts'
 import { fn } from '../lib/api'
 import { money } from '../lib/format'
 import { supabase } from '../lib/supabase'
@@ -130,7 +131,7 @@ export function InquiryDetail() {
           ) : (
             <p className="text-soft text-sm">The client has not submitted yet. Step: {flow?.step ?? '—'}.</p>
           )}
-          <StaffAddOns catalog={catalog} flow={flow} inquiryId={inq.id} hasOffer={!!offer && ['submitted', 'payment_pending', 'confirmed'].includes(inq.status)} onChanged={load} />
+          <EventFees catalog={catalog} flow={flow} inquiryId={inq.id} hasOffer={!!offer && ['submitted', 'payment_pending', 'confirmed'].includes(inq.status)} onChanged={load} />
           {flow?.brief?.text && (<><h3 className="font-medium mt-6 mb-1">Brief</h3><p className="text-sm whitespace-pre-wrap">{flow.brief.text}</p></>)}
           {flow?.brief?.notes && (<><h3 className="font-medium mt-4 mb-1">Notes for the team</h3><p className="text-sm whitespace-pre-wrap">{flow.brief.notes}</p></>)}
           {offers.length > 0 && (
@@ -184,21 +185,22 @@ export function InquiryDetail() {
 }
 
 /**
- * Add-ons the team decides per event: those set to "your team adds it" can be ticked on,
- * "always added" ones can be waived. A change makes a new offer version (not emailed).
+ * Fees on this event: automatic fees that match can be waived; any other fee can be added by
+ * hand. A change makes a new offer version (not emailed). Clients never choose fees.
  */
-function StaffAddOns({ catalog, flow, inquiryId, hasOffer, onChanged }: { catalog: Catalog; flow: FlowState; inquiryId: string; hasOffer: boolean; onChanged: () => Promise<void> }) {
+function EventFees({ catalog, flow, inquiryId, hasOffer, onChanged }: { catalog: Catalog; flow: FlowState; inquiryId: string; hasOffer: boolean; onChanged: () => Promise<void> }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
-  const spaceId = flow?.selection?.spaceId
-  const list = catalog.extras.filter((x) => x.addedBy !== 'client' && (!spaceId || !x.spaceIds.length || x.spaceIds.includes(spaceId)))
-  if (!list.length || !flow) return null
-  const isOn = (x: Extra) => (x.addedBy === 'auto' ? !(flow.selection.waivedExtras ?? []).includes(x.id) : (flow.selection.extras ?? []).some((e) => e.extraId === x.id && e.qty > 0))
-  const toggle = async (x: Extra) => {
-    setBusy(x.id)
+  const fees = (catalog.fees ?? []).filter((f) => f.active)
+  if (!fees.length || !flow) return null
+  const sel = flow.selection
+  const ctx = { date: sel.date, startTime: sel.startTime, endTime: sel.endTime, guests: sel.guests, spaceId: sel.spaceId, eventTypeId: sel.eventTypeId }
+  const on = new Set(feesOn(catalog, ctx, sel.fees).map((f) => f.id))
+  const toggle = async (f: Fee) => {
+    setBusy(f.id)
     setMsg(null)
     try {
-      const r = await fn<{ offer?: { version: number } | null }>('staff', `inquiries/${inquiryId}/extras`, { body: { extraId: x.id, on: !isOn(x) } })
+      const r = await fn<{ offer?: { version: number } | null }>('staff', `inquiries/${inquiryId}/fees`, { body: { feeId: f.id, on: !on.has(f.id) } })
       await onChanged()
       if (r.offer) setMsg(`Offer v${r.offer.version} made. Send it to the client when ready.`)
     } catch (e) {
@@ -209,18 +211,21 @@ function StaffAddOns({ catalog, flow, inquiryId, hasOffer, onChanged }: { catalo
   }
   return (
     <>
-      <h3 className="font-medium mt-6 mb-1">Fees and team add-ons</h3>
-      <p className="text-xs text-soft mb-2">Only your team sees these. {hasOffer ? 'A change makes a new offer version.' : 'They apply when the client submits.'}</p>
+      <h3 className="font-medium mt-6 mb-1">Fees</h3>
+      <p className="text-xs text-soft mb-2">Only your team sees this. {hasOffer ? 'A change makes a new offer version.' : 'Applied when the client submits.'}</p>
       <ul className="space-y-1.5 text-sm">
-        {list.map((x) => (
-          <li key={x.id}>
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={isOn(x)} disabled={!!busy} onChange={() => toggle(x)} />
-              <span>{tx(x.name, 'en')}</span>
-              <span className="text-soft">{x.percent ? `${x.percent.value}%` : money(x.price.amount)}{x.addedBy === 'auto' ? ' · always added unless waived' : ''}</span>
-            </label>
-          </li>
-        ))}
+        {fees.map((f) => {
+          const automatic = f.auto && feeMatches(catalog, f, ctx)
+          return (
+            <li key={f.id}>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={on.has(f.id)} disabled={!!busy} onChange={() => toggle(f)} />
+                <span>{tx(f.name, 'en')}</span>
+                <span className="text-soft">{describeFee(catalog, f).split(' · ')[0]}{automatic ? (on.has(f.id) ? ' · automatic here' : ' · waived on this event') : ''}</span>
+              </label>
+            </li>
+          )
+        })}
       </ul>
       {msg && <p className="text-sm text-soft mt-2">{msg}</p>}
     </>

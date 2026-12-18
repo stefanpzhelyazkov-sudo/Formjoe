@@ -41,10 +41,6 @@ const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 export function describeEffect(c: Catalog, e: RuleEffect, scope: RuleScope): string {
   const p = (x: { amount: number; includesVat: boolean; vatRate: number }) => `${g(split(x).gross)} incl. VAT`
   switch (e.type) {
-    case 'surcharge':
-      return `${e.amount.amount < 0 ? 'Discount' : 'Adds'} ${p(e.amount)} ${{ event: 'per event', person: 'per guest', hour: 'per hour', hour_after: `per hour after ${scope.endsAfter ?? '?'}` }[e.basis]}`
-    case 'percent':
-      return `${e.value > 0 ? '+' : ''}${e.value}% on ${{ space: 'hall hire', fnb: 'food & drinks', total: 'the whole offer' }[e.target]}`
     case 'min_spend':
       return `Minimum ${{ fnb: 'food & drinks', total: 'total' }[e.target]} spend ${p(e.amount)}; the shortfall is charged`
     case 'block':
@@ -74,7 +70,7 @@ export function Rules() {
   const [files, setFiles] = useState<Attachment[]>([])
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
-  const [last, setLast] = useState<{ reply: string; questions: string[]; skipped: { text: string; reason: string }[]; fallback?: boolean } | null>(null)
+  const [last, setLast] = useState<{ reply: string; questions: string[]; feeDrafts?: { id: string; name: Record<string, string> }[]; skipped: { text: string; reason: string }[]; fallback?: boolean } | null>(null)
   const [edit, setEdit] = useState<Rule | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   // Anyone on the team can write rules and make them live; every change is kept in the history.
@@ -98,7 +94,7 @@ export function Rules() {
     setBusy(true)
     setErr(null)
     try {
-      const r = await fn<{ reply: string; questions: string[]; skipped: { text: string; reason: string }[]; fallback?: boolean }>('staff', 'rules/parse', { body: { tenantId: tenant.id, text, attachments: files } })
+      const r = await fn<{ reply: string; questions: string[]; feeDrafts?: { id: string; name: Record<string, string> }[]; skipped: { text: string; reason: string }[]; fallback?: boolean }>('staff', 'rules/parse', { body: { tenantId: tenant.id, text, attachments: files } })
       setLast(r)
       setText('')
       setFiles([])
@@ -164,6 +160,12 @@ export function Rules() {
           {last && (
             <div className="mt-4 rounded-xl bg-cream/60 p-4 text-sm space-y-2">
               {last.reply && <p>{last.reply}</p>}
+              {(last.feeDrafts?.length ?? 0) > 0 && (
+                <p>
+                  {last.feeDrafts!.length === 1 ? 'One charge was' : `${last.feeDrafts!.length} charges were`} saved as {last.feeDrafts!.length === 1 ? 'a fee' : 'fees'}, switched off until you check {last.feeDrafts!.length === 1 ? 'it' : 'them'}: {last.feeDrafts!.map((f) => n(f.name)).join(', ')}.{' '}
+                  <a className="text-accent" href="/app/catalog?tab=fees">Open Fees →</a>
+                </p>
+              )}
               {last.questions.length > 0 && (
                 <div><div className="font-medium">Questions before I can add the rest</div><ul className="list-disc pl-5">{last.questions.map((q, i) => <li key={i}>{q}</li>)}</ul></div>
               )}
@@ -277,8 +279,6 @@ export function RuleCard({ c, r, problems, actions }: { c: Catalog; r: Rule; pro
 // ─────────────────────────────── Editor ───────────────────────────────
 
 const EFFECTS: { type: RuleEffect['type']; label: string }[] = [
-  { type: 'surcharge', label: 'Surcharge or fee' },
-  { type: 'percent', label: 'Percentage up or down' },
   { type: 'min_spend', label: 'Minimum spend' },
   { type: 'block', label: 'Not bookable' },
   { type: 'lead_time', label: 'Book at least N days ahead' },
@@ -293,8 +293,6 @@ const EFFECTS: { type: RuleEffect['type']; label: string }[] = [
 function defaultEffect(type: RuleEffect['type'], c: Catalog): RuleEffect {
   const zero = { amount: 0, vatRate: c.tenant.vat.standard, includesVat: true }
   switch (type) {
-    case 'surcharge': return { type, basis: 'event', amount: zero }
-    case 'percent': return { type, target: 'total', value: 10 }
     case 'min_spend': return { type, target: 'fnb', amount: zero }
     case 'lead_time': return { type, days: 7 }
     case 'latest_end': return { type, time: '23:00' }
@@ -347,25 +345,7 @@ function RuleEditor({ c, initial, onClose }: { c: Catalog; initial: Rule; onClos
         </select>
       </label>
 
-      {e.type === 'surcharge' && (
-        <>
-          <label className="block"><Label>Charged</Label>
-            <select className="field" value={e.basis} onChange={(ev) => setEffect({ basis: ev.target.value as 'event' })}>
-              <option value="event">Once per event</option><option value="person">Per guest</option><option value="hour">Per hour of the event</option><option value="hour_after">Per hour after a time</option>
-            </select>
-          </label>
-          {e.basis === 'hour_after' && <label className="block"><Label hint="each started hour after this time is charged">After</Label><input className="field !w-32" type="time" value={r.scope.endsAfter ?? ''} onChange={(ev) => setScope({ endsAfter: ev.target.value || undefined })} /></label>}
-          <PriceField label="Amount" value={e.amount} onChange={(amount) => setEffect({ amount })} vatRates={vats} />
-        </>
-      )}
-      {e.type === 'percent' && (
-        <div className="grid grid-cols-2 gap-3">
-          <label><Label>On</Label>
-            <select className="field" value={e.target} onChange={(ev) => setEffect({ target: ev.target.value as 'total' })}><option value="space">Hall hire</option><option value="fnb">Food & drinks</option><option value="total">The whole offer</option></select>
-          </label>
-          <label><Label hint="minus for a discount">Percent</Label><input className="field tabular-nums" inputMode="numeric" value={e.value} onChange={(ev) => setEffect({ value: Number(ev.target.value.replace(/[^\d.-]/g, '')) || 0 })} /></label>
-        </div>
-      )}
+      <p className="text-sm text-soft">Charges, surcharges and service fees are set up under <a className="text-accent" href="/app/catalog?tab=fees">Catalog → Fees</a>.</p>
       {e.type === 'min_spend' && (
         <>
           <label className="block"><Label>Counted on</Label><select className="field" value={e.target} onChange={(ev) => setEffect({ target: ev.target.value as 'fnb' })}><option value="fnb">Food & drinks</option><option value="total">The whole offer</option></select></label>
@@ -391,28 +371,7 @@ function RuleEditor({ c, initial, onClose }: { c: Catalog; initial: Rule; onClos
         </>
       )}
 
-      <div className="border-t border-line pt-4">
-        <div className="font-display text-lg mb-1">When it applies</div>
-        <p className="text-sm text-soft mb-3">Leave everything empty for every booking.</p>
-        <div className="space-y-4">
-          <Chips label="Days of the week" options={DAYS.map((d, i) => ({ id: String(i), name: d }))} value={r.scope.weekdays.map(String)} onChange={(d) => setScope({ weekdays: d.map(Number).sort() as Weekday[] })} />
-          <div className="grid grid-cols-2 gap-3">
-            <label><Label>From date</Label><input className="field" type="date" value={r.scope.dateFrom ?? ''} onChange={(ev) => setScope({ dateFrom: ev.target.value || undefined })} /></label>
-            <label><Label>To date</Label><input className="field" type="date" value={r.scope.dateTo ?? ''} onChange={(ev) => setScope({ dateTo: ev.target.value || undefined })} /></label>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <NumberField label="From guests" value={r.scope.minGuests} onChange={(minGuests) => setScope({ minGuests })} />
-            <NumberField label="Up to guests" value={r.scope.maxGuests} onChange={(maxGuests) => setScope({ maxGuests })} />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <label><Label>Event ends after</Label><input className="field" type="time" value={r.scope.endsAfter ?? ''} onChange={(ev) => setScope({ endsAfter: ev.target.value || undefined })} /></label>
-            <label><Label>Event starts before</Label><input className="field" type="time" value={r.scope.startsBefore ?? ''} onChange={(ev) => setScope({ startsBefore: ev.target.value || undefined })} /></label>
-          </div>
-          <Chips label="Spaces" options={c.spaces.map((x) => ({ id: x.id, name: n(x.name) }))} value={r.scope.spaceIds} onChange={(spaceIds) => setScope({ spaceIds })} />
-          {c.locations.length > 0 && <Chips label="Locations" options={c.locations.map((x) => ({ id: x.id, name: n(x.name) }))} value={r.scope.locationIds} onChange={(locationIds) => setScope({ locationIds })} />}
-          {c.eventTypes.length > 0 && <Chips label="Event types" options={c.eventTypes.map((x) => ({ id: x.id, name: n(x.name) }))} value={r.scope.eventTypeIds} onChange={(eventTypeIds) => setScope({ eventTypeIds })} />}
-        </div>
-      </div>
+      <ScopeFields c={c} scope={r.scope} onChange={setScope} />
       {problems.map((p, i) => <p key={i} className="text-bad text-sm">{p.message}</p>)}
     </Drawer>
   )
@@ -473,5 +432,33 @@ function Tester({ c }: { c: Catalog }) {
         </div>
       </div>
     </section>
+  )
+}
+
+/** "When it applies": the conditions shared by rules and fees. Empty = every booking. */
+export function ScopeFields({ c, scope, onChange, title = 'When it applies', hint = 'Leave everything empty for every booking.' }: { c: Catalog; scope: RuleScope; onChange: (x: Partial<RuleScope>) => void; title?: string; hint?: string }) {
+  return (
+      <div className="border-t border-line pt-4">
+        <div className="font-display text-lg mb-1">{title}</div>
+        <p className="text-sm text-soft mb-3">{hint}</p>
+        <div className="space-y-4">
+          <Chips label="Days of the week" options={DAYS.map((d, i) => ({ id: String(i), name: d }))} value={scope.weekdays.map(String)} onChange={(d) => onChange({ weekdays: d.map(Number).sort() as Weekday[] })} />
+          <div className="grid grid-cols-2 gap-3">
+            <label><Label>From date</Label><input className="field" type="date" value={scope.dateFrom ?? ''} onChange={(ev) => onChange({ dateFrom: ev.target.value || undefined })} /></label>
+            <label><Label>To date</Label><input className="field" type="date" value={scope.dateTo ?? ''} onChange={(ev) => onChange({ dateTo: ev.target.value || undefined })} /></label>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <NumberField label="From guests" value={scope.minGuests} onChange={(minGuests) => onChange({ minGuests })} />
+            <NumberField label="Up to guests" value={scope.maxGuests} onChange={(maxGuests) => onChange({ maxGuests })} />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <label><Label>Event ends after</Label><input className="field" type="time" value={scope.endsAfter ?? ''} onChange={(ev) => onChange({ endsAfter: ev.target.value || undefined })} /></label>
+            <label><Label>Event starts before</Label><input className="field" type="time" value={scope.startsBefore ?? ''} onChange={(ev) => onChange({ startsBefore: ev.target.value || undefined })} /></label>
+          </div>
+          <Chips label="Spaces" options={c.spaces.map((x) => ({ id: x.id, name: n(x.name) }))} value={scope.spaceIds} onChange={(spaceIds) => onChange({ spaceIds })} />
+          {c.locations.length > 0 && <Chips label="Locations" options={c.locations.map((x) => ({ id: x.id, name: n(x.name) }))} value={scope.locationIds} onChange={(locationIds) => onChange({ locationIds })} />}
+          {c.eventTypes.length > 0 && <Chips label="Event types" options={c.eventTypes.map((x) => ({ id: x.id, name: n(x.name) }))} value={scope.eventTypeIds} onChange={(eventTypeIds) => onChange({ eventTypeIds })} />}
+        </div>
+      </div>
   )
 }

@@ -17,7 +17,7 @@ function itemsOf(c: Catalog, k: OverrideKind): { id: string; name: string; price
     case 'preset_menu':
       return c.presetMenus.map((m) => ({ id: m.id, name: n(m.name), price: m.price }))
     case 'extra':
-      return c.extras.map((x) => ({ id: x.id, name: n(x.name), price: x.percent ? undefined : x.price }))
+      return c.extras.map((x) => ({ id: x.id, name: n(x.name), price: x.price }))
     case 'package':
       return c.packages.map((p) => ({ id: p.id, name: n(p.name), price: p.price }))
     case 'room':

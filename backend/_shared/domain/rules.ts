@@ -8,8 +8,8 @@
  * Order inside priceSelection:
  *  1. required services are added to the selection before pricing (they price like any extra);
  *  2. availability and required-F&B checks raise issues (blocking submit);
- *  3. pricing rules add lines to the `fees` section after everything else, the service fee
- *     included, so a rule never changes the base of another rule or of the service fee.
+ *  3. minimum-spend rules add a top-up line to the `fees` section after everything else, fees
+ *     included. Charges and surcharges are Fees (fees.ts), not rules.
  */
 import type { Catalog, Id, Localized, Rule, RuleEffect, RuleKind, RuleScope, Weekday } from './types.ts'
 
@@ -26,8 +26,6 @@ export interface RuleContext {
 }
 
 export const RULE_KIND: Record<RuleEffect['type'], RuleKind> = {
-  surcharge: 'pricing',
-  percent: 'pricing',
   min_spend: 'pricing',
   block: 'availability',
   lead_time: 'availability',
@@ -162,9 +160,7 @@ export function checkRules(catalog: Catalog, rules: Rule[] = catalog.rules ?? []
     const e = r.effect
     if (e.type === 'require_extra' && !catalog.extras.some((x) => x.id === e.extraId)) bad('requires a service that no longer exists.')
     if (e.type === 'require_fnb' && !catalog.fnbCategories.some((x) => x.id === e.categoryId)) bad('requires a food & drinks category that no longer exists.')
-    if (e.type === 'surcharge' && e.basis === 'hour_after' && !s.endsAfter) bad('charges per hour after a time, but no time is set.')
-    if ((e.type === 'surcharge' || e.type === 'min_spend') && !(e.amount.amount > 0)) bad('has no amount.')
-    if (e.type === 'percent' && (!e.value || e.value <= -100)) bad('has an invalid percentage.')
+    if (e.type === 'min_spend' && !(e.amount.amount > 0)) bad('has no amount.')
     if (r.effect.type !== 'guidance' && !Object.values(r.statement).some((x) => x?.trim())) bad('has no wording for clients.')
   }
   const active = rules.filter((r) => r.status === 'active')
@@ -174,7 +170,7 @@ export function checkRules(catalog: Catalog, rules: Rule[] = catalog.rules ?? []
       const b = active[j]
       if (JSON.stringify([a.scope, a.effect, a.statement]) === JSON.stringify([b.scope, b.effect, b.statement]))
         out.push({ ruleId: b.id, otherId: a.id, severity: 'warning', message: `${name(b)} does the same as ${name(a)}; both will apply.` })
-      else if (a.effect.type === b.effect.type && ['percent', 'min_spend', 'latest_end', 'lead_time'].includes(a.effect.type) && scopesOverlap(a.scope, b.scope) && sameTarget(a.effect, b.effect))
+      else if (a.effect.type === b.effect.type && ['min_spend', 'latest_end', 'lead_time'].includes(a.effect.type) && scopesOverlap(a.scope, b.scope) && sameTarget(a.effect, b.effect))
         out.push({ ruleId: b.id, otherId: a.id, severity: 'warning', message: `${name(b)} and ${name(a)} can apply to the same booking; check they are meant to stack.` })
     }
   return out
@@ -237,7 +233,7 @@ function price(v: Any, vat: number): import('./types.ts').Price | null {
  * Turn a loosely-shaped proposal into a valid Rule, or explain why it can't be.
  * Unknown ids are dropped from scopes; an effect that points at something missing is refused.
  */
-export function normalizeRule(catalog: Catalog, raw: Any, base: { id: Id; sort: number; source?: Rule['source'] }): { rule: Rule } | { error: string } {
+export function normalizeRule(catalog: Catalog, raw: Any, base: { id: Id; sort: number; source?: Rule['source'] }): { rule: Rule } | { error: string; isFee?: boolean } {
   const vat = catalog.tenant.vat.standard
   const s = raw?.scope ?? {}
   const scope: RuleScope = {
@@ -256,20 +252,10 @@ export function normalizeRule(catalog: Catalog, raw: Any, base: { id: Id; sort: 
   const e = raw?.effect ?? {}
   let effect: RuleEffect
   switch (e.type) {
-    case 'surcharge': {
-      const amount = price(e.amount, vat)
-      if (!amount || amount.amount <= 0) return { error: 'A surcharge needs an amount.' }
-      const basis = ['event', 'person', 'hour', 'hour_after'].includes(e.basis) ? e.basis : 'event'
-      if (basis === 'hour_after' && !scope.endsAfter) return { error: 'A per-hour-after surcharge needs the time it starts.' }
-      effect = { type: 'surcharge', basis, amount }
-      break
-    }
-    case 'percent': {
-      const value = Number(e.value)
-      if (!Number.isFinite(value) || value === 0 || value <= -100) return { error: 'A percentage rule needs a non-zero percentage.' }
-      effect = { type: 'percent', target: ['space', 'fnb', 'total'].includes(e.target) ? e.target : 'total', value }
-      break
-    }
+    case 'surcharge':
+    case 'percent':
+      // Charges are Fees (domain/fees.ts), not rules. rules-brain turns these into fee drafts.
+      return { error: 'Charges and surcharges are fees. Add it under Fees.', isFee: true }
     case 'min_spend': {
       const amount = price(e.amount, vat)
       if (!amount || amount.amount <= 0) return { error: 'A minimum spend needs an amount.' }
