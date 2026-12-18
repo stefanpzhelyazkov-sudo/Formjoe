@@ -7,7 +7,7 @@ import { tx } from '@domain/i18n.ts'
 import { fn } from '../lib/api'
 import { LocaleCtx, useT } from '../lib/i18n'
 import { money, dateLabel } from '../lib/format'
-import { BasicsCard, BriefCard, ExtrasPicker, FnbPicker, ReviewCard, RoomsPicker, SetupPicker, SpaceCarousel } from './steps'
+import { BasicsCard, BriefCard, BriefHero, ExtrasPicker, FnbPicker, ReviewCard, RoomsPicker, SetupPicker, SpaceCarousel } from './steps'
 
 interface Msg {
   role: 'client' | 'assistant' | 'staff' | 'system'
@@ -26,6 +26,7 @@ interface Loaded {
   status: string
   preview: boolean
   quote: Quote
+  link?: { note?: string; expiresAt?: string; accepted?: boolean }
 }
 
 const STORAGE = (slug: string) => `formjoe:${slug}:token`
@@ -91,7 +92,7 @@ export function ClientFlow() {
   const [params] = useSearchParams()
   const embed = params.get('embed') === '1'
   const [data, setData] = useState<Loaded | null>(null)
-  const [missing, setMissing] = useState(false)
+  const [missing, setMissing] = useState<false | 'missing' | 'expired' | 'inactive'>(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<Localized | null>(null)
   const [locale, setLocale] = useState<Locale>('en')
@@ -104,7 +105,10 @@ export function ClientFlow() {
         setLocale(d.flow.locale)
         store.set(STORAGE(slug), token)
       })
-      .catch(() => setMissing(true))
+      .catch((e) => {
+        const code = (e as { data?: { error?: { code?: string } } }).data?.error?.code
+        setMissing(code === 'link_expired' ? 'expired' : code?.startsWith('link_') ? 'inactive' : 'missing')
+      })
   }, [token, slug])
 
   // Embedded: tell the parent page our height.
@@ -153,11 +157,11 @@ export function ClientFlow() {
 
   const act = useCallback((a: FlowAction) => send({ action: a }), [send])
 
-  const submit = async (note: string) => {
+  const submit = async (note: string, invoicing?: Record<string, string>) => {
     if (!data) return
     setBusy(true)
     try {
-      const r = await fn<{ status: string; error?: { message: string } }>('public', `inquiry/${token}/submit`, { body: { note } })
+      const r = await fn<{ status: string; error?: { message: string } }>('public', `inquiry/${token}/submit`, { body: { note, invoicing } })
       if (r.error) throw new Error(r.error.message)
       const fresh = await fn<Loaded>('public', `inquiry/${token}`)
       setData(fresh)
@@ -173,7 +177,11 @@ export function ClientFlow() {
     if (data) send({ action: { type: 'set_locale', locale: l } })
   }
 
-  if (missing) return <Centered>{locale === 'bg' ? 'Този линк не е валиден.' : 'This link is not valid.'}</Centered>
+  if (missing) {
+    const bg = (navigator.language ?? '').startsWith('bg')
+    const msg = missing === 'expired' ? (bg ? 'Този линк е изтекъл. Свържете се с мястото за нов.' : 'This link has expired. Please contact the venue for a new one.') : missing === 'inactive' ? (bg ? 'Този линк вече не е активен. Свържете се с мястото.' : 'This link is no longer active. Please contact the venue.') : bg ? 'Този линк не е валиден.' : 'This link is not valid.'
+    return <Centered>{msg}</Centered>
+  }
   if (!data) return <Centered><Dots /></Centered>
 
   const { catalog, flow, quote } = data
@@ -186,19 +194,26 @@ export function ClientFlow() {
     <LocaleCtx.Provider value={locale}>
       <div className={`min-h-full ${embed ? '' : 'pb-28 lg:pb-10'}`}>
         <Header catalog={catalog} locale={locale} onLocale={switchLocale} preview={data.preview} />
-        <main className="mx-auto max-w-6xl px-4 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10">
-          <section className="max-w-2xl w-full mx-auto lg:mx-0 pt-6 space-y-5">
-            {catalog.tenant.branding.heroImageUrl && step === 'basics' && (
+        <main className={`mx-auto max-w-6xl px-4 ${step === 'brief' ? '' : 'lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10'}`}>
+          <section className={`max-w-2xl w-full mx-auto ${step === 'brief' ? '' : 'lg:mx-0'} pt-6 space-y-5`}>
+            {catalog.tenant.branding.heroImageUrl && step === 'brief' && !visible.some((m) => m.role === 'client') && (
               <img src={catalog.tenant.branding.heroImageUrl} alt="" className="w-full aspect-[16/7] object-cover rounded-3xl fade-in" />
             )}
-            {visible.map((m, i) => <Bubble key={i} msg={m} />)}
+            {step === 'brief' && !visible.some((m) => m.role === 'client') && <BriefHero catalog={catalog} />}
+            {data.link?.note && (
+              <div className="card p-4 bg-cream/60 fade-in">
+                <div className="text-xs uppercase tracking-wide text-mute mb-1">{tx({ en: 'A message from', bg: 'Съобщение от' }, locale)} {catalog.tenant.name}</div>
+                <p className="text-[15px] whitespace-pre-wrap">{data.link.note}</p>
+              </div>
+            )}
+            {visible.map((m, i) => <Bubble key={i} msg={m} accent={catalog.tenant.branding.accentColor} />)}
             {busy && <div className="text-soft pl-1"><Dots /></div>}
             {error && <div className="rounded-xl bg-bad-soft text-bad px-4 py-3 text-sm fade-in">{tx(error, locale)}</div>}
 
             {!locked && (
               <div className="pt-1">
                 {step === 'basics' && <BasicsCard catalog={catalog} flow={flow} act={act} busy={busy} />}
-                {step === 'brief' && <BriefCard busy={busy} onSend={(text) => send({ message: text })} />}
+                {step === 'brief' && <BriefCard catalog={catalog} flow={flow} busy={busy} onSend={(text) => send({ message: text })} />}
                 {step === 'space' && <SpaceCarousel catalog={catalog} flow={flow} act={act} busy={busy} why={lastWhy} />}
                 {step === 'setup' && <SetupPicker catalog={catalog} flow={flow} act={act} busy={busy} />}
                 {step === 'fnb' && <FnbPicker catalog={catalog} flow={flow} act={act} busy={busy} />}
@@ -212,13 +227,13 @@ export function ClientFlow() {
             <StepNav flow={flow} act={act} locked={locked} />
             <div ref={bottom} />
           </section>
-          <aside className="hidden lg:block pt-6">
+          <aside className={step === 'brief' ? 'hidden' : 'hidden lg:block pt-6'}>
             <div className="sticky top-20">
               <Summary catalog={catalog} flow={flow} quote={quote} />
             </div>
           </aside>
         </main>
-        {!embed && <MobileTotal catalog={catalog} flow={flow} quote={quote} />}
+        {!embed && step !== 'brief' && <MobileTotal catalog={catalog} flow={flow} quote={quote} />}
       </div>
     </LocaleCtx.Provider>
   )
@@ -243,14 +258,21 @@ function Header({ catalog, locale, onLocale, preview }: { catalog: Catalog; loca
   )
 }
 
-function Bubble({ msg }: { msg: Msg }) {
+function Bubble({ msg, accent }: { msg: Msg; accent?: string }) {
   if (msg.role === 'client')
     return (
       <div className="flex justify-end fade-in">
         <div className="max-w-[85%] rounded-2xl rounded-br-md bg-ink text-paper px-4 py-2.5 text-[15px] whitespace-pre-wrap">{msg.content}</div>
       </div>
     )
-  return <p className="font-display text-[21px] leading-snug text-ink fade-in max-w-[95%]">{msg.content}</p>
+  // The assistant speaks in soft bubbles with a small spark, in the venue's accent colour.
+  const tint = accent || '#8a6a4f'
+  return (
+    <div className="flex items-start gap-2.5 fade-in max-w-[95%]">
+      <span aria-hidden className="mt-2 text-xl leading-none select-none" style={{ color: tint }}>✳</span>
+      <p className="rounded-2xl rounded-tl-md px-4 py-3 text-[17px] leading-snug text-ink" style={{ background: `${tint}1f` }}>{msg.content}</p>
+    </div>
+  )
 }
 
 function Composer({ onSend, busy }: { onSend: (m: string) => void; busy: boolean }) {

@@ -54,11 +54,11 @@ export function BasicsCard({ flow, act, busy }: StepProps) {
       <input className="field" placeholder={t('company')} value={f.company} onChange={set('company')} autoComplete="organization" />
       <input className="field" placeholder={t('phone')} value={f.phone} onChange={set('phone')} autoComplete="tel" />
       <label className="col-span-2 sm:col-span-1 text-xs text-soft">
-        {t('date')}
+        {t('date')}{flow.brief?.facts?.date && flow.brief.facts.date === f.date && <span className="ml-1 text-ok">· {t('fromDescription')}</span>}
         <input className="field mt-1" type="date" min={today} value={f.date} onChange={set('date')} required />
       </label>
       <label className="col-span-2 sm:col-span-1 text-xs text-soft">
-        {t('guests')}
+        {t('guests')}{flow.brief?.facts?.guests && String(flow.brief.facts.guests) === f.guests && <span className="ml-1 text-ok">· {t('fromDescription')}</span>}
         <input className="field mt-1" type="number" min={1} max={5000} inputMode="numeric" value={f.guests} onChange={set('guests')} required />
       </label>
       <label className="text-xs text-soft">
@@ -78,25 +78,107 @@ export function BasicsCard({ flow, act, busy }: StepProps) {
 
 // ─────────────────────────────── Brief ───────────────────────────────
 
-export function BriefCard({ onSend, busy }: { onSend: (text: string) => void; busy?: boolean }) {
-  const { t } = useT()
+/**
+ * Describe-first start: the client writes what they are planning in their own words (or answers a
+ * few quick questions that compose the same description). The assistant reads it and prefills the
+ * details step.
+ */
+export function BriefCard({ catalog, flow, onSend, busy }: { catalog: Catalog; flow: FlowState; onSend: (text: string) => void; busy?: boolean }) {
+  const { t, l, locale } = useT()
   const [text, setText] = useState('')
+  const [guided, setGuided] = useState(false)
+  const accent = catalog.tenant.branding.accentColor || '#2b2621'
+  void flow
   return (
-    <div className="card p-4 sm:p-5 fade-in">
-      <textarea
-        className="field min-h-36 resize-y text-[15px] leading-relaxed"
-        placeholder={t('briefPlaceholder')}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && text.trim()) onSend(text)
-        }}
-        autoFocus
-      />
-      <div className="flex justify-end mt-3">
-        <button className="btn btn-primary" disabled={busy || text.trim().length < 3} onClick={() => onSend(text)}>
-          {busy ? t('thinking') : t('send')} →
-        </button>
+    <div className="fade-in space-y-4">
+      {!guided ? (
+        <>
+          <div className="card p-4 sm:p-5 shadow-sm" style={{ borderColor: `${accent}33` }}>
+            <textarea
+              className="w-full min-h-36 resize-y bg-transparent outline-none text-[17px] leading-relaxed placeholder:text-mute"
+              placeholder={t('briefPlaceholder')}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && text.trim().length >= 3) onSend(text)
+              }}
+              autoFocus
+            />
+            <div className="flex justify-end mt-2">
+              <button className="btn btn-primary !px-6" style={{ background: accent }} disabled={busy || text.trim().length < 3} onClick={() => onSend(text)}>
+                {busy ? t('thinking') : t('startPlanning')}
+              </button>
+            </div>
+          </div>
+          <button className="block mx-auto text-[15px] underline underline-offset-4 decoration-1 text-ink/80 hover:text-ink" onClick={() => setGuided(true)}>
+            {t('askMe')}
+          </button>
+        </>
+      ) : (
+        <GuidedBrief catalog={catalog} busy={busy} onBack={() => setGuided(false)} onDone={onSend} accent={accent} l={l} locale={locale} />
+      )}
+    </div>
+  )
+}
+
+/** The opening headline above the assistant's first message. */
+export function BriefHero({ catalog }: { catalog: Catalog }) {
+  const { t } = useT()
+  return (
+    <div className="text-center pt-6 pb-1 fade-in">
+      <p className="text-soft text-sm tracking-[0.12em] uppercase">{t('planHero')}</p>
+      <h1 className="font-display text-[46px] sm:text-[64px] leading-[1.02] text-ink mt-1">{catalog.tenant.name}</h1>
+    </div>
+  )
+}
+
+/** A few tap-to-answer questions that write the description for the client. */
+function GuidedBrief({ catalog, busy, onBack, onDone, accent, l, locale }: { catalog: Catalog; busy?: boolean; onBack: () => void; onDone: (text: string) => void; accent: string; l: (x?: Record<string, string | undefined>) => string; locale: string }) {
+  const { t } = useT()
+  const [type, setType] = useState<string | null>(null)
+  const [guests, setGuests] = useState('')
+  const [date, setDate] = useState('')
+  const [food, setFood] = useState<string[]>([])
+  const [extra, setExtra] = useState('')
+  const types = catalog.eventTypes.map((e) => l(e.name)).filter(Boolean)
+  const foods = catalog.fnbCategories.map((c) => l(c.name)).filter(Boolean).slice(0, 10)
+  const compose = () => {
+    const bg = locale === 'bg'
+    const parts = [
+      type ? (bg ? `${type}` : `A ${type.toLowerCase()}`) : bg ? 'Събитие' : 'An event',
+      guests ? (bg ? `за ${guests} души` : `for ${guests} people`) : '',
+      date ? (bg ? `на ${date}` : `on ${date}`) : '',
+    ].filter(Boolean)
+    let out = parts.join(' ') + '.'
+    if (food.length) out += bg ? ` Искаме: ${food.join(', ')}.` : ` We would like: ${food.join(', ')}.`
+    if (extra.trim()) out += ` ${extra.trim()}`
+    return out
+  }
+  const chip = (on: boolean) => `chip !text-sm ${on ? '!text-paper' : ''}`
+  return (
+    <div className="card p-5 space-y-5">
+      <div>
+        <div className="text-sm font-medium mb-2">{t('qWhat')}</div>
+        <div className="flex flex-wrap gap-2">
+          {types.map((x) => <button key={x} className={chip(type === x)} style={type === x ? { background: accent } : undefined} onClick={() => setType(type === x ? null : x)}>{x}</button>)}
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="text-sm font-medium">{t('qGuests')}<input className="field mt-1" inputMode="numeric" value={guests} onChange={(e) => setGuests(e.target.value.replace(/\D/g, '').slice(0, 4))} /></label>
+        <label className="text-sm font-medium">{t('qWhen')}<input className="field mt-1" type="date" min={new Date().toISOString().slice(0, 10)} value={date} onChange={(e) => setDate(e.target.value)} /></label>
+      </div>
+      {foods.length > 0 && (
+        <div>
+          <div className="text-sm font-medium mb-2">{t('qFood')}</div>
+          <div className="flex flex-wrap gap-2">
+            {foods.map((x) => { const on = food.includes(x); return <button key={x} className={chip(on)} style={on ? { background: accent } : undefined} onClick={() => setFood(on ? food.filter((y) => y !== x) : [...food, x])}>{x}</button> })}
+          </div>
+        </div>
+      )}
+      <label className="block text-sm font-medium">{t('qExtra')}<input className="field mt-1" placeholder={t('qExtraPh')} value={extra} onChange={(e) => setExtra(e.target.value)} /></label>
+      <div className="flex justify-between">
+        <button className="btn btn-ghost" onClick={onBack}>← {t('back')}</button>
+        <button className="btn btn-primary" style={{ background: accent }} disabled={busy || (!type && !guests)} onClick={() => onDone(compose())}>{busy ? t('thinking') : t('qDone')} →</button>
       </div>
     </div>
   )
@@ -610,7 +692,7 @@ export function RoomsPicker({ catalog, flow, act, busy }: StepProps) {
 
 // ─────────────────────────────── Review ───────────────────────────────
 
-export function ReviewCard({ issues, onSubmit, busy, preview, catalog }: { issues: { code?: string; ref?: string; message: string }[]; onSubmit: (note: string) => void; busy?: boolean; preview?: boolean; catalog?: Catalog }) {
+export function ReviewCard({ issues, onSubmit, busy, preview, catalog }: { issues: { code?: string; ref?: string; message: string }[]; onSubmit: (note: string, invoicing?: Record<string, string>) => void; busy?: boolean; preview?: boolean; catalog?: Catalog }) {
   const { t, l } = useT()
   // Venue-rule messages in the client's language.
   issues = issues.map((i) => {
@@ -618,7 +700,12 @@ export function ReviewCard({ issues, onSubmit, busy, preview, catalog }: { issue
     return r ? { ...i, message: l(r.statement) || i.message } : i
   })
   const [note, setNote] = useState('')
+  const [inv, setInv] = useState<Record<string, string>>({})
+  const [showInv, setShowInv] = useState(false)
   const blocked = issues.length > 0
+  const invField = (k: string, label: string, span = false) => (
+    <input className={`field ${span ? 'col-span-2' : ''}`} placeholder={label} value={inv[k] ?? ''} onChange={(e) => setInv({ ...inv, [k]: e.target.value })} />
+  )
   return (
     <div className="card p-5 space-y-4 fade-in">
       {blocked && (
@@ -628,14 +715,25 @@ export function ReviewCard({ issues, onSubmit, busy, preview, catalog }: { issue
         </div>
       )}
       <textarea className="field min-h-24" placeholder={t('noteForTeam')} value={note} onChange={(e) => setNote(e.target.value)} />
+      {!showInv ? (
+        <button className="text-sm text-accent" onClick={() => setShowInv(true)}>+ {t('needInvoice')}</button>
+      ) : (
+        <div className="grid grid-cols-2 gap-2">
+          {invField('legalName', t('legalName'), true)}
+          {invField('companyId', t('companyId'))}
+          {invField('vatNumber', t('vatNumber'))}
+          {invField('address', t('invoiceAddress'), true)}
+          {invField('email', t('invoiceEmail'), true)}
+        </div>
+      )}
       {preview && <p className="text-xs text-soft">{t('preview')}</p>}
       <div className="flex justify-end">
-        <button className="btn btn-primary" disabled={busy || blocked} onClick={() => onSubmit(note)}>{t('submit')} →</button>
+        <button className="btn btn-primary" disabled={busy || blocked} onClick={() => onSubmit(note, showInv ? inv : undefined)}>{t('submit')} →</button>
       </div>
     </div>
   )
 }
 
 export function useStepOrder() {
-  return useMemo(() => ['basics', 'brief', 'space', 'setup', 'fnb', 'extras', 'rooms', 'review'] as const, [])
+  return useMemo(() => ['brief', 'basics', 'space', 'setup', 'fnb', 'extras', 'rooms', 'review'] as const, [])
 }

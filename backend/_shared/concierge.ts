@@ -29,12 +29,14 @@ export interface TurnResult {
 }
 
 const STEP_COPY: Record<Step, (c: Catalog, s: FlowState) => Localized> = {
-  basics: (c) => L(`Welcome to ${c.tenant.name}. Let's start with a few details about you and your event.`, `Добре дошли в ${c.tenant.name}. Нека започнем с няколко детайла за вас и събитието.`),
-  brief: (_c, s) =>
-    L(
-      `Thank you, ${s.contact?.firstName ?? ''}. Now tell me about the event in your own words — what kind of event, the atmosphere, food and drinks, anything that matters to you.`,
-      `Благодаря, ${s.contact?.firstName ?? ''}. Разкажете ми за събитието със свои думи — какво събитие, атмосфера, храна и напитки, всичко важно за вас.`,
-    ),
+  basics: (_c, s) =>
+    s.brief
+      ? L("Lovely. Just confirm a few details so I can check availability and prices.", 'Чудесно. Потвърдете няколко детайла, за да проверя наличност и цени.')
+      : L("Let's start with a few details about you and your event.", 'Нека започнем с няколко детайла за вас и събитието.'),
+  brief: (c, s) =>
+    s.contact?.firstName
+      ? L(`Hello ${s.contact.firstName}. Tell me about the event in your own words: what kind of event, how many people, food and drinks, anything that matters to you.`, `Здравейте, ${s.contact.firstName}. Разкажете ми за събитието със свои думи: какво събитие, колко души, храна и напитки, всичко важно за вас.`)
+      : L(`Welcome to ${c.tenant.name}. I'm the events assistant. What would you like to organise?`, `Добре дошли в ${c.tenant.name}. Аз съм асистентът за събития. Какво бихте искали да организирате?`),
   space: (_c, s) =>
     s.candidates?.some((x) => x.fits)
       ? L(`Here are the spaces that suit ${s.selection.guests} guests on ${s.selection.date}. Choose the one you like.`, `Ето пространствата, подходящи за ${s.selection.guests} гости на ${s.selection.date}. Изберете това, което ви харесва.`)
