@@ -94,7 +94,7 @@ ${row(T.space, space ? l(space.name) : '')}${row(T.setup, setup ? l(setup.name) 
 
 function wrap(body: string) {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>
-<body style="margin:0;background:#f6f2ec"><div style="max-width:720px;margin:0 auto;padding:28px 24px;background:#fffdf9;color:#2b2621;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif">${body}</div></body></html>`
+<body style="margin:0;background:#f4f1ec"><div style="max-width:720px;margin:0 auto;padding:28px 24px;background:#fffdf9;color:#2c1f2e;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif">${body}</div></body></html>`
 }
 
 export function renderOffer(ctx: DocContext): string {
@@ -118,7 +118,7 @@ export function renderOffer(ctx: DocContext): string {
     }
     body += `</table>`
   }
-  body += `<table style="width:100%;border-collapse:collapse;font-size:14px;margin-top:20px;border-top:1px solid #2b2621">`
+  body += `<table style="width:100%;border-collapse:collapse;font-size:14px;margin-top:20px;border-top:1px solid #2c1f2e">`
   for (const b of totals.byVatRate) {
     body += `<tr><td style="padding:4px 0;color:#6b6259">${esc(l(T.net))} (${b.rate}%)</td><td style="text-align:right">${m(b.net)}</td></tr>
 <tr><td style="padding:4px 0;color:#6b6259">${esc(l(T.vat))} ${b.rate}%</td><td style="text-align:right">${m(b.vat)}</td></tr>`
@@ -138,7 +138,7 @@ export function renderOffer(ctx: DocContext): string {
     const parts = [lg.legalName, lg.companyId && `ID ${lg.companyId}`, lg.vatNumber && `VAT ${lg.vatNumber}`, lg.address, lg.representative].filter(Boolean)
     body += `<p style="margin-top:24px;font-size:11px;color:#8a7f73">${parts.map((p) => esc(String(p))).join(' · ')}</p>`
   }
-  if (ctx.offerUrl) body += `<p style="margin-top:24px"><a href="${esc(ctx.offerUrl)}" style="display:inline-block;background:#2b2621;color:#fffdf9;padding:12px 18px;border-radius:6px;text-decoration:none">${esc(l(T.view))}</a></p>`
+  if (ctx.offerUrl) body += `<p style="margin-top:24px"><a href="${esc(ctx.offerUrl)}" style="display:inline-block;background:#2c1f2e;color:#fffdf9;padding:12px 18px;border-radius:6px;text-decoration:none">${esc(l(T.view))}</a></p>`
   return wrap(body)
 }
 

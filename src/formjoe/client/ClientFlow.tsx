@@ -125,7 +125,14 @@ export function ClientFlow() {
     return () => ro.disconnect()
   }, [embed])
 
+  // Follow the conversation as it grows, but open the page at the top (the headline) on first load.
+  const seen = useRef(false)
   useEffect(() => {
+    if (!data) return
+    if (!seen.current) {
+      seen.current = true
+      return
+    }
     bottom.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
   }, [data?.messages.length, data?.flow.step])
 
@@ -271,15 +278,16 @@ function Bubble({ msg, accent }: { msg: Msg; accent?: string }) {
   if (msg.role === 'client')
     return (
       <div className="flex justify-end fade-in">
-        <div className="max-w-[85%] rounded-2xl rounded-br-md bg-ink text-paper px-4 py-2.5 text-[15px] whitespace-pre-wrap">{msg.content}</div>
+        <div className="max-w-[85%] rounded-[22px] rounded-br-md bg-ink text-paper px-5 py-3 text-[17px] whitespace-pre-wrap">{msg.content}</div>
       </div>
     )
-  // The assistant speaks in soft bubbles with a small spark, in the venue's accent colour.
-  const tint = accent || '#8a6a4f'
+  // The assistant speaks in lilac bubbles with a small spark; a venue's own accent colour replaces the lilac.
+  const bg = accent ? `${accent}38` : 'var(--color-lilac)'
+  const spark = accent || 'var(--color-accent)'
   return (
-    <div className="flex items-start gap-2.5 fade-in max-w-[95%]">
-      <span aria-hidden className="mt-2 text-xl leading-none select-none" style={{ color: tint }}>✳</span>
-      <p className="rounded-2xl rounded-tl-md px-4 py-3 text-[17px] leading-snug text-ink" style={{ background: `${tint}1f` }}>{msg.content}</p>
+    <div className="flex items-start gap-3 fade-in max-w-[95%]">
+      <span aria-hidden className="mt-1.5 text-[28px] leading-none select-none" style={{ color: spark }}>✳</span>
+      <p className="rounded-[22px] px-5 py-3.5 text-[19px] leading-snug text-ink" style={{ background: bg }}>{msg.content}</p>
     </div>
   )
 }

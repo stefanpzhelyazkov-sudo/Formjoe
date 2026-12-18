@@ -87,30 +87,31 @@ export function BriefCard({ catalog, flow, onSend, busy }: { catalog: Catalog; f
   const { t, l, locale } = useT()
   const [text, setText] = useState('')
   const [guided, setGuided] = useState(false)
-  const accent = catalog.tenant.branding.accentColor || '#2b2621'
+  const accent = catalog.tenant.branding.accentColor || '#2c1f2e'
   void flow
   return (
     <div className="fade-in space-y-4">
       {!guided ? (
         <>
-          <div className="card p-4 sm:p-5 shadow-sm" style={{ borderColor: `${accent}33` }}>
+          <div className="card p-5 sm:p-6 shadow-[0_1px_0_rgba(44,31,46,0.04)]">
             <textarea
-              className="w-full min-h-36 resize-y bg-transparent outline-none text-[17px] leading-relaxed placeholder:text-mute"
+              className="w-full min-h-36 resize-none bg-transparent outline-none text-[19px] leading-relaxed placeholder:text-soft/80"
               placeholder={t('briefPlaceholder')}
               value={text}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && text.trim().length >= 3) onSend(text)
               }}
-              autoFocus
+              // Focus on large screens only: on phones it would scroll the headline away and open the keyboard.
+              autoFocus={typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches}
             />
             <div className="flex justify-end mt-2">
-              <button className="btn btn-primary !px-6" style={{ background: accent }} disabled={busy || text.trim().length < 3} onClick={() => onSend(text)}>
+              <button className="btn btn-primary !px-7 !py-3.5 text-[17px]" style={{ background: accent }} disabled={busy || text.trim().length < 3} onClick={() => onSend(text)}>
                 {busy ? t('thinking') : t('startPlanning')}
               </button>
             </div>
           </div>
-          <button className="block mx-auto text-[15px] underline underline-offset-4 decoration-1 text-ink/80 hover:text-ink" onClick={() => setGuided(true)}>
+          <button className="block mx-auto text-[17px] underline underline-offset-[6px] decoration-[1.5px] text-ink hover:text-accent" onClick={() => setGuided(true)}>
             {t('askMe')}
           </button>
         </>
@@ -125,9 +126,13 @@ export function BriefCard({ catalog, flow, onSend, busy }: { catalog: Catalog; f
 export function BriefHero({ catalog }: { catalog: Catalog }) {
   const { t } = useT()
   return (
-    <div className="text-center pt-6 pb-1 fade-in">
-      <p className="text-soft text-sm tracking-[0.12em] uppercase">{t('planHero')}</p>
-      <h1 className="font-display text-[46px] sm:text-[64px] leading-[1.02] text-ink mt-1">{catalog.tenant.name}</h1>
+    <div className="text-center pt-8 pb-3 fade-in">
+      <h1 className="font-display text-[52px] sm:text-[76px] leading-[1.02] text-ink">
+        {t('heroLine1')}
+        <br />
+        {t('heroAt')} <em className="italic">{catalog.tenant.name}</em>
+      </h1>
+      <p className="mt-5 text-[19px] sm:text-[21px] text-soft max-w-xl mx-auto">{t('heroSub')}</p>
     </div>
   )
 }

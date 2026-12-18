@@ -31,7 +31,7 @@ export function Pipeline() {
   const load = useCallback(async () => {
     if (!tenant) return
     let q = table('inquiries')
-      .select('id,status,first_name,last_name,email,company,label,event_date,guests,value_gross,accepted_at,expires_at,revoked_at,archived_at,updated_at,created_at,assigned_to,lost_reason,offers(status,expires_at,version)')
+      .select('id,status,source,first_name,last_name,email,company,label,event_date,guests,value_gross,accepted_at,expires_at,revoked_at,archived_at,updated_at,created_at,assigned_to,lost_reason,offers(status,expires_at,version)')
       .eq('tenant_id', tenant.id)
       .eq('is_preview', false)
       .is('archived_at', null)
@@ -42,7 +42,8 @@ export function Pipeline() {
       q,
       table('activities').select('id,body,due_at,inquiry_id,contact_id,assigned_to').eq('tenant_id', tenant.id).eq('kind', 'task').is('done_at', null).order('due_at', { ascending: true }).limit(50),
     ])
-    setRows((data ?? []).filter((r: Row) => r.status !== 'draft' || r.first_name || r.email))
+    // Anonymous visitors still planning on the public page are not leads yet; staff links are.
+    setRows((data ?? []).filter((r: Row) => r.source === 'link' || r.first_name || r.email || r.company))
     setTasks(t ?? [])
   }, [tenant, period])
   useEffect(() => { load() }, [load])

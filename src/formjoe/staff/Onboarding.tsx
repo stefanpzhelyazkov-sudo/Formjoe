@@ -594,7 +594,7 @@ function BrandingStep({ row, siteImages, onSaved, onBack }: { row: Row; siteImag
           )}
           <div>
             <Label>Accent colour</Label>
-            <div className="flex items-center gap-3"><input type="color" value={b.accentColor ?? '#26211c'} onChange={(e) => setB({ ...b, accentColor: e.target.value })} className="h-10 w-14 rounded-lg border border-line" /><span className="text-sm text-soft">{b.accentColor ?? 'Default'}</span></div>
+            <div className="flex items-center gap-3"><input type="color" value={b.accentColor ?? '#2c1f2e'} onChange={(e) => setB({ ...b, accentColor: e.target.value })} className="h-10 w-14 rounded-lg border border-line" /><span className="text-sm text-soft">{b.accentColor ?? 'Default'}</span></div>
           </div>
         </div>
         <div className="card overflow-hidden" aria-label="Preview">
