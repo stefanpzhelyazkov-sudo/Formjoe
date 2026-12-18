@@ -102,12 +102,14 @@ scripts/                     legacy import, seed tools, dev stack, end-to-end ch
 weekday rule rent or base pricing (flat / hourly with tiers and minimum) → price period on top
 (percent multiplies, fixed replaces; the last matching period wins) → zero if the chosen package includes hall hire.
 Venue rules come last: required services are added before pricing; pricing rules add lines to
-`fees` after everything else (service fee included), each computed from the lines before any rule, so
+`fees` after everything else (percentage add-ons included), each computed from the lines before any rule, so
 rules never compound. Only `active` rules count; drafts can be tried on /app/rules → "Try a booking".
 Closed dates raise `date_unavailable`; the shortlist shows the reason and offers other spaces.
 Packages: one `package` line (per person × guests, or flat); included menus, per-guest item quantities and
-one of each included service are listed at zero; anything above that is charged normally. The service fee
-applies to charged F&B only, so a package price is all-in.
+one of each included service are listed at zero; anything above that is charged normally.
+Percentage add-ons (e.g. a service fee) are ordinary extras: `percent.value`% of the net of their base
+(fnb / space incl. package / extras / rooms / all), computed after rooms and before venue rules. The
+catalog used for pricing is `catalogAt(catalog, site of the hall)`: site price changes and hidden items applied.
 
 ## Catalog rule
 
