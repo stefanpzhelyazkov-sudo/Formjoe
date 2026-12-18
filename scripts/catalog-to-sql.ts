@@ -37,7 +37,7 @@ for (const s of c.spaces) {
     id: q(s.id), tenant_id: q(t.id), name: json(s.name), description: json(s.description), capacity: q(s.capacity),
     images: q(s.images), event_type_ids: q(s.eventTypeIds), fnb_category_ids: q(s.fnbCategoryIds),
     availability: json(s.availability), overtime: json(s.overtime), pricing: json(s.pricing), weekday_rules: json(s.weekdayRules),
-    min_drink_spend: json(s.minDrinkSpend), add_on_spaces: json(s.addOnSpaces), service_fee_percent: q(s.serviceFeePercent),
+    min_drink_spend: json(s.minDrinkSpend), add_on_spaces: json(s.addOnSpaces),
     exclusivity: q(s.exclusivity), tags: q(s.tags), sort: q(s.sort), active: q(s.active),
   }))
   for (const su of s.setups) out.push(upsert('space_setups', { space_id: q(s.id), setup_style_id: q(su.setupStyleId), tenant_id: q(t.id), capacity: q(su.capacity), image_url: q(su.imageUrl) }, 'space_id,setup_style_id'))
