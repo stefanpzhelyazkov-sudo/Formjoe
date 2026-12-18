@@ -100,8 +100,8 @@ scripts/                     legacy import, seed tools, dev stack, end-to-end ch
       only when the team adds it to an event. On a request the team adds a fee or waives an automatic one
       (`POST staff/inquiries/:id/fees`). Clients never choose fees. A venue may have none. Charge-type rules
       (surcharge / percent) are gone: the rules assistant saves such sentences as fees, switched off.
-      Migration `20261220000000_fees.sql` is schema only (no data is moved): it creates `fees` and drops
-      extras.percent / extras.added_by / spaces.service_fee_percent. `db/reset.sql` empties every table
+      Migration `20261220000000_fees.sql` (schema only) creates `fees`; `20261221000000_drop_unused_columns.sql`
+      drops extras.percent / extras.added_by / spaces.service_fee_percent after that code is live. `db/reset.sql` empties every table
       (kept schema) for a fresh start; it is run by hand, never as a migration.
 
 ## Pricing order (hall hire)

@@ -1,6 +1,7 @@
 -- FormJoe: venue Fees, schema only. Charges the venue decides on (a service fee, a late-night fee,
 -- a weekend surcharge) are their own table, separate from services the client picks. A venue may
--- have none. Run on an empty database (after db/reset.sql): no data is moved or converted.
+-- have none. No data is moved or converted. The old columns are dropped later, in
+-- 20261221000000_drop_unused_columns.sql, once the code that no longer reads them is live.
 -- Idempotent.
 
 create table if not exists public.fees (
@@ -26,13 +27,6 @@ drop policy if exists fees_read on public.fees;
 drop policy if exists fees_write on public.fees;
 create policy fees_read on public.fees for select using (public.is_member(tenant_id));
 create policy fees_write on public.fees for all using (public.is_member(tenant_id)) with check (public.is_member(tenant_id));
-
--- Columns no longer used: fees are not services, and halls no longer carry a service fee.
-alter table public.extras drop constraint if exists extras_percent_check;
-alter table public.extras drop constraint if exists extras_added_by_check;
-alter table public.extras drop column if exists percent;
-alter table public.extras drop column if exists added_by;
-alter table public.spaces drop column if exists service_fee_percent;
 
 -- Rules no longer charge money (that is what fees are for).
 alter table public.rules drop constraint if exists rules_effect_check;
