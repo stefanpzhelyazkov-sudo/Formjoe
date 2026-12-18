@@ -76,7 +76,20 @@ scripts/                     legacy import, seed tools, dev stack, end-to-end ch
       filled from the website (page + relevant same-site pages, photos), photos or PDFs through the setup
       assistant with staff approval; locations in the halls step; services, packages and rooms in one step;
       a House rules step. `backend/_shared/site-reader.ts` only fetches public http(s) addresses.
-- [ ] Phase 10: links manager & offers · Phase 11: CRM · Phase 12: launch
+- [x] Phase 10: client links & offers — the client starts by describing the event (or answers a few guided
+      questions); date, time and guests are read from the description. Staff links have a label, expiry,
+      personal note, preset halls/package, open tracking, revoke/restore/archive/extend/duplicate (send a
+      client several options). Offers expire, are marked viewed, and the client can accept (typed name),
+      ask for changes, or reopen and change it themselves. Optional invoicing details at review.
+      Migration `20261218000000_phase10_links_crm.sql` (also covers Phase 11 and the plan/trial columns).
+- [x] Phase 11: CRM — contacts and companies created from submissions (deduped by email / company name),
+      client page with all requests and links, company invoicing details, timeline of every event plus
+      team notes, calls and tasks (`activities`), pipeline by stage (`domain/crm.ts stageOf`) with value,
+      win rate, lost reasons and open tasks.
+- [x] Phase 12: launch — branded bilingual email templates (`domain/emails.ts`: link, offer accepted, event
+      confirmed, staff notices), Bulgarian completeness test, offer/link validity settings, plan and trial
+      status (`domain/billing.ts`, Plan and billing page; nothing is locked when a trial ends).
+      Needs the owner: Resend key + sender domain, Stripe for paid plans, formjoe.com DNS (docs/DEPLOY.md).
 
 ## Pricing order (hall hire)
 

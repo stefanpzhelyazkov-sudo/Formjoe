@@ -71,7 +71,12 @@ export function PublicStart() {
   }, [slug, embed, nav, params])
   return (
     <Centered>
-      {error === 'embed' ? 'This booking flow cannot be embedded on this site.' : error === 'notLive' ? 'This venue is not taking requests online yet.' : error ? 'This venue was not found.' : <Dots />}
+      {error ? (
+        <div className="text-center space-y-1">
+          <p>{error === 'embed' ? 'This booking flow cannot be embedded on this site.' : error === 'notLive' ? 'This venue is not taking requests online yet.' : 'This venue was not found.'}</p>
+          <p>{error === 'embed' ? 'Този формуляр не може да бъде вграден тук.' : error === 'notLive' ? 'Това място все още не приема запитвания онлайн.' : 'Мястото не е намерено.'}</p>
+        </div>
+      ) : <Dots />}
     </Centered>
   )
 }

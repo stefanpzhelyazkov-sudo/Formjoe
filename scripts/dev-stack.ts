@@ -28,7 +28,7 @@ const tbl = (n: string) => (T[n] ??= [])
 // ── seed ──
 const c: Catalog = JSON.parse(readFileSync('db/seed/kitchen59.catalog.json', 'utf8'))
 const tid = c.tenant.id
-tbl('tenants').push({ id: tid, slug: c.tenant.slug, name: c.tenant.name, currency: 'EUR', locales: ['en', 'bg'], default_locale: 'en', timezone: 'Europe/Sofia', vat: c.tenant.vat, branding: {}, embed_origins: [], notify_emails: ['events@kitchen59.test'], kitchen_emails: ['kitchen@kitchen59.test'], ops_emails: ['ops@kitchen59.test'], plan: 'trial', live: true, onboarding: { step: 'done' }, legal: {}, billing: {} })
+tbl('tenants').push({ id: tid, slug: c.tenant.slug, name: c.tenant.name, currency: 'EUR', locales: ['en', 'bg'], default_locale: 'en', timezone: 'Europe/Sofia', vat: c.tenant.vat, branding: {}, embed_origins: [], notify_emails: ['events@kitchen59.test'], kitchen_emails: ['kitchen@kitchen59.test'], ops_emails: ['ops@kitchen59.test'], plan: 'trial', trial_ends_at: new Date(Date.now() + 5 * 86_400_000).toISOString(), offer_validity_days: 14, link_validity_days: 30, live: true, onboarding: { step: 'done' }, legal: {}, billing: {} })
 for (const s of c.setupStyles) tbl('setup_styles').push(setupStyleToRow(s, tid))
 c.eventTypes.forEach((e, i) => tbl('event_types').push(eventTypeToRow(e, i)))
 for (const s of c.spaces) {

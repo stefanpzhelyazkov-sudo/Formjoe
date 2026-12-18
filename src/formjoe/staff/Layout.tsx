@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useSession } from './session'
+import { TrialNote } from './Billing'
 
 const NAV = [
   { to: '/app', label: 'Inquiries', end: true },
@@ -14,6 +15,7 @@ const NAV = [
   { to: '/app/team', label: 'Team' },
   { to: '/app/developers', label: 'API, MCP and embed' },
   { to: '/app/settings', label: 'Settings' },
+  { to: '/app/billing', label: 'Plan and billing' },
 ]
 
 export function StaffLayout() {
@@ -51,6 +53,7 @@ export function StaffLayout() {
           ))}
         </nav>
         <div className="lg:mt-auto flex lg:flex-col gap-2 text-sm">
+          <TrialNote />
           {tenant && <a className="text-soft hover:text-ink" href={`/${tenant.slug}`} target="_blank" rel="noreferrer">Open public page ↗</a>}
           {me && <div className="text-xs text-soft truncate" title={me.email}>{me.name || me.email}</div>}
           <button className="text-left text-soft hover:text-ink" onClick={() => supabase.auth.signOut()}>Sign out</button>

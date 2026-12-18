@@ -16,6 +16,7 @@ import { Rules } from './staff/Rules'
 import { Links } from './staff/Links'
 import { ClientDetail, Clients } from './staff/Clients'
 import { Pipeline } from './staff/Pipeline'
+import { Billing } from './staff/Billing'
 import { Team } from './staff/Team'
 
 export default function App() {
@@ -51,6 +52,7 @@ function StaffRoutes() {
         <Route path="clients" element={<Clients />} />
         <Route path="clients/:id" element={<ClientDetail />} />
         <Route path="pipeline" element={<Pipeline />} />
+        <Route path="billing" element={<Billing />} />
         <Route path="team" element={<Team />} />
         <Route path="developers" element={<Developers />} />
         <Route path="settings" element={<Settings />} />

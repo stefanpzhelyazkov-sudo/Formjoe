@@ -14,6 +14,7 @@ import { tx } from './domain/i18n.ts'
 import { priceSelection, type OfferLine, type Totals } from './domain/pricing.ts'
 import type { Catalog, Locale } from './domain/types.ts'
 import { sendMail } from './email.ts'
+import { acceptedClientEmail, confirmedClientEmail, linkEmail, responseStaffEmail } from './domain/emails.ts'
 import { HttpError } from './http.ts'
 import { addMessages, appUrl, db, insertOffer, latestOffer, loadCatalog, saveFlow, tenantRow } from './store.ts'
 import { activity, upsertContact } from './crm-store.ts'
@@ -152,7 +153,20 @@ export async function setStatus(inquiryId: string, action: 'confirm' | 'decline'
   }
   const { data: updated, error } = await db().from('inquiries').update(patch).eq('id', inq.id).select('*').single()
   if (error) throw error
-  if (patch.status === 'confirmed' && offer) await sendSheets(catalog, updated, offer, false)
+  if (patch.status === 'confirmed' && offer) {
+    await sendSheets(catalog, updated, offer, false)
+    if (!updated.is_preview) {
+      const t = await tenantRow(inq.tenant_id)
+      const l = (updated.locale as Locale) || catalog.tenant.defaultLocale
+      const space = catalog.spaces.find((x) => x.id === (updated.flow as FlowState)?.selection?.spaceId)
+      await sendMail({
+        to: [updated.email],
+        ...confirmedClientEmail(catalog, l, { who: { firstName: updated.first_name }, date: updated.event_date, startTime: updated.start_time, endTime: updated.end_time, guests: updated.guests, space: space ? tx(space.name, l) : undefined, offerUrl: appUrl(`/${catalog.tenant.slug}/o/${updated.token}`) }),
+        replyTo: t.notify_emails?.[0],
+        idempotencyKey: `confirmed:${updated.id}:${offer.id}`,
+      })
+    }
+  }
   const LABEL = { confirm: 'Confirmed', decline: `Marked lost${opts.lostReason ? `: ${opts.lostReason}` : ''}`, payment_pending: 'Waiting for payment', deposit_received: 'Deposit received, confirmed', final_paid: 'Final payment received', reopen: 'Reopened for changes' }
   await activity({ tenantId: inq.tenant_id, inquiryId: inq.id, contactId: inq.contact_id, kind: 'status', body: LABEL[action], createdBy: opts.by })
   return updated
@@ -171,15 +185,10 @@ export async function sendClientLink(inq: Row, catalog: Catalog) {
   const t = await tenantRow(inq.tenant_id)
   const url = appUrl(`/${catalog.tenant.slug}/i/${inq.token}`)
   const l = (inq.locale as Locale) || catalog.tenant.defaultLocale
+  const mail = linkEmail(catalog, l, { who: { firstName: inq.first_name }, url, note: (inq.link_options as { note?: string } | null)?.note, expiresAt: inq.expires_at })
   await sendMail({
     to: [inq.email],
-    subject: tx({ en: `Plan your event with ${catalog.tenant.name}`, bg: `Планирайте събитието си с ${catalog.tenant.name}` }, l),
-    html: `<div style="font-family:Georgia,serif;max-width:560px;margin:0 auto;padding:24px;color:#2b2621">
-<p style="font-size:18px">${tx({ en: `Hello ${inq.first_name ?? ''},`, bg: `Здравейте, ${inq.first_name ?? ''},` }, l)}</p>
-<p>${tx({ en: 'Here is your personal link to plan your event and receive an instant offer.', bg: 'Ето вашия личен линк, за да планирате събитието си и да получите оферта веднага.' }, l)}</p>
-${(inq.link_options as { note?: string } | null)?.note ? `<p style="border-left:3px solid #d8cfc3;padding:4px 12px;color:#6b6259">${esc((inq.link_options as { note: string }).note)}</p>` : ''}
-${inq.expires_at ? `<p style="color:#6b6259;font-size:14px">${tx({ en: 'The link is valid until', bg: 'Линкът е валиден до' }, l)} ${new Date(inq.expires_at).toLocaleDateString(l === 'bg' ? 'bg-BG' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.</p>` : ''}
-<p><a href="${url}" style="display:inline-block;background:#2b2621;color:#fffdf9;padding:12px 18px;border-radius:6px;text-decoration:none">${tx({ en: 'Start planning', bg: 'Започнете' }, l)}</a></p></div>`,
+    ...mail,
     replyTo: t.notify_emails?.[0],
     idempotencyKey: `link:${inq.id}:${Date.now() >> 16}`,
   })
@@ -215,21 +224,25 @@ export async function respondToOffer(catalog: Catalog, inq: Row, offer: Row, act
   })
   if (!inq.is_preview) {
     const t = await tenantRow(inq.tenant_id)
-    const who = [inq.company, `${inq.first_name ?? ''} ${inq.last_name ?? ''}`.trim()].filter(Boolean).join(' · ')
+    const who = { firstName: inq.first_name, lastName: inq.last_name, company: inq.company }
     const total = `${(offer.totals.gross / 100).toFixed(2)} ${catalog.tenant.currency}`
+    const staffMail = responseStaffEmail(catalog, catalog.tenant.defaultLocale, { who, action, name: response.name, note: response.note, version: offer.version, total, date: inq.event_date, adminUrl: appUrl(`/app/inquiries/${inq.id}`) })
     await sendMail({
       to: t.notify_emails ?? [],
-      subject: action === 'accept' ? `Accepted: ${who} · ${inq.event_date} · ${total}` : `Changes requested: ${who} · ${inq.event_date}`,
-      html: `<div style="font-family:Georgia,serif;max-width:560px;margin:0 auto;padding:24px;color:#2b2621">
-<p style="font-size:18px">${action === 'accept' ? `${esc(response.name ?? '')} accepted offer v${offer.version} (${total}).` : `${esc(who)} asked for changes to offer v${offer.version}.`}</p>
-${response.note ? `<blockquote style="border-left:3px solid #d8cfc3;margin:0;padding:4px 12px;color:#6b6259">${esc(response.note)}</blockquote>` : ''}
-<p>${action === 'accept' ? 'Confirm the event in FormJoe when the deposit arrives, to send the kitchen and ops sheets.' : 'Open the request in FormJoe to adjust the offer.'}</p>
-<p><a href="${appUrl(`/app/inquiries/${inq.id}`)}">Open in FormJoe</a></p></div>`,
+      ...staffMail,
       replyTo: inq.email,
       idempotencyKey: `offer:${offer.id}:${action}`,
     })
+    if (action === 'accept') {
+      const l = (inq.locale as Locale) || catalog.tenant.defaultLocale
+      await sendMail({
+        to: [inq.email],
+        ...acceptedClientEmail(catalog, l, { who, version: offer.version, total, date: inq.event_date, offerUrl: appUrl(`/${catalog.tenant.slug}/o/${inq.token}`) }),
+        replyTo: t.notify_emails?.[0],
+        idempotencyKey: `offer:${offer.id}:accept:client`,
+      })
+    }
   }
   return { ok: true, offerStatus: action === 'accept' ? 'accepted' : 'changes_requested' }
 }
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]!)

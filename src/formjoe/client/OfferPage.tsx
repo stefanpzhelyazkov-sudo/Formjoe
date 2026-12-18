@@ -37,7 +37,7 @@ export function OfferPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, lang])
 
-  if (missing) return <div className="min-h-full grid place-items-center text-soft">No offer found for this link.</div>
+  if (missing) return <div className="min-h-full grid place-items-center text-soft"><div className="text-center space-y-1"><p>No offer found for this link.</p><p>Няма оферта за този линк.</p></div></div>
   if (!doc) return <div className="min-h-full grid place-items-center text-soft">…</div>
 
   return (

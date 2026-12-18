@@ -2,7 +2,7 @@ import { createContext, useContext } from 'react'
 import type { Locale, Localized } from '@domain/types.ts'
 import { tx } from '@domain/i18n.ts'
 
-const DICT = {
+export const DICT = {
   firstName: ['First name', 'Име'],
   lastName: ['Last name', 'Фамилия'],
   email: ['Email', 'Имейл'],

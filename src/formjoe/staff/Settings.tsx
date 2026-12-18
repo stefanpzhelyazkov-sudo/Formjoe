@@ -18,6 +18,7 @@ export function Settings() {
       name: t.name, currency: t.currency, default_locale: t.default_locale, timezone: t.timezone,
       vatStandard: t.vat?.standard ?? 20, vatAccommodation: t.vat?.accommodation ?? 9,
       notify: (t.notify_emails as string[]).join(', '), kitchen: (t.kitchen_emails as string[]).join(', '), ops: (t.ops_emails as string[]).join(', '),
+      offerDays: t.offer_validity_days ?? 14, linkDays: t.link_validity_days ?? 30,
       origins: (t.embed_origins as string[]).join('\n'), logo: t.branding?.logoUrl ?? '', hero: t.branding?.heroImageUrl ?? '',
     })
   }, [tenantRow])
@@ -27,6 +28,8 @@ export function Settings() {
     await supabase.from('tenants').update({
       name: f.name, currency: f.currency, default_locale: f.default_locale, timezone: f.timezone,
       vat: { standard: Number(f.vatStandard), accommodation: Number(f.vatAccommodation) },
+      offer_validity_days: Math.min(365, Math.max(1, Number(f.offerDays) || 14)),
+      link_validity_days: Math.min(365, Math.max(1, Number(f.linkDays) || 30)),
       notify_emails: list(f.notify), kitchen_emails: list(f.kitchen), ops_emails: list(f.ops),
       embed_origins: list(f.origins).map((o) => { try { return new URL(o).origin } catch { return o } }),
       branding: { logoUrl: f.logo || undefined, heroImageUrl: f.hero || undefined },
@@ -45,6 +48,8 @@ export function Settings() {
         <label><Label>Default language</Label><select className="field" value={f.default_locale} onChange={set('default_locale')}><option value="en">English</option><option value="bg">Български</option></select></label>
         <label><Label>Standard VAT %</Label><input className="field" value={f.vatStandard} onChange={set('vatStandard')} /></label>
         <label><Label>Accommodation VAT %</Label><input className="field" value={f.vatAccommodation} onChange={set('vatAccommodation')} /></label>
+        <label><Label hint="clients can accept until then">Offers valid for (days)</Label><input className="field" type="number" min={1} max={365} value={f.offerDays} onChange={set('offerDays')} /></label>
+        <label><Label hint="default for new client links">Client links valid for (days)</Label><input className="field" type="number" min={1} max={365} value={f.linkDays} onChange={set('linkDays')} /></label>
         <label className="col-span-2"><Label hint="new inquiries and submitted offers">Notify emails</Label><input className="field" value={f.notify} onChange={set('notify')} /></label>
         <label className="col-span-2"><Label hint="receive the kitchen function sheet">Kitchen emails</Label><input className="field" value={f.kitchen} onChange={set('kitchen')} /></label>
         <label className="col-span-2"><Label hint="receive the operations checklist">Operations emails</Label><input className="field" value={f.ops} onChange={set('ops')} /></label>
