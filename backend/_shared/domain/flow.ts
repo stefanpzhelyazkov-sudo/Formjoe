@@ -58,6 +58,8 @@ export interface FlowState {
   fnbCategoryIds?: Id[]
   /** Steps this link may show (staff-scoped links, e.g. F&B only). Undefined = all. */
   scope?: Step[]
+  /** What the staff member set on this client's link: halls to offer and a package to start from. */
+  linkOptions?: { spaceIds?: Id[]; packageId?: Id }
 }
 
 export type FlowAction =
@@ -368,7 +370,13 @@ function upsert<T extends Record<string, unknown>>(list: T[] | undefined, key: k
 function enterStep(catalog: Catalog, state: FlowState, step: Step): FlowState {
   const s: FlowState = { ...state, step }
   if (step === 'space') {
-    s.candidates = shortlist(matchSpaces(catalog, s.selection, s.brief))
+    const only = s.linkOptions?.spaceIds?.length ? s.linkOptions.spaceIds : undefined
+    s.candidates = shortlist(matchSpaces(catalog, s.selection, s.brief).filter((c) => !only || only.includes(c.spaceId)))
+  }
+  if (step === 'fnb' && s.linkOptions?.packageId && !s.selection.packageId) {
+    // The package the staff member chose for this client, when it fits the booking.
+    const r = reduce(catalog, s, { type: 'set_package', packageId: s.linkOptions.packageId })
+    if (!r.error) Object.assign(s, r.state, { step })
   }
   if (step === 'fnb') {
     s.fnbCategoryIds = fnbCategoriesFor(catalog, s)

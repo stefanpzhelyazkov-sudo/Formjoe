@@ -64,8 +64,12 @@ tbl('tenant_members').push({ tenant_id: tid, user_id: DEV_USER, role: 'owner' })
 const now = () => new Date().toISOString()
 let seq = 1
 const DEFAULTS: Record<string, () => Row> = {
-  inquiries: () => ({ id: randomUUID(), token: randomBytes(18).toString('hex'), status: 'draft', source: 'link', locale: 'en', flow: {}, selection: {}, is_preview: false, created_at: now(), updated_at: now() }),
-  offers: () => ({ id: randomUUID(), created_at: now(), created_by: 'engine' }),
+  inquiries: () => ({ id: randomUUID(), token: randomBytes(18).toString('hex'), status: 'draft', source: 'link', locale: 'en', flow: {}, selection: {}, is_preview: false, open_count: 0, link_options: {}, created_at: now(), updated_at: now() }),
+  offers: () => ({ id: randomUUID(), created_at: now(), created_by: 'engine', status: 'sent' }),
+  contacts: () => ({ id: randomUUID(), tags: [], created_at: now(), updated_at: now() }),
+  companies: () => ({ id: randomUUID(), invoicing: {}, created_at: now(), updated_at: now() }),
+  activities: () => ({ id: seq++, body: '', created_at: now() }),
+  rules: () => ({ id: randomUUID(), status: 'draft', sort: 0, created_at: now() }),
   inquiry_messages: () => ({ id: seq++, created_at: now() }),
   setup_messages: () => ({ id: seq++, created_at: now(), attachments: [] }),
   tenant_invites: () => ({ id: randomUUID(), token: randomBytes(24).toString('hex'), created_at: now() }),
@@ -89,6 +93,12 @@ function matches(row: Row, params: URLSearchParams): boolean {
     if (op === 'eq' && String(cell) !== val) return false
     if (op === 'neq' && String(cell) === val) return false
     if (op === 'is' && cell !== parseVal(val) && !(val === 'null' && cell === undefined)) return false
+    if (op === 'ilike' && String(cell ?? '').toLowerCase() !== val.replace(/\\([%_])/g, '$1').toLowerCase()) return false
+    if (op === 'gt' && !(String(cell) > val)) return false
+    if (op === 'gte' && !(String(cell) >= val)) return false
+    if (op === 'lt' && !(String(cell) < val)) return false
+    if (op === 'lte' && !(String(cell) <= val)) return false
+    if (op === 'not' && val.startsWith('is.') && cell == parseVal(val.slice(3))) return false
     if (op === 'in') {
       const list = val.replace(/^\(|\)$/g, '').split(',').map((s) => s.replace(/^"|"$/g, ''))
       if (!list.includes(String(cell))) return false
@@ -104,7 +114,14 @@ function project(table: string, row: Row, select: string | null): Row {
   for (const p of plain) out[p] = p === '*' ? undefined : row[p]
   if (plain.includes('*')) Object.assign(out, row)
   for (const [, rel, cols] of embeds) {
-    const fk = `${table.replace(/s$/, '')}_id`
+    // many-to-one (contacts → companies via company_id) or one-to-many (spaces → space_setups via space_id)
+    const parentFk = `${rel.replace(/ies$/, 'y').replace(/s$/, '')}_id`
+    if (parentFk in row) {
+      const parent = tbl(rel).find((r) => r.id === row[parentFk])
+      out[rel] = parent ? project(rel, parent, cols) : null
+      continue
+    }
+    const fk = `${table.replace(/ies$/, 'y').replace(/s$/, '')}_id`
     out[rel] = tbl(rel).filter((r) => r[fk] === row.id).map((r) => project(rel, r, cols))
   }
   return out

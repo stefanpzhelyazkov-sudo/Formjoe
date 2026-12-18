@@ -127,13 +127,17 @@ export async function insertOffer(inq: Row, offer: PricedOffer, catalog: Catalog
   const version = (last?.version ?? 0) + 1
   const hash = await sha256Hex(JSON.stringify(catalog))
   const policy = catalog.policies.find((p) => p.eventTypeIds.includes(inq.event_type_id ?? '')) ?? null
+  // A new version replaces the open ones; it is valid for the venue's offer validity (default 14 days).
+  await db().from('offers').update({ status: 'superseded' }).eq('inquiry_id', inq.id).in('status', ['sent', 'viewed', 'changes_requested'])
+  const { data: t } = await db().from('tenants').select('offer_validity_days').eq('id', inq.tenant_id).single()
+  const expires = new Date(Date.now() + (t?.offer_validity_days ?? 14) * 86_400_000).toISOString()
   const { data, error } = await db()
     .from('offers')
-    .insert({ inquiry_id: inq.id, tenant_id: inq.tenant_id, version, lines: offer.lines, totals: offer.totals, catalog_snapshot_hash: hash, policy_snapshot: policy, created_by: createdBy })
+    .insert({ inquiry_id: inq.id, tenant_id: inq.tenant_id, version, lines: offer.lines, totals: offer.totals, catalog_snapshot_hash: hash, policy_snapshot: policy, created_by: createdBy, status: 'sent', expires_at: expires })
     .select('*')
     .single()
   if (error) throw error
-  await db().from('inquiries').update({ current_offer_version: version }).eq('id', inq.id)
+  await db().from('inquiries').update({ current_offer_version: version, value_gross: offer.totals.gross }).eq('id', inq.id)
   return data
 }
 

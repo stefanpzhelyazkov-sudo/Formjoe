@@ -3,7 +3,9 @@
  *   POST /staff/setup/turn            { tenantId, message, attachments[] } → proposed patch (saved, not applied)
  *   POST /staff/setup/apply           { tenantId, messageId }  → apply an approved patch
  *   POST /staff/setup/dismiss         { tenantId, messageId }
- *   POST /staff/links                 { tenantId, firstName, lastName, email, company?, date?, startTime?, endTime?, guests?, spaceId?, scope?, locale?, send? }
+ *   POST /staff/links                 { tenantId, contactId? | firstName, lastName, email, company?, label?, expiresInDays? (0 = never),
+ *                                       date?, startTime?, endTime?, guests?, options?: {note, spaceIds, packageId}, scope?, locale?, send? }
+ *   POST /staff/links/:id/{revoke|restore|archive|extend|send|duplicate}
  *   POST /staff/inquiries/:id/status  { action: confirm|decline|payment_pending|deposit_received|final_paid|reopen }
  *   POST /staff/inquiries/:id/send-link
  *   POST /staff/inquiries/:id/reissue  (after staff edits on a confirmed event)
@@ -17,7 +19,11 @@ import { body, HttpError, json, segments, wrap } from '../_shared/http.ts'
 import { setupTurn, venueFromWebsite, type SetupAttachment } from '../_shared/setup-brain.ts'
 import { rulesTurn } from '../_shared/rules-brain.ts'
 import { ruleToRow } from '../_shared/domain/db.ts'
+import { activity, upsertContact } from '../_shared/crm-store.ts'
 import { appUrl, db, loadCatalog, requireRole, requireUser } from '../_shared/store.ts'
+
+// deno-lint-ignore no-explicit-any
+type Row = Record<string, any>
 import { reissueConfirmed, sendClientLink, setStatus } from '../_shared/workflows.ts'
 
 const MANAGERS = ['owner', 'manager']
@@ -96,35 +102,98 @@ export const handler = wrap(async (req) => {
     return json({ token: data!.token, url: appUrl(`/${t!.slug}/i/${data!.token}`) })
   }
 
-  if (a === 'links') {
+  // ── Client links (each link is an inquiry with link settings) ──
+  if (a === 'links' && !b) {
     const tenantId = String(input.tenantId)
     await requireRole(userId, tenantId, ALL)
     const catalog = await loadCatalog({ id: tenantId })
+    const { data: t } = await db().from('tenants').select('link_validity_days').eq('id', tenantId).single()
+    // Client: an existing contact, or the details typed in (which become a contact).
+    let contact: Row | null = null
+    if (input.contactId) {
+      const { data } = await db().from('contacts').select('*, companies(name)').eq('id', input.contactId).eq('tenant_id', tenantId).maybeSingle()
+      contact = data
+    }
+    const first = contact?.first_name ?? input.firstName
+    const last = contact?.last_name ?? input.lastName
+    const email = contact?.email ?? input.email
+    const company = contact?.companies?.name ?? input.company
+    const crm = contact ? { contactId: contact.id, companyId: contact.company_id } : email ? await upsertContact(tenantId, { firstName: first, lastName: last, email, phone: input.phone, company, ownerId: userId }) : { contactId: null, companyId: null }
+    const days = input.expiresInDays === 0 ? null : Number(input.expiresInDays ?? t?.link_validity_days ?? 30)
+    const opts = input.options ?? {}
     const { data: inq, error } = await db()
       .from('inquiries')
       .insert({
         tenant_id: tenantId,
         source: 'link',
         created_by: userId,
-        assigned_to: userId,
-        first_name: input.firstName,
-        last_name: input.lastName,
-        email: input.email,
-        phone: input.phone,
-        company: input.company,
+        assigned_to: input.assignedTo ?? userId,
+        first_name: first,
+        last_name: last,
+        email,
+        phone: contact?.phone ?? input.phone,
+        company,
+        contact_id: crm.contactId,
+        company_id: crm.companyId,
+        label: input.label?.slice(0, 120) || null,
         event_date: input.date || null,
-        start_time: input.startTime,
-        end_time: input.endTime,
+        start_time: input.startTime || null,
+        end_time: input.endTime || null,
         guests: input.guests || null,
         locale: input.locale ?? catalog.tenant.defaultLocale,
         scope: input.scope?.length ? input.scope : null,
-        selection: input.spaceId ? { spaceId: input.spaceId } : {},
+        selection: opts.spaceIds?.length === 1 ? { spaceId: opts.spaceIds[0] } : input.spaceId ? { spaceId: input.spaceId } : {},
+        link_options: { note: opts.note?.slice(0, 1000) || undefined, spaceIds: opts.spaceIds?.length ? opts.spaceIds : undefined, packageId: opts.packageId || undefined },
+        expires_at: days ? new Date(Date.now() + days * 86_400_000).toISOString() : null,
       })
       .select('*')
       .single()
     if (error) throw new HttpError(400, error.message, 'bad_input')
-    const url = input.send ? await sendClientLink(inq, catalog) : appUrl(`/${catalog.tenant.slug}/i/${inq.token}`)
+    await activity({ tenantId, inquiryId: inq.id, contactId: inq.contact_id, kind: 'link_created', body: `Link created${inq.label ? `: ${inq.label}` : ''}`, createdBy: userId })
+    const url = input.send && email ? await sendClientLink(inq, catalog) : appUrl(`/${catalog.tenant.slug}/i/${inq.token}`)
     return json({ id: inq.id, token: inq.token, url }, 201)
+  }
+
+  if (a === 'links' && b && c) {
+    const { data: inq } = await db().from('inquiries').select('*').eq('id', b).single()
+    if (!inq) throw new HttpError(404, 'Not found.')
+    const role = await requireRole(userId, inq.tenant_id, ALL)
+    if (role === 'sales' && inq.assigned_to !== userId && inq.created_by !== userId) throw new HttpError(403, 'Not your client.', 'forbidden')
+    const now = new Date().toISOString()
+    const catalog = await loadCatalog({ id: inq.tenant_id })
+    const url = (row: Row) => appUrl(`/${catalog.tenant.slug}/i/${row.token}`)
+    switch (c) {
+      case 'revoke':
+        await db().from('inquiries').update({ revoked_at: now }).eq('id', inq.id)
+        await activity({ tenantId: inq.tenant_id, inquiryId: inq.id, contactId: inq.contact_id, kind: 'link_revoked', body: 'Link revoked', createdBy: userId })
+        return json({ ok: true })
+      case 'restore':
+        await db().from('inquiries').update({ revoked_at: null, archived_at: null }).eq('id', inq.id)
+        return json({ ok: true })
+      case 'archive':
+        await db().from('inquiries').update({ archived_at: now }).eq('id', inq.id)
+        return json({ ok: true })
+      case 'extend': {
+        const days = Math.min(365, Math.max(1, Number(input.days ?? 14)))
+        const base = inq.expires_at && inq.expires_at > now ? Date.parse(inq.expires_at) : Date.now()
+        const expires_at = new Date(base + days * 86_400_000).toISOString()
+        await db().from('inquiries').update({ expires_at, ...(inq.status === 'expired' ? { status: inq.flow?.step ? 'in_progress' : 'draft' } : {}) }).eq('id', inq.id)
+        return json({ ok: true, expiresAt: expires_at })
+      }
+      case 'send':
+        return json({ url: await sendClientLink(inq, catalog) })
+      case 'duplicate': {
+        // Same client and settings, a fresh link: e.g. "Option B" with another hall.
+        const keep = ['tenant_id', 'contact_id', 'company_id', 'first_name', 'last_name', 'email', 'phone', 'company', 'event_date', 'start_time', 'end_time', 'guests', 'locale', 'scope', 'selection', 'link_options']
+        const copy: Row = Object.fromEntries(keep.map((k) => [k, inq[k]]))
+        Object.assign(copy, { source: 'link', created_by: userId, assigned_to: inq.assigned_to ?? userId, label: input.label ?? (inq.label ? `${inq.label} (copy)` : 'Copy'), expires_at: inq.expires_at && inq.expires_at > now ? inq.expires_at : new Date(Date.now() + 30 * 86_400_000).toISOString() })
+        if (input.options) copy.link_options = { ...(inq.link_options ?? {}), ...input.options }
+        const { data: dup, error } = await db().from('inquiries').insert(copy).select('*').single()
+        if (error) throw new HttpError(400, error.message)
+        await activity({ tenantId: inq.tenant_id, inquiryId: dup.id, contactId: dup.contact_id, kind: 'link_created', body: `Link created from "${inq.label ?? 'link'}"`, createdBy: userId })
+        return json({ id: dup.id, token: dup.token, url: url(dup) }, 201)
+      }
+    }
   }
 
   if (a === 'inquiries' && b) {
@@ -132,7 +201,7 @@ export const handler = wrap(async (req) => {
     if (!inq) throw new HttpError(404, 'Not found.')
     const role = await requireRole(userId, inq.tenant_id, ALL)
     if (role === 'sales' && inq.assigned_to !== userId && inq.created_by !== userId) throw new HttpError(403, 'Not your client.', 'forbidden')
-    if (c === 'status') return json({ inquiry: await setStatus(inq.id, input.action) })
+    if (c === 'status') return json({ inquiry: await setStatus(inq.id, input.action, { lostReason: input.lostReason, by: userId }) })
     if (c === 'send-link') return json({ url: await sendClientLink(inq, await loadCatalog({ id: inq.tenant_id })) })
     if (c === 'reissue') return json({ offer: await reissueConfirmed(await loadCatalog({ id: inq.tenant_id }), inq) })
   }

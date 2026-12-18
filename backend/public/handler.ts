@@ -5,7 +5,12 @@
  *   GET  /public/inquiry/:token              resume: flow state, transcript, quote
  *   POST /public/inquiry/:token/turn         { action } | { message } → new state + messages
  *   POST /public/inquiry/:token/submit       { note? } → freeze offer, email client + venue
- *   GET  /public/offer/:token                offer HTML (latest version) for view / print / PDF
+ *   GET  /public/offer/:token                offer HTML (latest version) for view / print / PDF, marks it viewed
+ *   POST /public/offer/:token/accept         { name, note? } → client accepts the latest offer
+ *   POST /public/offer/:token/changes        { note } → client asks for changes
+ *   POST /public/offer/:token/edit           → reopen the request so the client can change it themselves
+ *
+ * A staff link can expire, be revoked or archived: opening it then answers 410 with the reason.
  */
 import { runTurn } from '../_shared/concierge.ts'
 import { initialState, quote, type FlowAction, type FlowState, type Step } from '../_shared/domain/flow.ts'
@@ -13,7 +18,9 @@ import { renderOffer } from '../_shared/domain/documents.ts'
 import type { Catalog, Locale } from '../_shared/domain/types.ts'
 import { body, HttpError, json, segments, wrap } from '../_shared/http.ts'
 import { addMessages, db, latestOffer, loadCatalog, loadInquiryByToken, loadMessages, saveFlow } from '../_shared/store.ts'
-import { docContext, submitInquiry } from '../_shared/workflows.ts'
+import { docContext, respondToOffer, submitInquiry } from '../_shared/workflows.ts'
+import { canRespond, linkUsable, offerState } from '../_shared/domain/crm.ts'
+import { activity } from '../_shared/crm-store.ts'
 
 // deno-lint-ignore no-explicit-any
 type Row = Record<string, any>
@@ -32,20 +39,37 @@ async function venueProfile(slug: string) {
 
 function view(c: Catalog, inq: Row, flow: FlowState) {
   const q = quote(c, flow)
-  return { status: inq.status, preview: inq.is_preview, flow, quote: { lines: q.lines, totals: q.totals, issues: q.issues } }
+  const note = (inq.link_options as { note?: string } | null)?.note
+  return { status: inq.status, preview: inq.is_preview, flow, quote: { lines: q.lines, totals: q.totals, issues: q.issues }, link: { note: note || undefined, expiresAt: inq.expires_at ?? undefined, accepted: !!inq.accepted_at } }
+}
+
+/** Refuse links that were revoked, archived or have expired (410 with the reason). */
+function assertUsable(inq: Row) {
+  const u = linkUsable(inq as never, new Date().toISOString())
+  if (!u.ok) throw new HttpError(410, u.reason === 'expired' ? 'This link has expired.' : 'This link is no longer active.', `link_${u.reason}`)
+}
+
+/** Count opens; the first open is a timeline event for the venue. */
+async function markOpened(inq: Row) {
+  if (inq.is_preview) return
+  const now = new Date().toISOString()
+  await db().from('inquiries').update({ opened_at: inq.opened_at ?? now, last_opened_at: now, open_count: (inq.open_count ?? 0) + 1 }).eq('id', inq.id)
+  if (!inq.opened_at && inq.source === 'link') await activity({ tenantId: inq.tenant_id, inquiryId: inq.id, contactId: inq.contact_id, kind: 'link_opened', body: 'Client opened the link' })
 }
 
 async function ensureFlow(c: Catalog, inq: Row): Promise<{ inq: Row; flow: FlowState }> {
   if (inq.flow?.step) return { inq, flow: inq.flow as FlowState }
   // Staff-created link: prefill what the staff entered.
   const scope = (inq.scope as Step[] | null) ?? undefined
+  const opts = (inq.link_options ?? {}) as { spaceIds?: string[]; packageId?: string }
   let flow = initialState(asLocale(inq.locale, c), {
     date: inq.event_date ?? '',
-    startTime: inq.start_time ?? '09:00',
-    endTime: inq.end_time ?? '17:00',
+    startTime: inq.start_time ?? '',
+    endTime: inq.end_time ?? '',
     guests: inq.guests ?? 0,
     spaceId: inq.selection?.spaceId,
   }, scope)
+  if (opts.spaceIds?.length || opts.packageId) flow = { ...flow, linkOptions: { spaceIds: opts.spaceIds?.length ? opts.spaceIds : undefined, packageId: opts.packageId || undefined } }
   if (inq.first_name && inq.email) flow = { ...flow, contact: { firstName: inq.first_name, lastName: inq.last_name ?? '', email: inq.email, phone: inq.phone ?? undefined, company: inq.company ?? undefined } }
   const first = await runTurn(c, flow, {})
   const saved = await saveFlow(inq, first.state)
@@ -81,12 +105,15 @@ export const handler = wrap(async (req) => {
     const c = await loadCatalog({ id: inq0.tenant_id })
 
     if (req.method === 'GET' && !action) {
+      assertUsable(inq0)
+      await markOpened(inq0)
       const { inq, flow } = await ensureFlow(c, inq0)
       return json({ catalog: publicCatalog(c), messages: await loadMessages(inq.id), ...view(c, inq, flow) })
     }
 
     if (req.method === 'POST' && action === 'turn') {
       if (['submitted', 'confirmed', 'declined', 'payment_pending'].includes(inq0.status) ) throw new HttpError(409, 'This request was already sent.', 'locked')
+      assertUsable(inq0)
       const b = await body<{ action?: FlowAction; message?: string }>(req)
       const { inq, flow } = await ensureFlow(c, inq0)
       const r = await runTurn(c, flow, { action: b.action, message: b.message })
@@ -97,21 +124,49 @@ export const handler = wrap(async (req) => {
     }
 
     if (req.method === 'POST' && action === 'submit') {
-      const b = await body<{ note?: string }>(req)
+      assertUsable(inq0)
+      const b = await body<{ note?: string; invoicing?: Record<string, string> }>(req)
       const { inq } = await ensureFlow(c, inq0)
-      const res = await submitInquiry(c, inq, b.note?.slice(0, 2000))
+      const invoicing = b.invoicing && typeof b.invoicing === 'object' ? Object.fromEntries(Object.entries(b.invoicing).filter(([, v]) => typeof v === 'string' && v.trim()).map(([k, v]) => [k, v.trim().slice(0, 300)])) : undefined
+      const res = await submitInquiry(c, inq, b.note?.slice(0, 2000), invoicing)
       return json({ status: res.inquiry.status, offerVersion: res.offer.version, totals: res.offer.totals })
     }
   }
 
-  if (kind === 'offer' && key && req.method === 'GET') {
+  if (kind === 'offer' && key) {
     const inq = await loadInquiryByToken(key)
     const offer = await latestOffer(inq.id)
     if (!offer) throw new HttpError(404, 'No offer yet.', 'no_offer')
     const c = await loadCatalog({ id: inq.tenant_id })
-    const locale = new URL(req.url).searchParams.get('lang')
-    const ctx = docContext(c, inq, offer, locale === 'bg' || locale === 'en' ? locale : undefined)
-    return json({ html: renderOffer({ ...ctx, offerUrl: undefined }), version: offer.version, status: inq.status, totals: offer.totals, tenant: { name: c.tenant.name, slug: c.tenant.slug } })
+    const now = new Date().toISOString()
+
+    if (req.method === 'GET' && !action) {
+      if (offer.status === 'sent' && !inq.is_preview) {
+        await db().from('offers').update({ status: 'viewed', viewed_at: now }).eq('id', offer.id).eq('status', 'sent')
+        await activity({ tenantId: inq.tenant_id, inquiryId: inq.id, contactId: inq.contact_id, kind: 'offer_viewed', body: `Client opened offer v${offer.version}` })
+        offer.status = 'viewed'
+      }
+      const locale = new URL(req.url).searchParams.get('lang')
+      const ctx = docContext(c, inq, offer, locale === 'bg' || locale === 'en' ? locale : undefined)
+      return json({
+        html: renderOffer({ ...ctx, offerUrl: undefined }),
+        version: offer.version,
+        status: inq.status,
+        offerStatus: offerState(offer as never, now),
+        expiresAt: offer.expires_at,
+        canRespond: canRespond(offer as never, now) && ['submitted', 'payment_pending'].includes(inq.status),
+        canEdit: inq.status === 'submitted' && !inq.accepted_at,
+        response: offer.client_response ?? null,
+        locale: inq.locale,
+        totals: offer.totals,
+        tenant: { name: c.tenant.name, slug: c.tenant.slug },
+      })
+    }
+    if (req.method === 'POST' && (action === 'accept' || action === 'changes' || action === 'edit')) {
+      const b = await body<{ name?: string; note?: string }>(req)
+      const r = await respondToOffer(c, inq, offer, action, { name: b.name?.slice(0, 120), note: b.note?.slice(0, 3000) })
+      return json(r)
+    }
   }
 
   throw new HttpError(404, 'Not found.', 'not_found')
