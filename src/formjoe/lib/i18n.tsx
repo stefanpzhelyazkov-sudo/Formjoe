@@ -63,6 +63,7 @@ export const DICT = {
   planHero: ['Plan your event at', 'Планирайте събитието си в'],
   heroLine1: ['Plan your event', 'Планирайте събитието си'],
   heroAt: ['at', 'в'],
+  quickStart: ['We are planning a {type} for … people on …', 'Планираме {type} за … души на …'],
   heroSub: ['Tell us what you have in mind and get a full offer in minutes.', 'Разкажете ни какво си представяте и получете пълна оферта за минути.'],
   startPlanning: ['Start planning', 'Започнете'],
   askMe: ['Not sure how to start? Let me ask you a few questions', 'Не знаете откъде да започнете? Нека ви задам няколко въпроса'],

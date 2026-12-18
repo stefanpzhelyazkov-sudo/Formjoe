@@ -222,7 +222,7 @@ export function ClientFlow() {
                 <p className="text-[15px] whitespace-pre-wrap">{data.link.note}</p>
               </div>
             )}
-            {visible.map((m, i) => <Bubble key={i} msg={m} accent={catalog.tenant.branding.accentColor} />)}
+            {visible.map((m, i) => <Bubble key={i} msg={m} accent={catalog.tenant.branding.accentColor} venue={catalog.tenant.name} logo={catalog.tenant.branding.logoUrl} first={i === 0 || visible[i - 1].role !== 'assistant'} />)}
             {busy && <div className="text-soft pl-1"><Dots /></div>}
             {error && <div className="rounded-xl bg-bad-soft text-bad px-4 py-3 text-sm fade-in">{tx(error, locale)}</div>}
 
@@ -274,20 +274,23 @@ function Header({ catalog, locale, onLocale, preview }: { catalog: Catalog; loca
   )
 }
 
-function Bubble({ msg, accent }: { msg: Msg; accent?: string }) {
+function Bubble({ msg, accent, venue, logo, first }: { msg: Msg; accent?: string; venue: string; logo?: string; first: boolean }) {
   if (msg.role === 'client')
     return (
       <div className="flex justify-end fade-in">
         <div className="max-w-[85%] rounded-[22px] rounded-br-md bg-ink text-paper px-5 py-3 text-[17px] whitespace-pre-wrap">{msg.content}</div>
       </div>
     )
-  // The assistant speaks in lilac bubbles with a small spark; a venue's own accent colour replaces the lilac.
-  const bg = accent ? `${accent}38` : 'var(--color-lilac)'
-  const spark = accent || 'var(--color-accent)'
+  // The assistant speaks for the venue: its badge (logo or initial) and a warm apricot bubble.
+  // A venue's own brand colour replaces the apricot and terracotta.
+  const bg = accent ? `${accent}2e` : 'var(--color-voice)'
+  const badge = accent || 'var(--color-accent)'
   return (
     <div className="flex items-start gap-3 fade-in max-w-[95%]">
-      <span aria-hidden className="mt-1.5 text-[28px] leading-none select-none" style={{ color: spark }}>✳</span>
-      <p className="rounded-[22px] px-5 py-3.5 text-[19px] leading-snug text-ink" style={{ background: bg }}>{msg.content}</p>
+      <span aria-hidden className={`mt-1 h-9 w-9 shrink-0 rounded-full grid place-items-center overflow-hidden text-paper font-display text-[17px] ${first ? '' : 'invisible'}`} style={{ background: logo ? 'white' : badge, boxShadow: logo ? 'inset 0 0 0 1px var(--color-line)' : undefined }}>
+        {logo ? <img src={logo} alt="" className="h-6 w-6 object-contain" /> : (venue.trim()[0] ?? '•').toUpperCase()}
+      </span>
+      <p className="rounded-[22px] rounded-tl-md px-5 py-3.5 text-[19px] leading-snug text-ink" style={{ background: bg }}>{msg.content}</p>
     </div>
   )
 }

@@ -1,30 +1,29 @@
 /*
  * Tailwind v4 entry (Lovable template). Keep every @import in this top block. Web fonts are
  * self-hosted (@fontsource) and named in the --font-* tokens below.
- * Look: warm off-white paper, deep aubergine ink, lilac assistant voice, a serif display face
- * with italics for emphasis and a friendly rounded sans for everything else.
+ * FormJoe look: linen paper, deep evergreen ink, a warm apricot voice for the assistant with
+ * terracotta accents, a characterful grotesque for headlines and a clean sans for everything else.
  */
-@import "@fontsource-variable/newsreader/opsz.css";
-@import "@fontsource-variable/newsreader/opsz-italic.css";
-@import "@fontsource-variable/figtree/index.css";
+@import "@fontsource-variable/bricolage-grotesque/opsz.css";
+@import "@fontsource-variable/instrument-sans/wdth.css";
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
 
 @theme {
-  --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Newsreader Variable", Georgia, serif;
-  --color-paper: #f4f1ec;
-  --color-cream: #ebe6e0;
-  --color-sand: #ddd5cd;
-  --color-line: #e2dbd4;
-  --color-ink: #2c1f2e;
-  --color-soft: #6d5d70;
-  --color-mute: #9c8f9e;
-  --color-accent: #6e4fa3;
-  --color-accent-soft: #ece3fb;
-  --color-lilac: #c6abf5;
-  --color-lilac-soft: #e6dafb;
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-paper: #f6f1e7;
+  --color-cream: #ede5d6;
+  --color-sand: #ddd2bf;
+  --color-line: #e3d9c9;
+  --color-ink: #173a30;
+  --color-soft: #5b6a62;
+  --color-mute: #93a099;
+  --color-accent: #c4573a;
+  --color-accent-soft: #f8e3d8;
+  --color-voice: #f9dcc0;
+  --color-voice-soft: #fcebdc;
   --color-ok: #3f6b4a;
   --color-ok-soft: #e4efe5;
   --color-warn: #8a6414;
@@ -36,24 +35,26 @@
 @layer base {
 html, body, #root { height: 100%; }
 body { background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
-.font-display { font-family: var(--font-display); font-optical-sizing: auto; letter-spacing: -0.015em; }
-h1.font-display, .display-xl { line-height: 1.02; }
+.font-display { font-family: var(--font-display); font-optical-sizing: auto; letter-spacing: -0.025em; font-weight: 600; }
+h1.font-display { line-height: 0.98; font-weight: 700; }
 input, select, textarea, button { font: inherit; color: inherit; }
 }
 
 @layer components {
 .field { width: 100%; border: 1px solid var(--color-line); background: white; border-radius: 10px; padding: 10px 12px; outline: none; transition: border-color .15s, box-shadow .15s; }
 .field:focus { border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-accent-soft); }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 12px; padding: 11px 20px; font-weight: 500; transition: background .15s, transform .05s, opacity .15s; cursor: pointer; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; padding: 11px 22px; font-weight: 500; transition: background .15s, transform .05s, opacity .15s; cursor: pointer; }
 .btn:active { transform: scale(.98); }
 .btn-primary { background: var(--color-ink); color: var(--color-paper); }
-.btn-primary:hover { background: #45334a; }
+.btn-primary:hover { background: #24503f; }
 .btn-ghost { border: 1px solid var(--color-line); background: white; }
 .btn-ghost:hover { background: var(--color-cream); }
 .btn[disabled] { opacity: .45; cursor: default; }
 .btn-primary[disabled] { opacity: .88; }
 .card { background: white; border: 1px solid var(--color-line); border-radius: 20px; }
-.bubble { background: var(--color-lilac); color: var(--color-ink); border-radius: 22px; padding: 12px 18px; }
+/* The venue name in the headline, underlined with a hand-drawn terracotta stroke. */
+.swash { position: relative; white-space: nowrap; }
+.swash::after { content: ""; position: absolute; left: -2%; right: -2%; bottom: -0.12em; height: 0.32em; background: no-repeat center / 100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 20' preserveAspectRatio='none'%3E%3Cpath d='M3 14 C 40 4, 90 3, 130 8 S 185 14, 197 6' fill='none' stroke='%23c4573a' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E"); }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; background: var(--color-cream); color: var(--color-soft); }
 .fade-in { animation: fadeIn .35s ease both; }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }

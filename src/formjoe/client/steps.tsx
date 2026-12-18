@@ -87,7 +87,7 @@ export function BriefCard({ catalog, flow, onSend, busy }: { catalog: Catalog; f
   const { t, l, locale } = useT()
   const [text, setText] = useState('')
   const [guided, setGuided] = useState(false)
-  const accent = catalog.tenant.branding.accentColor || '#2c1f2e'
+  const accent = catalog.tenant.branding.accentColor || '#173a30'
   void flow
   return (
     <div className="fade-in space-y-4">
@@ -107,11 +107,23 @@ export function BriefCard({ catalog, flow, onSend, busy }: { catalog: Catalog; f
             />
             <div className="flex justify-end mt-2">
               <button className="btn btn-primary !px-7 !py-3.5 text-[17px]" style={{ background: accent }} disabled={busy || text.trim().length < 3} onClick={() => onSend(text)}>
-                {busy ? t('thinking') : t('startPlanning')}
+                {busy ? t('thinking') : <>{t('startPlanning')} <span aria-hidden>→</span></>}
               </button>
             </div>
           </div>
-          <button className="block mx-auto text-[17px] underline underline-offset-[6px] decoration-[1.5px] text-ink hover:text-accent" onClick={() => setGuided(true)}>
+          {!text && catalog.eventTypes.length > 0 && (
+            <div className="flex flex-wrap justify-center gap-2 -mt-1">
+              {catalog.eventTypes.slice(0, 5).map((e) => {
+                const name = l(e.name)
+                return (
+                  <button key={e.id} className="rounded-full border border-line bg-white/70 px-4 py-2 text-[15px] text-ink hover:border-accent hover:text-accent transition" onClick={() => setText(t('quickStart').replace('{type}', locale === 'bg' ? name : name.toLowerCase()))}>
+                    {name}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+          <button className="block mx-auto text-[17px] underline underline-offset-[6px] decoration-[1.5px] decoration-accent text-ink hover:text-accent" onClick={() => setGuided(true)}>
             {t('askMe')}
           </button>
         </>
@@ -127,12 +139,12 @@ export function BriefHero({ catalog }: { catalog: Catalog }) {
   const { t } = useT()
   return (
     <div className="text-center pt-8 pb-3 fade-in">
-      <h1 className="font-display text-[52px] sm:text-[76px] leading-[1.02] text-ink">
+      <h1 className="font-display text-[50px] sm:text-[78px] text-ink">
         {t('heroLine1')}
         <br />
-        {t('heroAt')} <em className="italic">{catalog.tenant.name}</em>
+        {t('heroAt')} <span className="swash">{catalog.tenant.name}</span>
       </h1>
-      <p className="mt-5 text-[19px] sm:text-[21px] text-soft max-w-xl mx-auto">{t('heroSub')}</p>
+      <p className="mt-6 text-[19px] sm:text-[21px] text-soft max-w-xl mx-auto">{t('heroSub')}</p>
     </div>
   )
 }

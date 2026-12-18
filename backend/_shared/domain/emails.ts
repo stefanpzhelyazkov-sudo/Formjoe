@@ -13,9 +13,9 @@ export interface Email {
 
 export const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]!)
 
-const INK = '#2c1f2e'
-const SOFT = '#6d5d70'
-const LINE = '#e2dbd4'
+const INK = '#173a30'
+const SOFT = '#5b6a62'
+const LINE = '#e3d9c9'
 
 /** A long date in the reader's language, e.g. "12 March 2027" / "12 март 2027 г.". */
 export function longDate(iso: string | null | undefined, l: Locale): string {
@@ -28,8 +28,8 @@ export function layout(o: { catalog: Catalog; locale: Locale; heading: string; b
   const t = o.catalog.tenant
   const accent = /^#[0-9a-f]{3,8}$/i.test(t.branding?.accentColor ?? '') ? t.branding.accentColor! : INK
   const logo = t.branding?.logoUrl ? `<img src="${esc(t.branding.logoUrl)}" alt="${esc(t.name)}" style="max-height:44px;max-width:180px">` : `<span style="font-size:20px">${esc(t.name)}</span>`
-  return `<!doctype html><html lang="${o.locale}"><body style="margin:0;background:#f4f1ec">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f1ec"><tr><td align="center" style="padding:24px 12px">
+  return `<!doctype html><html lang="${o.locale}"><body style="margin:0;background:#f6f1e7">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f1e7"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fffdf9;border:1px solid ${LINE};border-radius:12px;font-family:Georgia,'Times New Roman',serif;color:${INK}">
 <tr><td style="padding:24px 28px;border-bottom:1px solid ${LINE}">${logo}</td></tr>
 <tr><td style="padding:28px;font-size:16px;line-height:1.55">
