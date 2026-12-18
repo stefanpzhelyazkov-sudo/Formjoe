@@ -77,7 +77,8 @@ export function Rules() {
   const [last, setLast] = useState<{ reply: string; questions: string[]; skipped: { text: string; reason: string }[]; fallback?: boolean } | null>(null)
   const [edit, setEdit] = useState<Rule | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
-  const canEdit = role === 'owner' || role === 'manager'
+  // Anyone on the team can write rules and make them live; every change is kept in the history.
+  const canEdit = !!role
 
   const problems = useMemo(() => {
     if (!catalog) return new Map<string, RuleProblem[]>()
@@ -128,7 +129,7 @@ export function Rules() {
     <div className="max-w-4xl">
       <PageHead
         title="Rules & memory"
-        sub="Write your house rules the way you would explain them to a new sales manager. FormJoe turns each one into a rule it applies to every offer, and nothing goes live until you approve it."
+        sub="Write your house rules the way you would explain them to a new sales manager. FormJoe turns each one into a rule it applies to every offer, and nothing goes live until someone on your team approves it."
         actions={<button className="btn btn-ghost" onClick={() => setEdit(blankRule(catalog))} disabled={!canEdit}>+ Write one by hand</button>}
       />
 

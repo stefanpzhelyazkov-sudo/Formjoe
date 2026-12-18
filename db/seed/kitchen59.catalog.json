@@ -197,7 +197,6 @@
         ]
       },
       "addOnSpaces": [],
-      "serviceFeePercent": 7,
       "exclusivity": "shared",
       "tags": [
         "Non-exclusive"
@@ -339,7 +338,6 @@
         }
       },
       "addOnSpaces": [],
-      "serviceFeePercent": 7,
       "exclusivity": "shared",
       "tags": [
         "Shared Access"
@@ -495,7 +493,6 @@
         }
       },
       "addOnSpaces": [],
-      "serviceFeePercent": 7,
       "exclusivity": "exclusive",
       "tags": [
         "exclusive"
@@ -582,7 +579,6 @@
         }
       },
       "addOnSpaces": [],
-      "serviceFeePercent": 7,
       "exclusivity": "unspecified",
       "tags": [],
       "sort": 4,
@@ -633,7 +629,6 @@
         }
       },
       "addOnSpaces": [],
-      "serviceFeePercent": 7,
       "exclusivity": "unspecified",
       "tags": [],
       "sort": 5,
@@ -2463,7 +2458,8 @@
         "v_1774966243624",
         "v_1783952969998"
       ],
-      "sort": 0
+      "sort": 0,
+      "addedBy": "client"
     },
     {
       "id": "streaming",
@@ -2489,7 +2485,8 @@
         "v_1783952969998",
         "v_1774966243624"
       ],
-      "sort": 1
+      "sort": 1,
+      "addedBy": "client"
     },
     {
       "id": "dj",
@@ -2509,7 +2506,8 @@
         "v_1774966243624"
       ],
       "complimentaryInSpaceIds": [],
-      "sort": 2
+      "sort": 2,
+      "addedBy": "client"
     },
     {
       "id": "svc_1774869010306",
@@ -2531,7 +2529,8 @@
         "v_1783952969998"
       ],
       "complimentaryInSpaceIds": [],
-      "sort": 3
+      "sort": 3,
+      "addedBy": "client"
     },
     {
       "id": "svc_1774869021462",
@@ -2555,7 +2554,8 @@
       "complimentaryInSpaceIds": [
         "v_1774878922902"
       ],
-      "sort": 4
+      "sort": 4,
+      "addedBy": "client"
     },
     {
       "id": "svc_1774869603580",
@@ -2577,7 +2577,8 @@
         "v_1783952969998"
       ],
       "complimentaryInSpaceIds": [],
-      "sort": 5
+      "sort": 5,
+      "addedBy": "client"
     },
     {
       "id": "svc_1784037326176",
@@ -2599,7 +2600,8 @@
         "v_1774966243624"
       ],
       "complimentaryInSpaceIds": [],
-      "sort": 7
+      "sort": 7,
+      "addedBy": "client"
     },
     {
       "id": "svc_1784037370298",
@@ -2620,7 +2622,8 @@
         "v_1774942863812"
       ],
       "complimentaryInSpaceIds": [],
-      "sort": 8
+      "sort": 8,
+      "addedBy": "client"
     },
     {
       "id": "svc_1784037412601",
@@ -2671,7 +2674,8 @@
         "v_1774943458465"
       ],
       "complimentaryInSpaceIds": [],
-      "sort": 9
+      "sort": 9,
+      "addedBy": "client"
     },
     {
       "id": "svc_1791198339999",
@@ -2691,6 +2695,41 @@
         "v_1774966243624"
       ],
       "complimentaryInSpaceIds": [],
+      "sort": 10,
+      "addedBy": "client"
+    },
+    {
+      "id": "ext_service_fee_7",
+      "tenantId": "t_kitchen59",
+      "name": {
+        "en": "Service fee",
+        "bg": "Такса обслужване"
+      },
+      "description": {
+        "en": "Charged on food and drinks.",
+        "bg": "Начислява се върху храната и напитките."
+      },
+      "price": {
+        "amount": 0,
+        "vatRate": 20,
+        "includesVat": false
+      },
+      "unit": "event",
+      "maxQty": 1,
+      "options": [],
+      "spaceIds": [
+        "v_1774942863812",
+        "v_1774943458465",
+        "v_1774966243624",
+        "v_1783952969998",
+        "v_1793111250360"
+      ],
+      "complimentaryInSpaceIds": [],
+      "percent": {
+        "value": 7,
+        "of": "fnb"
+      },
+      "addedBy": "auto",
       "sort": 10
     }
   ],
@@ -2904,5 +2943,6 @@
   "packages": [],
   "rateSeasons": [],
   "blackouts": [],
-  "rules": []
+  "rules": [],
+  "locationOverrides": []
 }

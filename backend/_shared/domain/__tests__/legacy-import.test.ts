@@ -129,8 +129,10 @@ describe('importLegacyConfig', () => {
     expect(r.addOnSpaces).toEqual([{ spaceId: 'v_vitosha', price: { amount: 51200, vatRate: 20, includesVat: true } }])
     expect(r.exclusivity).toBe('exclusive')
     expect(space('v_vitosha').exclusivity).toBe('shared')
-    expect(r.serviceFeePercent).toBe(7)
-    expect(g.serviceFeePercent).toBeUndefined()
+    const fee = catalog.extras.find((x) => x.percent)!
+    expect(fee).toMatchObject({ percent: { value: 7, of: 'fnb' }, addedBy: 'auto' })
+    expect(fee.spaceIds.sort()).toEqual(['v_roof', 'v_vitosha'])
+    expect(fee.spaceIds).not.toContain(g.id)
   })
 
   it('drops dangling references and reports them', () => {

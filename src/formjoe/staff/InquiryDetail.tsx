@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import type { FlowState } from '@domain/flow.ts'
 import { tx } from '@domain/i18n.ts'
 import type { OfferLine, Totals } from '@domain/pricing.ts'
+import type { Catalog, Extra } from '@domain/types.ts'
 import { fn } from '../lib/api'
 import { money } from '../lib/format'
 import { supabase } from '../lib/supabase'
@@ -129,6 +130,7 @@ export function InquiryDetail() {
           ) : (
             <p className="text-soft text-sm">The client has not submitted yet. Step: {flow?.step ?? '—'}.</p>
           )}
+          <StaffAddOns catalog={catalog} flow={flow} inquiryId={inq.id} hasOffer={!!offer && ['submitted', 'payment_pending', 'confirmed'].includes(inq.status)} onChanged={load} />
           {flow?.brief?.text && (<><h3 className="font-medium mt-6 mb-1">Brief</h3><p className="text-sm whitespace-pre-wrap">{flow.brief.text}</p></>)}
           {flow?.brief?.notes && (<><h3 className="font-medium mt-4 mb-1">Notes for the team</h3><p className="text-sm whitespace-pre-wrap">{flow.brief.notes}</p></>)}
           {offers.length > 0 && (
@@ -178,5 +180,49 @@ export function InquiryDetail() {
         </div>
       </div>
     </div>
+  )
+}
+
+/**
+ * Add-ons the team decides per event: those set to "your team adds it" can be ticked on,
+ * "always added" ones can be waived. A change makes a new offer version (not emailed).
+ */
+function StaffAddOns({ catalog, flow, inquiryId, hasOffer, onChanged }: { catalog: Catalog; flow: FlowState; inquiryId: string; hasOffer: boolean; onChanged: () => Promise<void> }) {
+  const [busy, setBusy] = useState<string | null>(null)
+  const [msg, setMsg] = useState<string | null>(null)
+  const spaceId = flow?.selection?.spaceId
+  const list = catalog.extras.filter((x) => x.addedBy !== 'client' && (!spaceId || !x.spaceIds.length || x.spaceIds.includes(spaceId)))
+  if (!list.length || !flow) return null
+  const isOn = (x: Extra) => (x.addedBy === 'auto' ? !(flow.selection.waivedExtras ?? []).includes(x.id) : (flow.selection.extras ?? []).some((e) => e.extraId === x.id && e.qty > 0))
+  const toggle = async (x: Extra) => {
+    setBusy(x.id)
+    setMsg(null)
+    try {
+      const r = await fn<{ offer?: { version: number } | null }>('staff', `inquiries/${inquiryId}/extras`, { body: { extraId: x.id, on: !isOn(x) } })
+      await onChanged()
+      if (r.offer) setMsg(`Offer v${r.offer.version} made. Send it to the client when ready.`)
+    } catch (e) {
+      setMsg((e as Error).message)
+    } finally {
+      setBusy(null)
+    }
+  }
+  return (
+    <>
+      <h3 className="font-medium mt-6 mb-1">Fees and team add-ons</h3>
+      <p className="text-xs text-soft mb-2">Only your team sees these. {hasOffer ? 'A change makes a new offer version.' : 'They apply when the client submits.'}</p>
+      <ul className="space-y-1.5 text-sm">
+        {list.map((x) => (
+          <li key={x.id}>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={isOn(x)} disabled={!!busy} onChange={() => toggle(x)} />
+              <span>{tx(x.name, 'en')}</span>
+              <span className="text-soft">{x.percent ? `${x.percent.value}%` : money(x.price.amount)}{x.addedBy === 'auto' ? ' · always added unless waived' : ''}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      {msg && <p className="text-sm text-soft mt-2">{msg}</p>}
+    </>
   )
 }

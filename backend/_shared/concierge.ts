@@ -10,6 +10,7 @@
  *    sentence it writes that mentions money is dropped.
  * Without an AI key everything still works with rule-based extraction and templates.
  */
+import { catalogAt, siteOfSpace } from './domain/sites.ts'
 import { aiEnabled, chatJson, stripMoney, type ChatMessage } from './ai.ts'
 import { extractBriefHeuristic, reduce, type Brief, type FlowAction, type FlowState, type Step } from './domain/flow.ts'
 import { L, tx } from './domain/i18n.ts'
@@ -181,33 +182,35 @@ async function stepMessage(c: Catalog, s: FlowState): Promise<TurnMessage> {
   return { role: 'assistant', content: text, ui }
 }
 
-export async function runTurn(c: Catalog, state: FlowState, input: { action?: FlowAction; message?: string }): Promise<TurnResult> {
+export async function runTurn(shared: Catalog, state: FlowState, input: { action?: FlowAction; message?: string }): Promise<TurnResult> {
   const messages: TurnMessage[] = []
+  // The catalog as sold at the chosen hall's site (prices and items can differ per site).
+  const at = (st: FlowState) => catalogAt(shared, siteOfSpace(shared, st.selection.spaceId))
   let s = state
   const before = s.step
 
   if (input.action) {
-    const r = reduce(c, s, input.action)
+    const r = reduce(at(s), s, input.action)
     if (r.error) return { state: s, messages, error: r.error }
-    const said = describeAction(c, input.action, s.locale)
+    const said = describeAction(at(s), input.action, s.locale)
     if (said) messages.push({ role: 'client', content: said })
     s = r.state
   } else if (input.message?.trim()) {
     const text = input.message.trim().slice(0, 4000)
     messages.push({ role: 'client', content: text })
     if (s.step === 'brief') {
-      const brief = (await aiBrief(c, s, text)) ?? extractBriefHeuristic(c, text)
-      const r = reduce(c, s, { type: 'set_brief', brief })
+      const brief = (await aiBrief(at(s), s, text)) ?? extractBriefHeuristic(at(s), text)
+      const r = reduce(at(s), s, { type: 'set_brief', brief })
       if (r.error) return { state: s, messages, error: r.error }
       s = r.state
     } else if (s.step === 'basics') {
       return { state: s, messages: [], error: L('Please confirm your details first.', 'Моля, първо потвърдете данните си.') }
     } else {
-      const ai = await aiInterpret(c, s, text)
+      const ai = await aiInterpret(at(s), s, text)
       const actions = ai?.actions ?? heuristicActions(text)
       let changed = 0
       for (const a of actions) {
-        const r = reduce(c, s, a)
+        const r = reduce(at(s), s, a)
         if (!r.error) {
           s = r.state
           changed++
@@ -221,7 +224,7 @@ export async function runTurn(c: Catalog, state: FlowState, input: { action?: Fl
     }
   }
 
-  if (s.step !== before || (!input.action && !input.message)) messages.push(await stepMessage(c, s))
+  if (s.step !== before || (!input.action && !input.message)) messages.push(await stepMessage(at(s), s))
   return { state: s, messages }
 }
 

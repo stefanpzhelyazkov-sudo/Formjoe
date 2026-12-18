@@ -14,7 +14,8 @@
  * The AI never calls anything but this function to talk about money.
  */
 import { availabilityIssues, hoursAfter, requiredExtras, rulesFor, type RuleContext } from './rules.ts'
-import type { Blackout, Catalog, Cents, Id, Localized, Package, Price, RateSeason, Space, Weekday } from './types.ts'
+import type { Blackout, Catalog, Cents, Extra, Id, Localized, Package, Price, RateSeason, Space, Weekday } from './types.ts'
+import { catalogAt } from './sites.ts'
 
 // ─────────────────────────────── Input ───────────────────────────────
 
@@ -41,6 +42,8 @@ export interface Selection {
    */
   menus?: { menuId: Id; qty?: number; dishIds?: Id[] }[]
   extras?: { extraId: Id; optionId?: Id; qty: number }[]
+  /** Always-added extras that staff waived for this event. */
+  waivedExtras?: Id[]
   rooms?: { roomTypeId: Id; occupancy: 'single' | 'double'; rooms: number; nights: number; breakfast?: boolean }[]
 }
 
@@ -203,12 +206,14 @@ const label = (l: Localized, suffix: string): Localized =>
 
 // ─────────────────────────────── Engine ───────────────────────────────
 
-export function priceSelection(catalog: Catalog, sel: Selection): PricedOffer {
+export function priceSelection(shared: Catalog, sel: Selection): PricedOffer {
   const lines: OfferLine[] = []
   const issues: Issue[] = []
   const hours = durationHours(sel.startTime, sel.endTime)
   const weekday = weekdayOf(sel.date)
-  const space = sel.spaceId ? catalog.spaces.find((s) => s.id === sel.spaceId) : undefined
+  const space = sel.spaceId ? shared.spaces.find((s) => s.id === sel.spaceId) : undefined
+  // Prices and items as sold at the hall's site.
+  const catalog = catalogAt(shared, space?.locationId)
   const L = catalog.tenant.defaultLocale
 
   const ctx: RuleContext = { date: sel.date, startTime: sel.startTime, endTime: sel.endTime, guests: sel.guests, spaceId: sel.spaceId, eventTypeId: sel.eventTypeId, today: sel.today }
@@ -376,6 +381,11 @@ export function priceSelection(catalog: Catalog, sel: Selection): PricedOffer {
   // ── Extras (plus services a venue rule makes mandatory) ──
   const requiredBy = new Map<Id, Localized>()
   const chosenExtras = (sel.extras ?? []).map((x) => ({ ...x }))
+  const waived = new Set(sel.waivedExtras ?? [])
+  const fits = (e: Extra) => !space || !e.spaceIds.length || e.spaceIds.includes(space.id)
+  for (const e of catalog.extras)
+    if (e.addedBy === 'auto' && fits(e) && !waived.has(e.id) && !chosenExtras.some((x) => x.extraId === e.id)) chosenExtras.push({ extraId: e.id, qty: 1 })
+  const percentExtras: { extra: Extra; name: Localized }[] = []
   for (const req of requiredExtras(catalog, ctx)) {
     const extra = catalog.extras.find((e) => e.id === req.extraId)!
     if (space && extra.spaceIds.length && !extra.spaceIds.includes(space.id)) continue
@@ -393,6 +403,10 @@ export function priceSelection(catalog: Catalog, sel: Selection): PricedOffer {
     }
     if (space && extra.spaceIds.length && !extra.spaceIds.includes(space.id))
       issues.push({ code: 'extra_not_in_space', ref: extra.id, message: `${extra.name[L]} is not available in ${space.name[L]}.` })
+    if (extra.percent) {
+      percentExtras.push({ extra, name: extra.name })
+      continue
+    }
     if (x.qty > extra.maxQty && !requiredBy.has(extra.id)) issues.push({ code: 'over_max_qty', ref: extra.id, message: `Maximum ${extra.maxQty} × ${extra.name[L]}.` })
     const option = x.optionId ? extra.options.find((o) => o.id === x.optionId) : undefined
     const free = !!space && extra.complimentaryInSpaceIds.includes(space.id)
@@ -424,12 +438,15 @@ export function priceSelection(catalog: Catalog, sel: Selection): PricedOffer {
     }
   }
 
-  // ── Service fee: % of F&B net turnover, plus standard VAT ──
-  if (space?.serviceFeePercent) {
-    const fnbNet = lines.filter((l) => l.section === 'fnb').reduce((s, l) => s + l.net, 0)
-    const fee = (fnbNet * space.serviceFeePercent) / 100
-    if (fee > 0)
-      lines.push(netLine('fees', 'service_fee', { en: `Service fee (${space.serviceFeePercent}%)`, bg: `Такса обслужване (${space.serviceFeePercent}%)` }, fee, catalog.tenant.vat.standard))
+  // ── Percentage add-ons (service fee, tips…): % of the net of what they are based on ──
+  const beforePercent = [...lines]
+  for (const { extra, name } of percentExtras) {
+    const p = extra.percent!
+    const inBase = (l: OfferLine) =>
+      p.of === 'all' ? true : p.of === 'space' ? (l.section === 'space' || l.section === 'package') && !l.ref.endsWith(':min_drinks') : l.section === p.of
+    const base = beforePercent.filter(inBase).reduce((sum, l) => sum + l.net, 0)
+    const amount = (base * p.value) / 100
+    if (Math.round(amount) !== 0) lines.push(netLine('fees', extra.id, label(name, ` (${p.value}%)`), amount, extra.price.vatRate))
   }
 
   // ── Venue rules: required F&B, then pricing (after everything else, so nothing compounds) ──

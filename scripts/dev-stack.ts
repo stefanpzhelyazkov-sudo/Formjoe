@@ -40,6 +40,8 @@ for (const x of c.fnbCategories) tbl('fnb_categories').push(categoryToRow(x))
 for (const x of c.fnbItems) tbl('fnb_items').push(itemToRow(x, tid))
 for (const x of c.presetMenus) tbl('preset_menus').push(menuToRow(x, tid))
 for (const x of c.extras) tbl('extras').push(extraToRow(x))
+// A staff-only add-on, to exercise "your team adds it per event".
+tbl('extras').push(extraToRow({ id: 'ext_staff_tip', tenantId: tid, name: { en: 'Staff gratuity', bg: 'Бакшиш за персонала' }, price: { amount: 0, vatRate: 20, includesVat: false }, unit: 'event', maxQty: 1, options: [], spaceIds: [], complimentaryInSpaceIds: [], percent: { value: 5, of: 'all' }, addedBy: 'staff', sort: 999 }))
 for (const x of c.roomTypes) tbl('room_types').push(roomToRow(x))
 for (const x of c.policies) tbl('policies').push(policyToRow(x))
 // Phase 7 demo data (dev only): a service category, a package, a price period and a closed day.

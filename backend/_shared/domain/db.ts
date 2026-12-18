@@ -6,6 +6,7 @@ import type {
   Blackout,
   Catalog,
   Location,
+  LocationOverride,
   Package,
   RateSeason,
   Rule,
@@ -43,6 +44,7 @@ export const CATALOG_TABLES = [
   'rate_seasons',
   'blackouts',
   'rules',
+  'location_overrides',
 ] as const
 export type CatalogTable = (typeof CATALOG_TABLES)[number]
 
@@ -87,7 +89,6 @@ export function catalogFromRows(tenantRow: Row, rows: Record<CatalogTable, Row[]
     weekdayRules: u(s.weekday_rules),
     minDrinkSpend: u(s.min_drink_spend),
     addOnSpaces: s.add_on_spaces ?? [],
-    serviceFeePercent: s.service_fee_percent == null ? undefined : Number(s.service_fee_percent),
     exclusivity: s.exclusivity,
     tags: s.tags ?? [],
     sort: s.sort,
@@ -150,6 +151,7 @@ export function catalogFromRows(tenantRow: Row, rows: Record<CatalogTable, Row[]
         sort: r.sort ?? 0,
       })),
     rules: rowsOf('rules').sort(bySort).map(ruleFromRow),
+    locationOverrides: rowsOf('location_overrides').map(overrideFromRow),
     blackouts: rowsOf('blackouts').map((r): Blackout => ({ id: r.id, tenantId: r.tenant_id, from: r.date_from, to: r.date_to, spaceIds: r.space_ids ?? [], reason: u(r.reason) })),
     spaces: spaces.sort((a, b) => a.sort - b.sort),
     setupStyles: rows.setup_styles.map((r): SetupStyle => ({ id: r.id, key: r.key, name: r.name })),
@@ -218,6 +220,8 @@ export function catalogFromRows(tenantRow: Row, rows: Record<CatalogTable, Row[]
         options: r.options ?? [],
         spaceIds: r.space_ids ?? [],
         complimentaryInSpaceIds: r.complimentary_in_space_ids ?? [],
+        percent: r.percent && r.percent.value != null ? { value: Number(r.percent.value), of: r.percent.of ?? 'fnb' } : undefined,
+        addedBy: r.added_by ?? 'client',
         sort: r.sort,
       })),
     roomTypes: rows.room_types
@@ -269,7 +273,6 @@ export function spaceToRows(s: Space): { space: Row; setups: Row[] } {
       weekday_rules: s.weekdayRules ?? null,
       min_drink_spend: s.minDrinkSpend ?? null,
       add_on_spaces: s.addOnSpaces,
-      service_fee_percent: s.serviceFeePercent ?? null,
       exclusivity: s.exclusivity,
       tags: s.tags,
       sort: s.sort,
@@ -344,6 +347,8 @@ export const extraToRow = (x: Extra): Row => ({
   options: x.options,
   space_ids: x.spaceIds,
   complimentary_in_space_ids: x.complimentaryInSpaceIds,
+  percent: x.percent ?? null,
+  added_by: x.addedBy ?? 'client',
   sort: x.sort,
 })
 
@@ -468,4 +473,26 @@ export const ruleToRow = (r: Rule): Row => ({
   status: r.status,
   source: r.source ?? null,
   sort: r.sort,
+})
+
+export const overrideFromRow = (r: Row): LocationOverride => ({
+  id: r.id,
+  tenantId: r.tenant_id,
+  locationId: r.location_id,
+  kind: r.kind,
+  itemId: r.item_id,
+  price: u(r.price),
+  priceDouble: u(r.price_double),
+  hidden: !!r.hidden,
+})
+
+export const overrideToRow = (o: LocationOverride): Row => ({
+  id: o.id,
+  tenant_id: o.tenantId,
+  location_id: o.locationId,
+  kind: o.kind,
+  item_id: o.itemId,
+  price: o.price ?? null,
+  price_double: o.priceDouble ?? null,
+  hidden: o.hidden,
 })

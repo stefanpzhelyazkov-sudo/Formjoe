@@ -181,6 +181,30 @@ export async function reissueConfirmed(catalog: Catalog, inq: Row) {
   return row
 }
 
+/**
+ * Staff add or remove an add-on on one event (a service fee, a staff-only service) or waive
+ * an always-added one. If the client already has an offer, a new version is made; the client
+ * is not emailed automatically.
+ */
+export async function setStaffExtra(catalog: Catalog, inq: Row, extraId: string, on: boolean, by?: string) {
+  const extra = catalog.extras.find((x) => x.id === extraId)
+  if (!extra) throw new HttpError(404, 'Unknown add-on.', 'not_found')
+  const flow = inq.flow as FlowState
+  const sel = flow.selection
+  let extras = (sel.extras ?? []).filter((x) => x.extraId !== extraId)
+  let waived = (sel.waivedExtras ?? []).filter((id) => id !== extraId)
+  if (extra.addedBy === 'auto') {
+    if (!on) waived = [...waived, extraId]
+  } else if (on) extras = [...extras, { extraId, qty: 1 }]
+  const next: FlowState = { ...flow, selection: { ...sel, extras, waivedExtras: waived.length ? waived : undefined } }
+  const saved = await saveFlow(inq, next)
+  const name = extra.name.en ?? Object.values(extra.name)[0] ?? 'Add-on'
+  await activity({ tenantId: inq.tenant_id, inquiryId: inq.id, contactId: inq.contact_id, kind: 'note', body: `${on ? 'Added' : extra.addedBy === 'auto' ? 'Waived' : 'Removed'}: ${name}`, createdBy: by })
+  let offer: Row | null = null
+  if (['submitted', 'payment_pending', 'confirmed'].includes(saved.status)) offer = await reissueConfirmed(catalog, saved)
+  return { inquiry: saved, offer }
+}
+
 export async function sendClientLink(inq: Row, catalog: Catalog) {
   const t = await tenantRow(inq.tenant_id)
   const url = appUrl(`/${catalog.tenant.slug}/i/${inq.token}`)

@@ -7,6 +7,7 @@ import { money } from '../lib/format'
 import { supabase, table } from '../lib/supabase'
 import { Chips, Drawer, Label, LField, NumberField, PageHead, PriceField, Toggle } from '../ui/fields'
 import { useCatalog } from './session'
+import { SiteOverrides } from './SiteOverrides'
 
 const TABS = ['Locations', 'Spaces', 'Food and drinks', 'Services', 'Packages', 'Price calendar', 'Rooms', 'Event types', 'Setups', 'Terms'] as const
 type Tab = (typeof TABS)[number]
@@ -190,7 +191,7 @@ export function FnbTab({ catalog, onEdit }: { catalog: Catalog; onEdit: (e: { ki
 
 export function ServicesTab({ catalog, onEdit }: { catalog: Catalog; onEdit: (e: { kind: string; value: unknown }) => void }) {
   const tid = catalog.tenant.id
-  const newExtra = (categoryId?: string): Extra => ({ id: newId('extra'), tenantId: tid, categoryId, name: {}, price: { amount: 0, vatRate: catalog.tenant.vat.standard, includesVat: true }, unit: 'event', maxQty: 1, options: [], spaceIds: [], complimentaryInSpaceIds: [], sort: catalog.extras.length })
+  const newExtra = (categoryId?: string): Extra => ({ id: newId('extra'), tenantId: tid, categoryId, name: {}, price: { amount: 0, vatRate: catalog.tenant.vat.standard, includesVat: true }, unit: 'event', maxQty: 1, options: [], spaceIds: [], complimentaryInSpaceIds: [], addedBy: 'client', sort: catalog.extras.length })
   const groups: { cat?: ServiceCategory; items: Extra[] }[] = [
     ...catalog.serviceCategories.map((cat) => ({ cat, items: catalog.extras.filter((x) => x.categoryId === cat.id) })),
     { items: catalog.extras.filter((x) => !x.categoryId || !catalog.serviceCategories.some((c) => c.id === x.categoryId)) },
@@ -217,7 +218,10 @@ export function ServicesTab({ catalog, onEdit }: { catalog: Catalog; onEdit: (e:
                 <li key={x.id}>
                   <button className="w-full px-5 py-2.5 flex justify-between gap-4 hover:bg-cream/40" onClick={() => onEdit({ kind: 'extra', value: x })}>
                     <span className="text-left">{n(x.name)} <span className="text-soft">· {x.complimentaryInSpaceIds.length ? `free in ${x.complimentaryInSpaceIds.map((id) => n(catalog.spaces.find((s) => s.id === id)?.name ?? {})).join(', ')}` : x.spaceIds.length ? `${x.spaceIds.length} spaces` : 'all spaces'}</span></span>
-                    <span className="tabular-nums">{g(x.price)}{x.unit !== 'event' ? ` / ${x.unit}` : ''}</span>
+                    <span className="tabular-nums text-right">
+                      {x.percent ? `${x.percent.value}% of ${PERCENT_OF[x.percent.of].toLowerCase()}` : `${g(x.price)}${x.unit !== 'event' ? ` / ${x.unit}` : ''}`}
+                      {x.addedBy !== 'client' && <span className="block text-xs text-soft">{ADDED_BY[x.addedBy ?? 'client'].short}</span>}
+                    </span>
                   </button>
                 </li>
               ))}
@@ -230,6 +234,13 @@ export function ServicesTab({ catalog, onEdit }: { catalog: Catalog; onEdit: (e:
     </div>
   )
 }
+
+export const PERCENT_OF = { fnb: 'Food and drinks', space: 'Hall hire and packages', extras: 'Other services', rooms: 'Rooms', all: 'Everything on the offer' } as const
+export const ADDED_BY = {
+  client: { label: 'The client chooses it', hint: 'shown in the client flow', short: 'client chooses' },
+  staff: { label: 'Your team adds it per event', hint: 'hidden from clients; tick it on a request', short: 'added by your team' },
+  auto: { label: 'Always added', hint: 'your team can still waive it on one event', short: 'always added' },
+} as const
 
 // ─────────────────────────────── Editors ───────────────────────────────
 
@@ -360,7 +371,6 @@ export function Editor({ catalog, kind, initial, onClose }: { catalog: Catalog; 
             )}
           </div>
           <PriceField label="Minimum drink spend (optional, net)" value={v.minDrinkSpend} onChange={(p) => set('minDrinkSpend')(p.amount ? p : undefined)} vatRates={vats} />
-          <NumberField label="Service fee %" hint="on food and drinks" value={v.serviceFeePercent} onChange={set('serviceFeePercent')} />
           <Chips label="Event types" options={ets} value={v.eventTypeIds} onChange={set('eventTypeIds')} />
           <Chips label="Food and drinks served here" options={cats} value={v.fnbCategoryIds} onChange={set('fnbCategoryIds')} />
           <div>
@@ -439,10 +449,37 @@ export function Editor({ catalog, kind, initial, onClose }: { catalog: Catalog; 
             </select>
           </label>
           <LField label="Description (optional)" value={v.description ?? {}} onChange={set('description')} multiline />
-          <PriceField label="Price" value={v.price} onChange={set('price')} vatRates={vats} />
-          <div className="grid grid-cols-2 gap-3">
-            <label><Label>Per</Label><select className="field" value={v.unit} onChange={(e) => set('unit')(e.target.value)}>{['event', 'unit', 'hour', 'person'].map((u) => <option key={u}>{u}</option>)}</select></label>
-            <NumberField label="Max quantity" value={v.maxQty} onChange={(x) => set('maxQty')(x ?? 1)} />
+          <div>
+            <Label>Priced as</Label>
+            <div className="flex gap-2">
+              <button className={`chip !text-sm ${!v.percent ? '!bg-ink !text-paper' : ''}`} onClick={() => set('percent')(undefined)}>A fixed price</button>
+              <button className={`chip !text-sm ${v.percent ? '!bg-ink !text-paper' : ''}`} onClick={() => setV({ ...v, percent: v.percent ?? { value: 10, of: 'fnb' }, unit: 'event', maxQty: 1 })}>A percentage</button>
+            </div>
+          </div>
+          {v.percent ? (
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                <label><Label hint="any number">Percent</Label><input className="field" type="number" step="any" value={v.percent.value} onChange={(e) => set('percent')({ ...v.percent, value: Number(e.target.value) })} /></label>
+                <label><Label>Of the net total of</Label><select className="field" value={v.percent.of} onChange={(e) => set('percent')({ ...v.percent, of: e.target.value })}>{Object.entries(PERCENT_OF).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
+              </div>
+              <label className="block"><Label>VAT on it</Label><select className="field" value={v.price.vatRate} onChange={(e) => set('price')({ ...v.price, amount: 0, vatRate: Number(e.target.value) })}>{vats.map((r) => <option key={r} value={r}>{r}%</option>)}</select></label>
+            </>
+          ) : (
+            <>
+              <PriceField label="Price" value={v.price} onChange={set('price')} vatRates={vats} />
+              <div className="grid grid-cols-2 gap-3">
+                <label><Label>Per</Label><select className="field" value={v.unit} onChange={(e) => set('unit')(e.target.value)}>{['event', 'unit', 'hour', 'person'].map((u) => <option key={u}>{u}</option>)}</select></label>
+                <NumberField label="Max quantity" value={v.maxQty} onChange={(x) => set('maxQty')(x ?? 1)} />
+              </div>
+            </>
+          )}
+          <div>
+            <Label>How it gets on an offer</Label>
+            <div className="space-y-1.5">
+              {(Object.keys(ADDED_BY) as (keyof typeof ADDED_BY)[]).map((k) => (
+                <label key={k} className="flex items-start gap-2 text-sm"><input type="radio" className="mt-1" checked={(v.addedBy ?? 'client') === k} onChange={() => set('addedBy')(k)} /><span><b className="font-medium">{ADDED_BY[k].label}</b> <span className="text-soft">{ADDED_BY[k].hint}</span></span></label>
+              ))}
+            </div>
           </div>
           <Chips label="Offered in (none = everywhere)" options={spaces} value={v.spaceIds} onChange={set('spaceIds')} />
           <Chips label="Included free in" options={spaces} value={v.complimentaryInSpaceIds} onChange={set('complimentaryInSpaceIds')} />
@@ -480,6 +517,7 @@ export function Editor({ catalog, kind, initial, onClose }: { catalog: Catalog; 
             <p className="text-sm text-soft">{catalog.spaces.filter((s) => s.locationId === v.id).map((s) => n(s.name)).join(', ') || 'None yet'}</p>
           </div>
           <Toggle label="Shown to clients" checked={v.active} onChange={set('active')} />
+          {exists ? <SiteOverrides catalog={catalog} locationId={v.id} /> : <p className="text-sm text-soft">Save the site first to set its own prices or hide items there.</p>}
         </>
       )}
 

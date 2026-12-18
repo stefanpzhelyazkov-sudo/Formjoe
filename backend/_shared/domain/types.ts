@@ -138,8 +138,6 @@ export interface Space {
   minDrinkSpend?: Price
   /** Other spaces that can be added on to this one (e.g. a terrace), with an optional add-on price. */
   addOnSpaces: { spaceId: Id; price?: Price }[]
-  /** Percent service fee applied to F&B turnover (e.g. 7). */
-  serviceFeePercent?: number
   exclusivity: 'exclusive' | 'shared' | 'unspecified'
   tags: string[]
   sort: number
@@ -279,7 +277,42 @@ export interface Extra {
   spaceIds: Id[]
   /** Spaces where it's included free. */
   complimentaryInSpaceIds: Id[]
+  /**
+   * Percentage add-on (a service fee, a tip, a surcharge): `value`% of the net total of `of`,
+   * charged at this extra's VAT rate (price.vatRate). price.amount is ignored. Any value is allowed.
+   */
+  percent?: { value: number; of: PercentBase }
+  /**
+   * Who puts it on an offer: the client picks it (default), staff add it per event, or it is
+   * always added (staff can still waive it on one event).
+   */
+  addedBy: ExtraAddedBy
   sort: number
+}
+
+export type PercentBase = 'fnb' | 'space' | 'extras' | 'rooms' | 'all'
+export type ExtraAddedBy = 'client' | 'staff' | 'auto'
+
+// ─────────────────────────────── Site overrides ───────────────────────────────
+
+/** Catalog items that a site can re-price or hide. */
+export type OverrideKind = 'fnb_item' | 'preset_menu' | 'extra' | 'package' | 'room'
+
+/**
+ * The catalog is shared by all sites of a business; a site can change one item's price or
+ * hide it there. Items only one site sells are hidden at the others.
+ */
+export interface LocationOverride {
+  id: Id
+  tenantId: Id
+  locationId: Id
+  kind: OverrideKind
+  itemId: Id
+  /** Replaces the item's price at this site (for rooms: the single-use price). */
+  price?: Price
+  /** Rooms only: the double-use price at this site. */
+  priceDouble?: Price
+  hidden: boolean
 }
 
 export interface RoomType {
@@ -460,4 +493,6 @@ export interface Catalog {
   blackouts: Blackout[]
   /** Active rules only for clients; staff also see drafts and paused rules. */
   rules: Rule[]
+  /** Per-site price changes and hidden items on the shared catalog. */
+  locationOverrides: LocationOverride[]
 }

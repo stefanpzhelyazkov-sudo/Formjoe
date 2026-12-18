@@ -1,3 +1,4 @@
+import { catalogAt, siteOfSpace } from '@domain/sites.ts'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { reduce, selectionOf, type FlowAction, type FlowState, type Step } from '@domain/flow.ts'
@@ -134,7 +135,8 @@ export function ClientFlow() {
       setError(null)
       // Optimistic: run the same reducer + pricing locally so the UI responds instantly.
       if (payload.action) {
-        const r = reduce(data.catalog, data.flow, payload.action)
+        const here = catalogAt(data.catalog, siteOfSpace(data.catalog, data.flow.selection.spaceId))
+        const r = reduce(here, data.flow, payload.action)
         if (r.error) return setError(r.error)
         const q = priceSelection(data.catalog, selectionOf(r.state))
         setData({ ...data, flow: r.state, quote: { lines: q.lines, totals: q.totals, issues: q.issues } })
@@ -189,7 +191,9 @@ export function ClientFlow() {
   }
   if (!data) return <Centered><Dots /></Centered>
 
-  const { catalog, flow, quote } = data
+  const { flow, quote } = data
+  // Prices and items as sold at the chosen hall's site.
+  const catalog = catalogAt(data.catalog, siteOfSpace(data.catalog, flow.selection.spaceId))
   const lastWhy = [...data.messages].reverse().find((m) => m.ui?.step === 'space')?.ui?.why
   const step = flow.step
   const visible = data.messages.filter((m) => m.role === 'client' || m.role === 'assistant')

@@ -358,7 +358,6 @@ export function importLegacyConfig(
       addOnSpaces: arr<string>(v.linkedVenues)
         .filter((id) => venueIds.has(id))
         .map((spaceId) => ({ spaceId, price: Number(v.linkedVenuePrice) > 0 ? legacyPrice(v.linkedVenuePrice, vat) : undefined })),
-      serviceFeePercent: v.serviceFeeEnabled ? Number(v.serviceFeeAmount) || undefined : undefined,
       exclusivity: tagText.includes('exclusive') && !tagText.includes('non-exclusive') ? 'exclusive' : tagText.includes('shared') || tagText.includes('non-exclusive') ? 'shared' : 'unspecified',
       tags,
       sort: i,
@@ -390,6 +389,7 @@ export function importLegacyConfig(
       })),
       spaceIds: offered,
       complimentaryInSpaceIds: x.complimentary ? offered : [],
+      addedBy: 'client',
       sort: i,
     }
   })
@@ -410,6 +410,31 @@ export function importLegacyConfig(
     twin.spaceIds = [...new Set([...twin.spaceIds, ...x.spaceIds])]
     twin.complimentaryInSpaceIds = [...new Set(freeSpaces)]
     warnings.push(`Extra "${x.name[L]}" was duplicated (free + paid); merged into one add-on, included free where it was free.`)
+  }
+
+  // The legacy service fee was a per-hall setting. In v2 it is an ordinary add-on: one
+  // always-added percentage extra per distinct rate, limited to the halls that charged it.
+  const feeHalls = new Map<number, string[]>()
+  for (const v of arr(config.venues)) {
+    const pct = v.serviceFeeEnabled ? Number(v.serviceFeeAmount) : 0
+    if (pct > 0 && venueIds.has(str(v.id))) feeHalls.set(pct, [...(feeHalls.get(pct) ?? []), str(v.id)])
+  }
+  for (const [pct, halls] of feeHalls) {
+    extras.push({
+      id: `ext_service_fee_${String(pct).replace(/\W/g, '_')}`,
+      tenantId: tid,
+      name: { en: 'Service fee', bg: 'Такса обслужване' },
+      description: { en: 'Charged on food and drinks.', bg: 'Начислява се върху храната и напитките.' },
+      price: { amount: 0, vatRate: vatPolicy.standard, includesVat: false },
+      unit: 'event',
+      maxQty: 1,
+      options: [],
+      spaceIds: halls,
+      complimentaryInSpaceIds: [],
+      percent: { value: pct, of: 'fnb' },
+      addedBy: 'auto',
+      sort: extras.length,
+    })
   }
 
   // ── Rooms ──
@@ -437,7 +462,7 @@ export function importLegacyConfig(
   }
 
   return {
-    catalog: { tenant, locations: [], spaces, setupStyles, eventTypes, fnbCategories, fnbItems, presetMenus, serviceCategories: [], extras, packages: [], roomTypes, policies, rateSeasons: [], blackouts: [], rules: [] },
+    catalog: { tenant, locations: [], spaces, setupStyles, eventTypes, fnbCategories, fnbItems, presetMenus, serviceCategories: [], extras, packages: [], roomTypes, policies, rateSeasons: [], blackouts: [], rules: [], locationOverrides: [] },
     warnings,
   }
 }

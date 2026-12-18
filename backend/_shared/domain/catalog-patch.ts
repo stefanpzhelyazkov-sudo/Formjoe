@@ -230,7 +230,6 @@ export function applyPatch(input: Catalog, patch: CatalogPatch): PatchResult {
             weekdayRules: v.weekdayRules ?? existing?.weekdayRules,
             minDrinkSpend: v.minDrinkSpend ? normalizePrice(v.minDrinkSpend, vat) ?? undefined : existing?.minDrinkSpend,
             addOnSpaces: v.addOnSpaces ?? existing?.addOnSpaces ?? [],
-            serviceFeePercent: v.serviceFeePercent ?? existing?.serviceFeePercent,
             exclusivity: v.exclusivity ?? existing?.exclusivity ?? 'unspecified',
             tags: v.tags ?? existing?.tags ?? [],
             sort: v.sort ?? existing?.sort ?? c.spaces.length,
@@ -246,7 +245,9 @@ export function applyPatch(input: Catalog, patch: CatalogPatch): PatchResult {
           const existing = v.id ? c.extras.find((x) => x.id === v.id) : undefined
           const name = v.name ? localized(v.name) : existing?.name ?? {}
           if (!hasText(name)) return fail('Extra needs a name.')
-          const price = v.price !== undefined ? normalizePrice(v.price, vat) : existing?.price
+          const pct = v.percent !== undefined ? v.percent : existing?.percent
+          const percent = pct && Number.isFinite(Number(pct.value)) ? { value: Number(pct.value), of: (['fnb', 'space', 'extras', 'rooms', 'all'].includes(pct.of) ? pct.of : 'fnb') as NonNullable<Extra['percent']>['of'] } : undefined
+          const price = v.price !== undefined ? normalizePrice(v.price, vat) : existing?.price ?? (percent ? { amount: 0, vatRate: vat, includesVat: false } : undefined)
           if (!price) return fail(`Extra "${label(name)}" needs a price.`)
           const valid = (ids?: Id[]) => (ids ?? []).filter((id) => c.spaces.some((s) => s.id === id))
           const categoryId = v.categoryId !== undefined ? v.categoryId : existing?.categoryId
@@ -264,6 +265,8 @@ export function applyPatch(input: Catalog, patch: CatalogPatch): PatchResult {
             options: (v.options ?? existing?.options ?? []).map((o: Any) => ({ id: o.id ?? newId('opt'), name: localized(o.name), description: localized(o.description), price: normalizePrice(o.price, vat) ?? price })),
             spaceIds: valid(v.spaceIds ?? existing?.spaceIds),
             complimentaryInSpaceIds: valid(v.complimentaryInSpaceIds ?? existing?.complimentaryInSpaceIds),
+            percent,
+            addedBy: (['client', 'staff', 'auto'] as const).find((a) => a === (v.addedBy ?? existing?.addedBy)) ?? 'client',
             sort: v.sort ?? existing?.sort ?? c.extras.length,
           }
           c.extras = existing ? c.extras.map((x) => (x.id === extra.id ? extra : x)) : [...c.extras, extra]

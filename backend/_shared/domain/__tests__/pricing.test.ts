@@ -124,7 +124,7 @@ describe('legacy offer — Rooftop59 exclusive wedding, 100 pax, Friday (sent 20
   })
 
   it('charges the stated 7% service fee on F&B net, plus VAT', () => {
-    const fee = byRef('service_fee')[0]
+    const fee = byRef('ext_service_fee_7')[0]
     expect(eur(fee.net)).toBe(343.41) // 7% × €4,905.83 (legacy charged €286.17)
     expect(fee.vatRate).toBe(20)
   })
@@ -136,7 +136,7 @@ describe('legacy offer — Rooftop59 exclusive wedding, 100 pax, Friday (sent 20
     expect(t.gross).toBe(offer.lines.reduce((s, l) => s + l.gross, 0))
     // Everything except the fee: legacy €11,792.60 (float, rounded once at the end);
     // v2 rounds each line to the cent, so it may differ by at most a cent.
-    const nonFee = t.gross - byRef('service_fee')[0].gross
+    const nonFee = t.gross - byRef('ext_service_fee_7')[0].gross
     expect(Math.abs(nonFee - 1179260)).toBeLessThanOrEqual(1)
     expect(eur(t.gross)).toBe(12204.7) // legacy €12,136.01 + the corrected fee
     expect(offer.issues).toEqual([])

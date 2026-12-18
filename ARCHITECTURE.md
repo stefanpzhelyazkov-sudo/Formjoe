@@ -90,6 +90,12 @@ scripts/                     legacy import, seed tools, dev stack, end-to-end ch
       confirmed, staff notices), Bulgarian completeness test, offer/link validity settings, plan and trial
       status (`domain/billing.ts`, Plan and billing page; nothing is locked when a trial ends).
       Needs the owner: Resend key + sender domain, Stripe for paid plans, formjoe.com DNS (docs/DEPLOY.md).
+- [x] 2026-12-19 (owner's decisions): the service fee is no longer a hall setting; it is an ordinary
+      add-on. Any add-on can be a percentage (any value) of food and drinks, hall hire, services, rooms or
+      everything, and each add-on says who puts it on an offer: the client, the team per event, or always
+      (the team can waive it on one event). Anyone on the team can write and approve rules. Sites share one
+      catalog; a site can re-price an item or stop selling it there (`location_overrides`, `domain/sites.ts`).
+      Migration `20261219000000_fees_sites_rules.sql` moves existing hall service fees into add-ons.
 
 ## Pricing order (hall hire)
 
