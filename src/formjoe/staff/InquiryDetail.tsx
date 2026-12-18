@@ -7,7 +7,10 @@ import { fn } from '../lib/api'
 import { money } from '../lib/format'
 import { supabase } from '../lib/supabase'
 import { STATUS_STYLE } from '../ui/fields'
+import { LOST_REASONS, linkState, offerState, stageOf, STAGE_LABEL } from '@domain/crm.ts'
 import { useCatalog, useSession } from './session'
+import { fmtDate, LINK_STATE } from './Links'
+import { Timeline } from './Timeline'
 
 // deno-lint-ignore no-explicit-any
 type Row = Record<string, any>
@@ -36,11 +39,13 @@ export function InquiryDetail() {
   }, [id])
   useEffect(() => { load() }, [load])
 
-  const action = async (a: string) => {
+  const [losing, setLosing] = useState(false)
+  const [lostReason, setLostReason] = useState<string>(LOST_REASONS[0])
+  const action = async (a: string, extra: Record<string, unknown> = {}) => {
     setBusy(true)
     setErr(null)
     try {
-      await fn('staff', `inquiries/${id}/status`, { body: { action: a } })
+      await fn('staff', `inquiries/${id}/status`, { body: { action: a, ...extra } })
       await load()
     } catch (e) {
       setErr((e as Error).message)
@@ -69,8 +74,22 @@ export function InquiryDetail() {
           <p className="text-soft">{[inq.company, inq.email, inq.phone].filter(Boolean).join(' · ')}</p>
           <p className="mt-2">{inq.event_date} · {inq.start_time}–{inq.end_time} · {inq.guests} guests{space ? ` · ${tx(space.name, 'en')}` : ''}</p>
         </div>
-        <span className={`chip !text-sm ${STATUS_STYLE[inq.status]}`}>{inq.status.replace('_', ' ')}</span>
+        <div className="text-right space-y-1">
+          <span className={`chip !text-sm ${STATUS_STYLE[inq.status]}`}>{STAGE_LABEL[stageOf(inq as never, offer as never, new Date().toISOString())]}</span>
+          {inq.contact_id && <div><Link to={`/app/clients/${inq.contact_id}`} className="text-sm text-accent hover:underline">Client page →</Link></div>}
+        </div>
       </div>
+      {inq.source === 'link' && (() => {
+        const st = linkState(inq as never, new Date().toISOString())
+        return (
+          <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-soft">
+            <span>Link: <span className={`chip ${LINK_STATE[st].cls}`}>{LINK_STATE[st].label}</span></span>
+            {inq.label && <span>{inq.label}</span>}
+            <span>{inq.opened_at ? `Opened ${inq.open_count}×, last ${fmtDate(inq.last_opened_at)}` : 'Not opened yet'}</span>
+            <span>{inq.expires_at ? `Expires ${fmtDate(inq.expires_at)}` : 'No expiry'}</span>
+          </div>
+        )
+      })()}
 
       <div className="flex flex-wrap gap-2">
         {inq.status === 'submitted' && <button className="btn btn-primary" disabled={busy} onClick={() => action('confirm')}>Confirm and send sheets</button>}
@@ -78,11 +97,20 @@ export function InquiryDetail() {
         {inq.status === 'payment_pending' && <button className="btn btn-primary" disabled={busy} onClick={() => action('deposit_received')}>Deposit received → confirm</button>}
         {inq.status === 'confirmed' && !inq.final_paid_at && <button className="btn btn-ghost" disabled={busy} onClick={() => action('final_paid')}>Mark fully paid</button>}
         {['submitted', 'payment_pending', 'confirmed'].includes(inq.status) && <button className="btn btn-ghost" disabled={busy} onClick={() => action('reopen')}>Reopen for changes</button>}
-        {!['declined', 'confirmed'].includes(inq.status) && <button className="btn btn-ghost" disabled={busy} onClick={() => action('decline')}>Decline</button>}
+        {!['declined', 'confirmed'].includes(inq.status) && <button className="btn btn-ghost" disabled={busy} onClick={() => setLosing(!losing)}>Mark lost</button>}
         <button className="btn btn-ghost" onClick={() => navigator.clipboard.writeText(link)}>Copy client link</button>
         {inq.email && <button className="btn btn-ghost" disabled={busy} onClick={async () => { await fn('staff', `inquiries/${id}/send-link`, { body: {} }); }}>Email link</button>}
         {offer && <a className="btn btn-ghost" href={`/${tenant?.slug}/o/${inq.token}`} target="_blank" rel="noreferrer">Open offer ↗</a>}
       </div>
+      {losing && (
+        <div className="card p-4 flex flex-wrap items-center gap-2">
+          <span className="text-sm">Why was it lost?</span>
+          {LOST_REASONS.map((r) => <button key={r} className={`chip !text-sm ${lostReason === r ? '!bg-ink !text-paper' : ''}`} onClick={() => setLostReason(r)}>{r}</button>)}
+          <button className="btn btn-primary !py-1.5 ml-auto" disabled={busy} onClick={async () => { await action('decline', { lostReason }); setLosing(false) }}>Mark lost</button>
+        </div>
+      )}
+      {inq.lost_reason && <p className="text-sm text-bad">Lost: {inq.lost_reason}</p>}
+      {inq.accepted_at && inq.status !== 'confirmed' && <p className="text-sm text-ok">The client accepted the offer on {fmtDate(inq.accepted_at)}. Confirm when the deposit arrives.</p>}
       {err && <p className="text-bad text-sm">{err}</p>}
       {inq.deposit_paid_at && <p className="text-sm text-ok">Deposit received {new Date(inq.deposit_paid_at).toLocaleDateString()}</p>}
 
@@ -103,8 +131,39 @@ export function InquiryDetail() {
           )}
           {flow?.brief?.text && (<><h3 className="font-medium mt-6 mb-1">Brief</h3><p className="text-sm whitespace-pre-wrap">{flow.brief.text}</p></>)}
           {flow?.brief?.notes && (<><h3 className="font-medium mt-4 mb-1">Notes for the team</h3><p className="text-sm whitespace-pre-wrap">{flow.brief.notes}</p></>)}
+          {offers.length > 0 && (
+            <>
+              <h3 className="font-medium mt-6 mb-2">Offer versions</h3>
+              <ul className="text-sm divide-y divide-line border-y border-line">
+                {offers.map((o) => {
+                  const st = offerState(o as never, new Date().toISOString())
+                  return (
+                    <li key={o.id} className="py-2 flex flex-wrap items-baseline gap-x-3">
+                      <span className="font-medium">v{o.version}</span>
+                      <span className="tabular-nums">{money(o.totals.gross)}</span>
+                      <span className="text-soft">{fmtDate(o.created_at)}</span>
+                      <span className={`chip ${st === 'accepted' ? 'bg-ok-soft text-ok' : st === 'changes_requested' ? 'bg-warn-soft text-warn' : st === 'expired' || st === 'superseded' ? 'bg-cream text-mute' : 'bg-accent-soft text-accent'}`}>{st.replace('_', ' ')}</span>
+                      {o.expires_at && ['sent', 'viewed'].includes(st) && <span className="text-soft">valid until {fmtDate(o.expires_at)}</span>}
+                      {o.client_response?.note && <div className="basis-full text-soft italic">“{o.client_response.note}”{o.client_response.name ? ` (${o.client_response.name})` : ''}</div>}
+                    </li>
+                  )
+                })}
+              </ul>
+            </>
+          )}
+          {inq.client_invoicing && Object.keys(inq.client_invoicing).length > 0 && (
+            <>
+              <h3 className="font-medium mt-6 mb-1">Invoice to</h3>
+              <p className="text-sm">{[inq.client_invoicing.legalName, inq.client_invoicing.companyId && `ID ${inq.client_invoicing.companyId}`, inq.client_invoicing.vatNumber && `VAT ${inq.client_invoicing.vatNumber}`, inq.client_invoicing.address, inq.client_invoicing.email].filter(Boolean).join(' · ')}</p>
+            </>
+          )}
           <h3 className="font-medium mt-6 mb-1">Internal notes</h3>
           <textarea className="field min-h-20 text-sm" value={note} onChange={(e) => setNote(e.target.value)} onBlur={saveNote} placeholder="Only your team sees this. Included on the kitchen and ops sheets." />
+        </section>
+        <div className="space-y-6">
+        <section className="card p-5">
+          <h2 className="font-display text-xl mb-3">Timeline and tasks</h2>
+          <Timeline inquiryId={inq.id} />
         </section>
         <section className="card p-5 max-h-[70vh] overflow-auto">
           <h2 className="font-display text-xl mb-3">Conversation</h2>
@@ -116,6 +175,7 @@ export function InquiryDetail() {
             ))}
           </div>
         </section>
+        </div>
       </div>
     </div>
   )

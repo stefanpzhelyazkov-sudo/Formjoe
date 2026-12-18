@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { fn } from '../lib/api'
 import { money } from '../lib/format'
 import { supabase } from '../lib/supabase'
-import { Drawer, Label, PageHead, STATUS_STYLE } from '../ui/fields'
-import { useCatalog, useSession } from './session'
+import { PageHead, STATUS_STYLE } from '../ui/fields'
+import { useSession } from './session'
+import { NewLinkDrawer } from './Links'
 
 interface Row {
   id: string
@@ -78,56 +78,7 @@ export function Inquiries() {
           </tbody>
         </table>
       </div>
-      {creating && <NewLink onClose={() => { setCreating(false); load() }} />}
+      {creating && <NewLinkDrawer onClose={() => { setCreating(false); load() }} />}
     </div>
-  )
-}
-
-function NewLink({ onClose }: { onClose: () => void }) {
-  const { tenant } = useSession()
-  const { catalog } = useCatalog()
-  const [f, setF] = useState({ firstName: '', lastName: '', email: '', company: '', date: '', startTime: '09:00', endTime: '17:00', guests: '', spaceId: '', locale: 'en', fnbOnly: false, send: true })
-  const [result, setResult] = useState<string | null>(null)
-  const [err, setErr] = useState<string | null>(null)
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value })
-  const create = async () => {
-    setErr(null)
-    try {
-      const r = await fn<{ url: string }>('staff', 'links', {
-        body: { tenantId: tenant!.id, ...f, guests: Number(f.guests) || undefined, spaceId: f.spaceId || undefined, scope: f.fnbOnly ? ['basics', 'fnb'] : undefined },
-      })
-      setResult(r.url)
-    } catch (e) {
-      setErr((e as Error).message)
-    }
-  }
-  return (
-    <Drawer title="New client link" onClose={onClose} footer={result ? <button className="btn btn-primary ml-auto" onClick={onClose}>Done</button> : <><span className="text-bad text-sm">{err}</span><button className="btn btn-primary" onClick={create}>{f.send ? 'Create and email' : 'Create link'}</button></>}>
-      {result ? (
-        <div className="space-y-3">
-          <p>The link is ready{f.send ? ' and was emailed to the client' : ''}.</p>
-          <div className="flex gap-2"><input className="field" readOnly value={result} /><button className="btn btn-ghost" onClick={() => navigator.clipboard.writeText(result)}>Copy</button></div>
-        </div>
-      ) : (
-        <>
-          <div className="grid grid-cols-2 gap-3">
-            <label><Label>First name</Label><input className="field" value={f.firstName} onChange={set('firstName')} /></label>
-            <label><Label>Last name</Label><input className="field" value={f.lastName} onChange={set('lastName')} /></label>
-            <label className="col-span-2"><Label>Email</Label><input className="field" type="email" value={f.email} onChange={set('email')} /></label>
-            <label className="col-span-2"><Label>Company</Label><input className="field" value={f.company} onChange={set('company')} /></label>
-            <label><Label>Date</Label><input className="field" type="date" value={f.date} onChange={set('date')} /></label>
-            <label><Label>Guests</Label><input className="field" inputMode="numeric" value={f.guests} onChange={set('guests')} /></label>
-            <label><Label>From</Label><input className="field" type="time" value={f.startTime} onChange={set('startTime')} /></label>
-            <label><Label>To</Label><input className="field" type="time" value={f.endTime} onChange={set('endTime')} /></label>
-            <label className="col-span-2"><Label hint="optional — pre-select for the client">Space</Label>
-              <select className="field" value={f.spaceId} onChange={set('spaceId')}><option value="">Let the client choose</option>{catalog?.spaces.filter((s) => s.active).map((s) => <option key={s.id} value={s.id}>{s.name.en ?? s.name.bg}</option>)}</select>
-            </label>
-            <label><Label>Language</Label><select className="field" value={f.locale} onChange={set('locale')}><option value="en">English</option><option value="bg">Български</option></select></label>
-          </div>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.fnbOnly} onChange={set('fnbOnly')} /> Food and drinks only (you've agreed the space already)</label>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.send} onChange={set('send')} /> Email the link to the client</label>
-        </>
-      )}
-    </Drawer>
   )
 }
