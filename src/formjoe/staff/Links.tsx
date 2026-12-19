@@ -93,13 +93,13 @@ export function Links() {
   return (
     <div>
       <PageHead
-        title="Client links"
+        eyebrow="Client book" title="Client links"
         sub="Personal links you send to clients. Each link is one request: send a client two links to compare options. Links expire, can be revoked, and show whether the client opened them."
         actions={<button className="btn btn-primary" onClick={() => setCreating(true)}>New client link</button>}
       />
       <div className="flex flex-wrap items-center gap-2 mb-4">
         {FILTERS.map((f) => (
-          <button key={f.key} onClick={() => setFilter(f.key)} className={`chip !text-sm !px-3 !py-1.5 ${filter === f.key ? '!bg-ink !text-paper' : ''}`}>
+          <button key={f.key} onClick={() => setFilter(f.key)} className={`tab ${filter === f.key ? 'tab-on' : ''}`}>
             {f.label}
             {f.states && <span className="ml-1 opacity-60">{rows.filter((r) => f.states!.includes(linkState(r as never, now))).length}</span>}
           </button>
@@ -108,22 +108,22 @@ export function Links() {
       </div>
       {msg && <p className="text-sm text-soft mb-3">{msg}</p>}
       <div className="card overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="text-left text-soft bg-cream/60">
+        <table className="w-full text-[14.5px]">
+          <thead className="text-left text-soft bg-voice-soft text-[12.5px] uppercase tracking-[0.1em]">
             <tr>
-              <th className="px-4 py-3 font-medium">Client and link</th>
-              <th className="px-4 py-3 font-medium hidden md:table-cell">Opened</th>
-              <th className="px-4 py-3 font-medium hidden md:table-cell">Expires</th>
-              <th className="px-4 py-3 font-medium">Status</th>
+              <th className="px-4 py-3 font-bold">Client and link</th>
+              <th className="px-4 py-3 font-bold hidden md:table-cell">Opened</th>
+              <th className="px-4 py-3 font-bold hidden md:table-cell">Expires</th>
+              <th className="px-4 py-3 font-bold">Status</th>
               <th className="px-4 py-3" />
             </tr>
           </thead>
-          <tbody className="divide-y divide-line">
+          <tbody className="divide-y divide-[#e3e6ec]">
             {shown.map((r) => {
               const st = linkState(r as never, now)
               const soon = r.expires_at && Date.parse(r.expires_at) - Date.now() < 3 * 86_400_000 && ['not_opened', 'opened', 'in_progress'].includes(st)
               return (
-                <tr key={r.id} className="hover:bg-cream/40 align-top">
+                <tr key={r.id} className="hover:bg-voice-soft align-top">
                   <td className="px-4 py-3">
                     <Link to={`/app/inquiries/${r.id}`} className="font-medium hover:underline">{fullName(r)}</Link>
                     {r.company && <span className="text-soft"> · {r.company}</span>}

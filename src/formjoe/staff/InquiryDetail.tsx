@@ -72,7 +72,10 @@ export function InquiryDetail() {
       <Link to="/app" className="text-sm text-soft hover:text-ink">← Inquiries</Link>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl">{[inq.first_name, inq.last_name].filter(Boolean).join(' ') || 'New visitor'}</h1>
+          <h1 className="font-display text-[34px] leading-[40px] sm:text-[40px] sm:leading-[46px]">
+            {[inq.first_name, inq.last_name].filter(Boolean).join(' ') || 'New visitor'}
+            {inq.event_date && <span className="italic font-normal">, {fmtDate(inq.event_date)}</span>}
+          </h1>
           <p className="text-soft">{[inq.company, inq.email, inq.phone].filter(Boolean).join(' · ')}</p>
           <p className="mt-2">{inq.event_date} · {inq.start_time}–{inq.end_time} · {inq.guests} guests{space ? ` · ${tx(space.name, 'en')}` : ''}</p>
         </div>
@@ -93,6 +96,8 @@ export function InquiryDetail() {
         )
       })()}
 
+      <StatusBar status={inq.status} accepted={!!inq.accepted_at} />
+
       <div className="flex flex-wrap gap-2">
         {inq.status === 'submitted' && <button className="btn btn-primary" disabled={busy} onClick={() => action('confirm')}>Confirm and send sheets</button>}
         {inq.status === 'submitted' && <button className="btn btn-ghost" disabled={busy} onClick={() => action('payment_pending')}>Awaiting deposit</button>}
@@ -107,8 +112,8 @@ export function InquiryDetail() {
       {losing && (
         <div className="card p-4 flex flex-wrap items-center gap-2">
           <span className="text-sm">Why was it lost?</span>
-          {LOST_REASONS.map((r) => <button key={r} className={`chip !text-sm ${lostReason === r ? '!bg-ink !text-paper' : ''}`} onClick={() => setLostReason(r)}>{r}</button>)}
-          <button className="btn btn-primary !py-1.5 ml-auto" disabled={busy} onClick={async () => { await action('decline', { lostReason }); setLosing(false) }}>Mark lost</button>
+          {LOST_REASONS.map((r) => <button key={r} className={`pill !text-[14px] !py-1 !px-3 ${lostReason === r ? 'pill-on' : ''}`} onClick={() => setLostReason(r)}>{r}</button>)}
+          <button className="btn btn-ghost !py-1.5 ml-auto" disabled={busy} onClick={async () => { await action('decline', { lostReason }); setLosing(false) }}>Mark lost</button>
         </div>
       )}
       {inq.lost_reason && <p className="text-sm text-bad">Lost: {inq.lost_reason}</p>}
@@ -118,15 +123,15 @@ export function InquiryDetail() {
 
       <div className="grid lg:grid-cols-[1fr_380px] gap-6">
         <section className="card p-5">
-          <h2 className="font-display text-xl mb-3">{offer ? `Offer v${offer.version}` : 'Current selection (not submitted)'}</h2>
+          <h2 className="font-display text-[26px] leading-8 mb-3">{offer ? `Offer v${offer.version}` : 'Current selection (not submitted)'}</h2>
           {lines.length ? (
-            <table className="w-full text-sm">
-              <tbody className="divide-y divide-line">
+            <table className="w-full text-[14.5px]">
+              <tbody className="divide-y divide-[#e3e6ec]">
                 {lines.map((l, i) => (
                   <tr key={i}><td className="py-2">{l.qty} × {tx(l.label, 'en')}{l.detail && <div className="text-soft text-xs">{tx(l.detail, 'en')}</div>}</td><td className="py-2 text-right tabular-nums">{l.complimentary ? 'Included' : money(l.gross)}</td></tr>
                 ))}
               </tbody>
-              {totals && <tfoot><tr><td className="pt-3 font-medium">Total incl. VAT</td><td className="pt-3 text-right font-display text-xl tabular-nums">{money(totals.gross)}</td></tr></tfoot>}
+              {totals && <tfoot className="border-t-2 border-ink"><tr><td className="pt-3 font-bold">Total incl. VAT</td><td className="pt-3 text-right font-display text-[26px] tabular-nums whitespace-nowrap">{money(totals.gross)}</td></tr></tfoot>}
             </table>
           ) : (
             <p className="text-soft text-sm">The client has not submitted yet. Step: {flow?.step ?? '—'}.</p>
@@ -229,5 +234,35 @@ function EventFees({ catalog, flow, inquiryId, hasOffer, onChanged }: { catalog:
       </ul>
       {msg && <p className="text-sm text-soft mt-2">{msg}</p>}
     </>
+  )
+}
+
+/** The request's path as pills: passed steps ✓, the current one outlined in azure, later ones dashed. */
+function StatusBar({ status, accepted }: { status: string; accepted: boolean }) {
+  if (status === 'declined' || status === 'expired')
+    return <div className="flex items-center gap-3 text-sm"><span className="chip chip-off !text-[13px]">{status === 'declined' ? 'Lost' : 'Expired'}</span><span className="text-soft">This request is closed. Reopen it to change the offer.</span></div>
+  const steps = ['Planning', 'Offer sent', 'Awaiting deposit', 'Confirmed']
+  const at = status === 'confirmed' ? 3 : status === 'payment_pending' ? 2 : status === 'submitted' ? 1 : 0
+  const next = [
+    'The client is still planning. Send or copy the link if they need it.',
+    accepted ? 'The client accepted. Ask for the deposit, or confirm when it arrives.' : 'Waiting for the client to accept, or confirm it yourself.',
+    'Confirm when the deposit arrives; that sends the kitchen and ops sheets.',
+    'Confirmed. The kitchen and ops sheets have been sent.',
+  ][at]
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <ol className="flex flex-wrap items-center">
+        {steps.map((s, i) => (
+          <li key={s} className="flex items-center">
+            {i > 0 && <span aria-hidden className="w-4 h-[2px] bg-ink" />}
+            <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[13px] font-bold border-2 ${i < at ? 'bg-white border-ink' : i === at ? (at === 3 ? 'bg-volt border-ink' : 'bg-white border-accent') : 'border-dashed border-soft text-soft'}`}>
+              {(i < at || (i === at && at === 3)) && <span aria-hidden>✓</span>}
+              {s}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <span className="text-[13px] text-soft">{next}</span>
+    </div>
   )
 }

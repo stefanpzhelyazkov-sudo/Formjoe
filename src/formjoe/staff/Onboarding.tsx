@@ -147,7 +147,8 @@ export function Onboarding() {
   return (
     <div className="grid lg:grid-cols-[240px_1fr] gap-8">
       <nav className="space-y-1">
-        <div className="font-display text-2xl mb-3">Set up your venue</div>
+        <div className="eyebrow text-soft">Venue setup</div>
+        <div className="font-display text-[28px] leading-8 mb-3">Set up your venue</div>
         {STEPS.map((s, i) => {
           const done = i < idx
           const active = s.key === step
@@ -156,10 +157,10 @@ export function Onboarding() {
               key={s.key}
               disabled={!tenant || i > idx}
               onClick={() => setStep(s.key)}
-              className={`w-full text-left flex gap-3 rounded-xl px-3 py-2.5 ${active ? 'bg-white border border-line' : ''} disabled:opacity-50`}
+              className={`w-full text-left flex gap-3 rounded-[10px] px-3 py-2.5 border-2 ${active ? 'bg-white border-ink' : 'border-transparent'} disabled:opacity-50`}
             >
-              <span className={`mt-0.5 h-6 w-6 shrink-0 rounded-full grid place-items-center text-xs ${done ? 'bg-ok text-white' : active ? 'bg-ink text-paper' : 'border border-line'}`}>{done ? '✓' : i + 1}</span>
-              <span><span className="block text-sm font-medium">{s.title}</span><span className="block text-xs text-soft">{s.hint}</span></span>
+              <span className={`mt-0.5 h-6 w-6 shrink-0 rounded-full grid place-items-center text-xs font-bold ${done ? 'bg-volt border-2 border-ink' : active ? 'bg-white border-2 border-ink' : 'border-2 border-dashed border-soft text-soft'}`}>{done ? '✓' : i + 1}</span>
+              <span><span className={`block text-sm ${active ? 'font-bold' : 'font-semibold'}`}>{s.title}</span><span className="block text-xs text-soft">{s.hint}</span></span>
             </button>
           )
         })}
@@ -199,7 +200,7 @@ function StepHead({ title, sub, why }: { title: string; sub: string; why?: StepK
   const [open, setOpen] = useState(true)
   return (
     <div className="mb-6">
-      <h1 className="font-display text-3xl">{title}</h1>
+      <h1 className="font-display text-[34px] leading-[40px]">{title}</h1>
       <p className="text-soft mt-1 max-w-2xl">{sub}</p>
       {w && (
         <div className="mt-4 rounded-2xl border border-line bg-white/70 text-sm max-w-3xl">
@@ -471,7 +472,7 @@ function VenueStep({ tenantRow, catalog, onSaved }: { tenantRow: Row | null; cat
             {allTypes.map((t) => {
               const on = types.some((x) => x.toLowerCase() === t.toLowerCase())
               return (
-                <button key={t} type="button" onClick={() => setTypes(on ? types.filter((x) => x.toLowerCase() !== t.toLowerCase()) : [...types, t])} className={`text-sm rounded-full border px-3 py-1 ${on ? 'bg-ink text-paper border-ink' : 'border-line bg-white'}`}>
+                <button key={t} type="button" onClick={() => setTypes(on ? types.filter((x) => x.toLowerCase() !== t.toLowerCase()) : [...types, t])} className={`pill !text-[14px] !py-1 !px-3 ${on ? 'pill-on' : ''}`} aria-pressed={on}>
                   {EVENT_PRESETS.find((p) => p.en.toLowerCase() === t.toLowerCase())?.icon} {t}
                 </button>
               )
@@ -889,7 +890,7 @@ function LiveStep({ catalog, row, percent, canGoLive, onDone, onBack }: { catalo
       <div className="grid lg:grid-cols-2 gap-6">
         <div className="card p-6 space-y-4">
           <div className="flex justify-between items-baseline"><span className="font-display text-xl">Setup</span><span className="text-soft">{percent}%</span></div>
-          <div className="h-1.5 rounded-full bg-cream"><div className="h-1.5 rounded-full bg-ink" style={{ width: `${percent}%` }} /></div>
+          <div className="h-2 rounded-full bg-cream border border-line overflow-hidden"><div className="h-full bg-volt" style={{ width: `${percent}%` }} /></div>
           {missing.length > 0 && (
             <div className="rounded-xl bg-warn-soft text-warn p-3 text-sm">
               <div className="font-medium mb-1">Recommended before going live</div>

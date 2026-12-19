@@ -60,13 +60,13 @@ export function Timeline({ inquiryId, contactId, showInquiry = false }: { inquir
     <div>
       <div className="flex gap-1 mb-2">
         {(['note', 'call', 'task'] as const).map((k) => (
-          <button key={k} onClick={() => setKind(k)} className={`chip !text-xs !px-3 ${kind === k ? '!bg-ink !text-paper' : ''}`}>{k === 'note' ? 'Note' : k === 'call' ? 'Call' : 'Task'}</button>
+          <button key={k} onClick={() => setKind(k)} className={`pill !text-[14px] !py-1 !px-3 ${kind === k ? 'pill-on' : ''}`}>{k === 'note' ? 'Note' : k === 'call' ? 'Call' : 'Task'}</button>
         ))}
       </div>
       <div className="flex gap-2">
         <input className="field !py-2 text-sm" placeholder={kind === 'task' ? 'e.g. Call back about the menu' : kind === 'call' ? 'What was discussed?' : 'Add a note for the team'} value={body} onChange={(e) => setBody(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') add() }} />
         {kind === 'task' && <input className="field !py-2 !w-40 text-sm" type="date" value={due} onChange={(e) => setDue(e.target.value)} />}
-        <button className="btn btn-primary !py-2" disabled={!body.trim()} onClick={add}>Add</button>
+        <button className="btn btn-ghost !py-2" disabled={!body.trim()} onClick={add}>Add</button>
       </div>
       {err && <p className="text-bad text-sm mt-2">{err}</p>}
 

@@ -52,7 +52,7 @@ export function FeesTab({ catalog, reload }: { catalog: Catalog; reload: () => P
       <div className="card overflow-hidden">
         <ul className="divide-y divide-line">
           {fees.map((f) => (
-            <li key={f.id} className="px-5 py-3 flex items-center gap-4 hover:bg-cream/40">
+            <li key={f.id} className="px-5 py-3 flex items-center gap-4 hover:bg-voice-soft">
               <button className="flex-1 text-left" onClick={() => setEdit(f)}>
                 <div className="font-medium">{n(f.name)}</div>
                 <div className="text-sm text-soft">{describeFee(catalog, f)}{f.auto ? `: ${conditionsText(catalog, f.when)}` : ''}</div>
@@ -111,8 +111,8 @@ function FeeEditor({ catalog, initial, onClose }: { catalog: Catalog; initial: F
       <div>
         <Label>Amount</Label>
         <div className="flex gap-2 mb-3">
-          <button className={`chip !text-sm ${ch.kind === 'percent' ? '!bg-ink !text-paper' : ''}`} onClick={() => setF({ ...f, charge: { kind: 'percent', value: 10, of: 'fnb', vatRate: catalog.tenant.vat.standard } })}>A percentage</button>
-          <button className={`chip !text-sm ${ch.kind === 'fixed' ? '!bg-ink !text-paper' : ''}`} onClick={() => setF({ ...f, charge: { kind: 'fixed', price: { amount: 0, vatRate: catalog.tenant.vat.standard, includesVat: true }, per: 'event' } })}>A fixed amount</button>
+          <button className={`pill !text-[14px] !py-1 !px-3 ${ch.kind === 'percent' ? 'pill-on' : ''}`} onClick={() => setF({ ...f, charge: { kind: 'percent', value: 10, of: 'fnb', vatRate: catalog.tenant.vat.standard } })}>A percentage</button>
+          <button className={`pill !text-[14px] !py-1 !px-3 ${ch.kind === 'fixed' ? 'pill-on' : ''}`} onClick={() => setF({ ...f, charge: { kind: 'fixed', price: { amount: 0, vatRate: catalog.tenant.vat.standard, includesVat: true }, per: 'event' } })}>A fixed amount</button>
         </div>
         {ch.kind === 'percent' ? (
           <div className="grid grid-cols-3 gap-3">

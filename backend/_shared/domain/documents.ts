@@ -81,11 +81,11 @@ function head(ctx: DocContext, title: Localized) {
   const setup = catalog.setupStyles.find((s) => s.id === inquiry.setupStyleId)
   const et = catalog.eventTypes.find((e) => e.id === inquiry.eventTypeId)
   const who = [inquiry.company, [inquiry.firstName, inquiry.lastName].filter(Boolean).join(' ')].filter(Boolean).join(' · ')
-  const row = (k: Localized, v: string) => (v ? `<tr><td style="padding:3px 12px 3px 0;color:#6b6259">${esc(l(k))}</td><td style="padding:3px 0">${esc(v)}</td></tr>` : '')
+  const row = (k: Localized, v: string) => (v ? `<tr><td style="padding:3px 12px 3px 0;color:#4a4f5c">${esc(l(k))}</td><td style="padding:3px 0">${esc(v)}</td></tr>` : '')
   return `
-<div style="font-family:Georgia,serif;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#8a7f73">${esc(catalog.tenant.name)}</div>
-<h1 style="font-family:Georgia,serif;font-weight:normal;font-size:26px;margin:6px 0 2px">${esc(l(title))}${et ? ` · ${esc(l(et.name))}` : ''}</h1>
-<div style="color:#8a7f73;font-size:12px;margin-bottom:16px">${esc(l(T.version))} ${ctx.version}</div>
+<div style="font-family:'Playfair Display',Georgia,serif;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#4a4f5c">${esc(catalog.tenant.name)}</div>
+<h1 style="font-family:'Playfair Display',Georgia,serif;font-weight:normal;font-size:26px;margin:6px 0 2px">${esc(l(title))}${et ? ` · ${esc(l(et.name))}` : ''}</h1>
+<div style="color:#4a4f5c;font-size:12px;margin-bottom:16px">${esc(l(T.version))} ${ctx.version}</div>
 <table style="border-collapse:collapse;font-size:14px;margin-bottom:20px">
 ${row(T.client, who)}${row(T.date, inquiry.date)}${row(T.time, `${inquiry.startTime}–${inquiry.endTime}`)}${row(T.guests, String(inquiry.guests))}
 ${row(T.space, space ? l(space.name) : '')}${row(T.setup, setup ? l(setup.name) : '')}
@@ -94,7 +94,7 @@ ${row(T.space, space ? l(space.name) : '')}${row(T.setup, setup ? l(setup.name) 
 
 function wrap(body: string) {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>
-<body style="margin:0;background:#f6f1e7"><div style="max-width:720px;margin:0 auto;padding:28px 24px;background:#fffdf9;color:#173a30;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif">${body}</div></body></html>`
+<body style="margin:0;background:#ffffff"><div style="max-width:720px;margin:0 auto;padding:28px 24px;background:#ffffff;color:#111111;font-family:Manrope,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">${body}</div></body></html>`
 }
 
 export function renderOffer(ctx: DocContext): string {
@@ -107,28 +107,28 @@ export function renderOffer(ctx: DocContext): string {
   for (const sec of order) {
     const ls = lines.filter((x) => x.section === sec)
     if (!ls.length) continue
-    body += `<h2 style="font-family:Georgia,serif;font-weight:normal;font-size:18px;border-bottom:1px solid #e8e0d5;padding-bottom:6px;margin:22px 0 8px">${esc(l(T.sections[sec]))}</h2>
+    body += `<h2 style="font-family:'Playfair Display',Georgia,serif;font-weight:normal;font-size:18px;border-bottom:1px solid #d5d9e0;padding-bottom:6px;margin:22px 0 8px">${esc(l(T.sections[sec]))}</h2>
 <table style="width:100%;border-collapse:collapse;font-size:14px">`
     for (const x of ls) {
       const unitGross = x.qty ? Math.round(x.gross / x.qty) : 0
       body += `<tr>
-<td style="padding:6px 0;vertical-align:top">${esc(l(x.label))}${x.detail ? `<div style="color:#8a7f73;font-size:12px">${esc(l(x.detail))}</div>` : ''}</td>
-<td style="padding:6px 8px;text-align:right;white-space:nowrap;vertical-align:top;color:#6b6259">${x.qty} × ${x.complimentary ? esc(l(T.included)) : m(unitGross)}</td>
+<td style="padding:6px 0;vertical-align:top">${esc(l(x.label))}${x.detail ? `<div style="color:#4a4f5c;font-size:12px">${esc(l(x.detail))}</div>` : ''}</td>
+<td style="padding:6px 8px;text-align:right;white-space:nowrap;vertical-align:top;color:#4a4f5c">${x.qty} × ${x.complimentary ? esc(l(T.included)) : m(unitGross)}</td>
 <td style="padding:6px 0;text-align:right;white-space:nowrap;vertical-align:top">${x.complimentary ? '—' : m(x.gross)}</td></tr>`
     }
     body += `</table>`
   }
-  body += `<table style="width:100%;border-collapse:collapse;font-size:14px;margin-top:20px;border-top:1px solid #173a30">`
+  body += `<table style="width:100%;border-collapse:collapse;font-size:14px;margin-top:20px;border-top:1px solid #111111">`
   for (const b of totals.byVatRate) {
-    body += `<tr><td style="padding:4px 0;color:#6b6259">${esc(l(T.net))} (${b.rate}%)</td><td style="text-align:right">${m(b.net)}</td></tr>
-<tr><td style="padding:4px 0;color:#6b6259">${esc(l(T.vat))} ${b.rate}%</td><td style="text-align:right">${m(b.vat)}</td></tr>`
+    body += `<tr><td style="padding:4px 0;color:#4a4f5c">${esc(l(T.net))} (${b.rate}%)</td><td style="text-align:right">${m(b.net)}</td></tr>
+<tr><td style="padding:4px 0;color:#4a4f5c">${esc(l(T.vat))} ${b.rate}%</td><td style="text-align:right">${m(b.vat)}</td></tr>`
   }
-  body += `<tr><td style="padding:10px 0;font-size:18px;font-family:Georgia,serif">${esc(l(T.grand))}</td><td style="text-align:right;font-size:18px;font-family:Georgia,serif">${m(totals.gross)}</td></tr></table>`
+  body += `<tr><td style="padding:10px 0;font-size:18px;font-family:'Playfair Display',Georgia,serif">${esc(l(T.grand))}</td><td style="text-align:right;font-size:18px;font-family:'Playfair Display',Georgia,serif">${m(totals.gross)}</td></tr></table>`
   const policy = catalog.policies.find((p) => p.eventTypeIds.includes(ctx.inquiry.eventTypeId ?? '')) ?? (catalog.policies.length === 1 ? catalog.policies[0] : undefined)
   const i = ctx.inquiry
   const ruleTerms = termsFor(catalog, { date: i.date, startTime: i.startTime, endTime: i.endTime, guests: i.guests, spaceId: i.spaceId, eventTypeId: i.eventTypeId })
   if (policy || ruleTerms.length) {
-    body += `<h2 style="font-family:Georgia,serif;font-weight:normal;font-size:16px;margin:26px 0 6px">${esc(l(T.policy))}</h2><div style="font-size:12px;color:#6b6259;line-height:1.55">`
+    body += `<h2 style="font-family:'Playfair Display',Georgia,serif;font-weight:normal;font-size:16px;margin:26px 0 6px">${esc(l(T.policy))}</h2><div style="font-size:12px;color:#4a4f5c;line-height:1.55">`
     if (policy) body += tx(policy.body, locale)
     if (ruleTerms.length) body += `<ul style="padding-left:18px;margin:8px 0 0">${ruleTerms.map((r) => `<li>${esc(l(r.statement))}</li>`).join('')}</ul>`
     body += `</div>`
@@ -136,9 +136,9 @@ export function renderOffer(ctx: DocContext): string {
   const lg = catalog.tenant.legal
   if (lg?.legalName) {
     const parts = [lg.legalName, lg.companyId && `ID ${lg.companyId}`, lg.vatNumber && `VAT ${lg.vatNumber}`, lg.address, lg.representative].filter(Boolean)
-    body += `<p style="margin-top:24px;font-size:11px;color:#8a7f73">${parts.map((p) => esc(String(p))).join(' · ')}</p>`
+    body += `<p style="margin-top:24px;font-size:11px;color:#4a4f5c">${parts.map((p) => esc(String(p))).join(' · ')}</p>`
   }
-  if (ctx.offerUrl) body += `<p style="margin-top:24px"><a href="${esc(ctx.offerUrl)}" style="display:inline-block;background:#173a30;color:#fffdf9;padding:12px 18px;border-radius:6px;text-decoration:none">${esc(l(T.view))}</a></p>`
+  if (ctx.offerUrl) body += `<p style="margin-top:24px"><a href="${esc(ctx.offerUrl)}" style="display:inline-block;background:#2f6bff;color:#ffffff;padding:12px 18px;border-radius:10px;text-decoration:none">${esc(l(T.view))}</a></p>`
   return wrap(body)
 }
 
@@ -158,12 +158,12 @@ export function renderKitchenSheet(ctx: DocContext): string {
     body += `<h2 style="font-size:16px;margin:18px 0 6px">${esc(cat ? l(cat.name) : '—')}</h2><table style="width:100%;border-collapse:collapse;font-size:15px">`
     for (const x of ls) {
       const isCatName = cat && x.detail && tx(x.detail, locale) === tx(cat.name, locale)
-      const dishes = x.detail && !isCatName ? `<div style="font-size:13px;color:#6b6259">${esc(l(x.detail))}</div>` : ''
+      const dishes = x.detail && !isCatName ? `<div style="font-size:13px;color:#4a4f5c">${esc(l(x.detail))}</div>` : ''
       const menu = catalog.presetMenus.find((m) => m.id === x.ref)
       const packs = menu?.includes.length
-        ? `<div style="font-size:13px;color:#6b6259">${menu.includes.map((i) => `${i.qty * x.qty} × ${esc(tx(catalog.fnbItems.find((f) => f.id === i.itemId)?.name, locale))}`).join(', ')}</div>`
+        ? `<div style="font-size:13px;color:#4a4f5c">${menu.includes.map((i) => `${i.qty * x.qty} × ${esc(tx(catalog.fnbItems.find((f) => f.id === i.itemId)?.name, locale))}`).join(', ')}</div>`
         : ''
-      body += `<tr><td style="padding:6px 0;border-bottom:1px solid #eee"><b>${x.qty}</b> × ${esc(l(x.label))}${dishes}${packs}</td></tr>`
+      body += `<tr><td style="padding:6px 0;border-bottom:1px solid #e3e6ec"><b>${x.qty}</b> × ${esc(l(x.label))}${dishes}${packs}</td></tr>`
     }
     body += `</table>`
   }
@@ -180,7 +180,7 @@ export function renderOpsSheet(ctx: DocContext): string {
   const block = (title: Localized, ls: OfferLine[]) => {
     if (!ls.length) return ''
     return `<h2 style="font-size:16px;margin:18px 0 6px">${esc(l(title))}</h2><table style="width:100%;border-collapse:collapse;font-size:15px">${ls
-      .map((x) => `<tr><td style="padding:6px 0;border-bottom:1px solid #eee">☐ <b>${x.qty}</b> × ${esc(l(x.label))}${x.detail ? ` <span style="color:#6b6259">(${esc(l(x.detail))})</span>` : ''}</td><td style="text-align:right;border-bottom:1px solid #eee">${x.complimentary ? esc(l(T.included)) : m(x.gross)}</td></tr>`)
+      .map((x) => `<tr><td style="padding:6px 0;border-bottom:1px solid #e3e6ec">☐ <b>${x.qty}</b> × ${esc(l(x.label))}${x.detail ? ` <span style="color:#4a4f5c">(${esc(l(x.detail))})</span>` : ''}</td><td style="text-align:right;border-bottom:1px solid #e3e6ec">${x.complimentary ? esc(l(T.included)) : m(x.gross)}</td></tr>`)
       .join('')}</table>`
   }
   body += block(T.sections.space, lines.filter((x) => x.section === 'space'))

@@ -4,6 +4,7 @@ import { setupProgress, type AppliedOp, type CatalogPatch } from '@domain/catalo
 import { fn } from '../lib/api'
 import { supabase } from '../lib/supabase'
 import { PageHead } from '../ui/fields'
+import { JoeAvatar } from '../ui/brand'
 import { useCatalog, useSession } from './session'
 
 export interface Attachment { kind: 'image' | 'pdf' | 'url' | 'text'; value: string; name?: string }
@@ -107,29 +108,48 @@ export function Setup() {
   return (
     <div>
       <PageHead
+        eyebrow="Venue setup"
         title="Setup assistant"
         sub="Send what you already have (menus, photos, price lists, your website) and I'll build your catalog. Nothing changes until you approve it."
         actions={<button className="btn btn-ghost" onClick={testAsClient}>Test as a client ↗</button>}
       />
-      <div className="grid lg:grid-cols-[1fr_280px] gap-6">
-        <div className="card flex flex-col min-h-[60vh]">
-          <div className="flex-1 p-5 space-y-4 overflow-auto max-h-[65vh]">
+      <ol className="flex flex-wrap gap-2 mb-5" aria-label="Setup steps">
+        {CHECKS.map(([k, label], i) => {
+          const done = !!progress?.checks[k]
+          const current = !done && CHECKS.findIndex(([kk]) => !progress?.checks[kk]) === i
+          return (
+            <li key={k} className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-bold border-2 ${done ? 'bg-volt border-ink' : current ? 'bg-white border-ink' : 'border-dashed border-soft text-soft'}`}>
+              {done && <span aria-hidden>✓</span>}
+              {label}
+            </li>
+          )
+        })}
+      </ol>
+      <div className="grid lg:grid-cols-[1fr_300px] gap-6">
+        <div className="panel overflow-hidden flex flex-col min-h-[60vh]">
+          <div className="flex-1 p-5 space-y-4 overflow-auto max-h-[65vh] bg-paper">
             {!msgs.length && (
               <div className="text-soft space-y-3">
-                <p className="font-display text-xl text-ink">Where should we start?</p>
-                <div className="flex flex-wrap gap-2">{STARTERS.map((s) => <button key={s} className="chip !text-sm hover:bg-sand" onClick={() => setText(s)}>{s}</button>)}</div>
+                <div className="flex items-start gap-3">
+                  <JoeAvatar />
+                  <p className="rounded-[14px] rounded-tl-[4px] border border-line bg-white px-4 py-3 font-display italic font-normal text-[19px] leading-[27px] text-ink">Where should we start?</p>
+                </div>
+                <div className="flex flex-wrap gap-2 pl-12">{STARTERS.map((s) => <button key={s} className="pill !text-[14px] !py-1.5" onClick={() => setText(s)}>{s}</button>)}</div>
               </div>
             )}
             {msgs.map((m, i) => (
               <div key={m.id ?? `l${i}`} className={m.role === 'user' ? 'flex justify-end' : ''}>
                 {m.role === 'user' ? (
-                  <div className="max-w-[85%] rounded-2xl rounded-br-md bg-ink text-paper px-4 py-2.5 text-sm whitespace-pre-wrap">
+                  <div className="max-w-[min(85%,420px)] rounded-[14px] rounded-tr-[4px] bg-ink text-paper px-4 py-2.5 text-[15px] leading-[22px] whitespace-pre-wrap">
                     {m.content}
                     {!!m.attachments?.length && <div className="mt-1 text-paper/70 text-xs">{m.attachments.map((a) => `📎 ${a.name}`).join('  ')}</div>}
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    <p className="font-display text-lg leading-snug whitespace-pre-wrap">{m.content}</p>
+                    <div className="flex items-start gap-3">
+                      <JoeAvatar />
+                      <p className="rounded-[14px] rounded-tl-[4px] border border-line bg-white px-4 py-3 font-display italic font-normal text-[19px] leading-[27px] text-ink whitespace-pre-wrap">{m.content}</p>
+                    </div>
                     {m.patch && <Review m={m} keep={m.id ? keep[m.id] : undefined} setKeep={(s) => m.id && setKeep((k) => ({ ...k, [m.id!]: s }))} onDecide={(a) => decide(m, a)} busy={busy} />}
                   </div>
                 )}
@@ -138,24 +158,24 @@ export function Setup() {
             {busy && <p className="text-soft text-sm">Reading…</p>}
             <div ref={end} />
           </div>
-          <div className="border-t border-line p-3">
+          <div className="border-t border-line bg-white p-3">
             {files.length > 0 && <div className="flex flex-wrap gap-2 mb-2">{files.map((f, i) => <span key={i} className="chip">📎 {f.name} <button onClick={() => setFiles(files.filter((_, j) => j !== i))}>✕</button></span>)}</div>}
             <div className="flex items-end gap-2">
-              <button className="btn btn-ghost !px-3" onClick={() => fileRef.current?.click()} aria-label="Attach">📎</button>
+              <button className="btn btn-ghost !px-3 whitespace-nowrap" onClick={() => fileRef.current?.click()} aria-label="Attach a file">📎 <span className="hidden sm:inline">Upload</span></button>
               <input ref={fileRef} type="file" multiple accept="image/*,application/pdf,.csv,.txt" className="hidden" onChange={async (e) => { const list = [...(e.target.files ?? [])].slice(0, 6); setFiles([...files, ...(await Promise.all(list.map(toAttachment)))]); e.target.value = '' }} />
-              <textarea className="field min-h-11 max-h-40 text-sm" rows={1} placeholder="Describe a change, paste a link, or attach a menu…" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }} />
-              <button className="btn btn-primary" disabled={busy} onClick={() => send()}>Send</button>
+              <textarea className="field min-h-11 max-h-40 text-[15px] !rounded-[22px] !px-4" rows={1} placeholder="Describe a change, paste a link, or attach a menu…" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }} />
+              <button className="btn btn-primary !rounded-full" disabled={busy} onClick={() => send()}>Send</button>
             </div>
           </div>
         </div>
         <aside className="space-y-4">
           <div className="card p-5">
-            <div className="flex justify-between items-baseline"><span className="font-display text-lg">Your setup</span><span className="text-soft text-sm">{progress?.percent ?? 0}%</span></div>
-            <div className="h-1.5 rounded-full bg-cream mt-3"><div className="h-1.5 rounded-full bg-ink transition-all" style={{ width: `${progress?.percent ?? 0}%` }} /></div>
+            <div className="flex justify-between items-baseline"><span className="eyebrow text-soft">What Joe has set up so far</span><span className="text-soft text-sm font-bold">{progress?.percent ?? 0}%</span></div>
+            <div className="h-2 rounded-full bg-cream mt-3 border border-line overflow-hidden"><div className="h-full bg-volt transition-all" style={{ width: `${progress?.percent ?? 0}%` }} /></div>
             <ul className="mt-4 space-y-2.5">
               {CHECKS.map(([k, label, hint]) => (
                 <li key={k} className="flex gap-3 text-sm">
-                  <span className={`mt-0.5 h-5 w-5 shrink-0 rounded-full grid place-items-center text-[11px] ${progress?.checks[k] ? 'bg-ok text-white' : 'border border-line'}`}>{progress?.checks[k] ? '✓' : ''}</span>
+                  <span className={`mt-0.5 h-5 w-5 shrink-0 rounded-full grid place-items-center text-[11px] font-bold ${progress?.checks[k] ? 'bg-volt border-2 border-ink' : 'border-2 border-dashed border-soft'}`}>{progress?.checks[k] ? '✓' : ''}</span>
                   <span><span className="font-medium">{label}</span><br /><span className="text-soft">{hint}</span></span>
                 </li>
               ))}

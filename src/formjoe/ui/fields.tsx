@@ -106,12 +106,13 @@ export function Drawer({ title, onClose, children, footer }: { title: string; on
   )
 }
 
-export function PageHead({ title, sub, actions }: { title: string; sub?: string; actions?: React.ReactNode }) {
+export function PageHead({ title, sub, actions, eyebrow }: { title: string; sub?: string; actions?: React.ReactNode; eyebrow?: string }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
       <div>
-        <h1 className="font-display text-3xl">{title}</h1>
-        {sub && <p className="text-soft mt-1">{sub}</p>}
+        {eyebrow && <div className="eyebrow text-soft mb-1">{eyebrow}</div>}
+        <h1 className="font-display text-[34px] leading-[40px] sm:text-[40px] sm:leading-[46px]">{title}</h1>
+        {sub && <p className="text-soft mt-2 max-w-3xl">{sub}</p>}
       </div>
       {actions && <div className="flex gap-2">{actions}</div>}
     </div>

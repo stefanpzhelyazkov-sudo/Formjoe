@@ -66,23 +66,35 @@ export function Pipeline() {
 
   return (
     <div>
-      <PageHead title="Pipeline" sub="Every request by stage. Stages move by themselves as clients open links, receive offers and accept them; you confirm or mark lost on the request." />
+      <PageHead eyebrow="Client book" title="Pipeline" sub="Every request by stage. Stages move by themselves as clients open links, receive offers and accept them; you confirm or mark lost on the request." />
       <div className="flex flex-wrap items-center gap-2 mb-4 text-sm">
-        <button onClick={() => setPeriod('90')} className={`chip !px-3 !py-1.5 ${period === '90' ? '!bg-ink !text-paper' : ''}`}>Last 90 days</button>
-        <button onClick={() => setPeriod('all')} className={`chip !px-3 !py-1.5 ${period === 'all' ? '!bg-ink !text-paper' : ''}`}>All time</button>
+        <button onClick={() => setPeriod('90')} className={`tab ${period === '90' ? 'tab-on' : ''}`}>Last 90 days</button>
+        <button onClick={() => setPeriod('all')} className={`tab ${period === 'all' ? 'tab-on' : ''}`}>All time</button>
         <label className="flex items-center gap-2 ml-3"><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> Only mine</label>
-        <div className="ml-auto flex gap-6">
-          <span>Open offers <b className="tabular-nums">{money(openValue)}</b></span>
-          <span>Confirmed <b className="tabular-nums">{money(totals.won.value)}</b></span>
-          <span>Win rate <b>{rate === null ? '—' : `${rate}%`}</b></span>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
+        <div className="card p-4">
+          <div className="text-[13px] text-soft">Open offers</div>
+          <div className="font-display text-[34px] leading-[40px] tabular-nums whitespace-nowrap">{money(openValue)}</div>
+          <div className="text-[13px] text-soft">{totals.offer_sent.count + totals.changes.count + totals.accepted.count} waiting on clients</div>
+        </div>
+        <div className="rounded-[14px] border-2 border-ink bg-volt p-4">
+          <div className="text-[13px] text-ink">Confirmed</div>
+          <div className="font-display text-[34px] leading-[40px] tabular-nums whitespace-nowrap">{money(totals.won.value)}</div>
+          <div className="text-[13px] text-ink">{totals.won.count} {totals.won.count === 1 ? 'event' : 'events'}{period === '90' ? ' in the last 90 days' : ''}</div>
+        </div>
+        <div className="card p-4">
+          <div className="text-[13px] text-soft">Win rate</div>
+          <div className="font-display text-[34px] leading-[40px]">{rate === null ? '—' : `${rate}%`}</div>
+          <div className="text-[13px] text-soft">confirmed out of decided</div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-6 gap-3">
         {STAGES.map((s) => (
-          <section key={s} className="rounded-2xl bg-cream/50 p-2 min-h-40">
+          <section key={s} className="rounded-[14px] bg-cream/70 p-2 min-h-40">
             <div className="px-2 pt-1 pb-2">
-              <div className="flex items-baseline justify-between"><span className="font-medium">{STAGE_LABEL[s]}</span><span className="text-soft text-sm">{totals[s].count}</span></div>
+              <div className="flex items-center justify-between gap-2"><span className={`chip ${STAGE_STYLE[s]}`}>{STAGE_LABEL[s]}</span><span className="text-soft text-sm">{totals[s].count}</span></div>
               <div className="text-xs text-mute">{HINT[s]}</div>
               {totals[s].value > 0 && <div className="text-sm tabular-nums mt-0.5">{money(totals[s].value)}</div>}
             </div>

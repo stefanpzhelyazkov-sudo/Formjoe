@@ -72,32 +72,32 @@ export function Clients() {
   return (
     <div>
       <PageHead
-        title="Clients"
+        eyebrow="Client book" title="Clients"
         sub="Everyone who asked for an offer or got a link from you, with their company, requests and history. New clients are added automatically when they submit."
         actions={<button className="btn btn-primary" onClick={() => setEdit({ tenant_id: tenant?.id, tags: [] })}>New client</button>}
       />
       <div className="flex flex-wrap items-center gap-2 mb-4">
-        <button onClick={() => setTab('people')} className={`chip !text-sm !px-3 !py-1.5 ${tab === 'people' ? '!bg-ink !text-paper' : ''}`}>People {contacts.length}</button>
-        <button onClick={() => setTab('companies')} className={`chip !text-sm !px-3 !py-1.5 ${tab === 'companies' ? '!bg-ink !text-paper' : ''}`}>Companies {companies.length}</button>
-        <input className="field !w-64 ml-auto !py-1.5" placeholder="Search name, email, company or tag" value={q} onChange={(e) => setQ(e.target.value)} />
+        <button onClick={() => setTab('people')} className={`tab ${tab === 'people' ? 'tab-on' : ''}`}>People {contacts.length}</button>
+        <button onClick={() => setTab('companies')} className={`tab ${tab === 'companies' ? 'tab-on' : ''}`}>Companies {companies.length}</button>
+        <input className="field !w-64 ml-auto !py-1.5 !rounded-full" placeholder="Search name, email, company or tag" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       <div className="card overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="text-left text-soft bg-cream/60">
+        <table className="w-full text-[14.5px]">
+          <thead className="text-left text-soft bg-voice-soft text-[12.5px] uppercase tracking-[0.1em]">
             <tr>
-              <th className="px-4 py-3 font-medium">{tab === 'people' ? 'Client' : 'Company'}</th>
-              <th className="px-4 py-3 font-medium text-right">Requests</th>
-              <th className="px-4 py-3 font-medium text-right hidden md:table-cell">Open offers</th>
-              <th className="px-4 py-3 font-medium text-right hidden md:table-cell">Confirmed</th>
-              <th className="px-4 py-3 font-medium hidden md:table-cell">Last activity</th>
+              <th className="px-4 py-3 font-bold">{tab === 'people' ? 'Client' : 'Company'}</th>
+              <th className="px-4 py-3 font-bold text-right">Requests</th>
+              <th className="px-4 py-3 font-bold text-right hidden md:table-cell">Open offers</th>
+              <th className="px-4 py-3 font-bold text-right hidden md:table-cell">Confirmed</th>
+              <th className="px-4 py-3 font-bold hidden md:table-cell">Last activity</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-line">
+          <tbody className="divide-y divide-[#e3e6ec]">
             {tab === 'people'
               ? people.map((c) => {
                   const s = stats.get(c.id)
                   return (
-                    <tr key={c.id} className="hover:bg-cream/40">
+                    <tr key={c.id} className="hover:bg-voice-soft">
                       <td className="px-4 py-3">
                         <Link to={`/app/clients/${c.id}`} className="font-medium hover:underline">{fullName(c)}</Link>
                         <div className="text-soft">{[c.companies?.name, c.email].filter(Boolean).join(' · ')}</div>
@@ -114,7 +114,7 @@ export function Clients() {
                   const s = stats.get(`co:${co.id}`)
                   const people = contacts.filter((c) => c.company_id === co.id)
                   return (
-                    <tr key={co.id} className="hover:bg-cream/40">
+                    <tr key={co.id} className="hover:bg-voice-soft">
                       <td className="px-4 py-3">
                         <span className="font-medium">{co.name}</span>
                         <div className="text-soft">{people.map((p) => <Link key={p.id} to={`/app/clients/${p.id}`} className="hover:underline mr-2">{fullName(p)}</Link>)}</div>
@@ -246,13 +246,13 @@ export function ClientDetail() {
               <h2 className="font-display text-xl">Requests and links</h2>
               <span className="text-sm text-soft">Send several links to let the client compare options.</span>
             </div>
-            <table className="w-full text-sm">
-              <tbody className="divide-y divide-line">
+            <table className="w-full text-[14.5px]">
+              <tbody className="divide-y divide-[#e3e6ec]">
                 {inqs.map((r) => {
                   const stage = stageOf(r as never, latestOf(r.offers) as never, now)
                   const ls = linkState(r as never, now)
                   return (
-                    <tr key={r.id} className="hover:bg-cream/40">
+                    <tr key={r.id} className="hover:bg-voice-soft">
                       <td className="px-5 py-3">
                         <Link to={`/app/inquiries/${r.id}`} className="font-medium hover:underline">{r.label || (r.event_date ? `Event on ${r.event_date}` : 'Request')}</Link>
                         <div className="text-soft">{[r.event_date, r.guests && `${r.guests} guests`, `created ${fmtDate(r.created_at)}`].filter(Boolean).join(' · ')}</div>

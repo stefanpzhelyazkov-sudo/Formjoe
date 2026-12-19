@@ -49,23 +49,23 @@ export function Inquiries() {
 
   return (
     <div>
-      <PageHead title="Inquiries" sub="Every client conversation and offer." actions={<button className="btn btn-primary" onClick={() => setCreating(true)}>New client link</button>} />
+      <PageHead eyebrow="Client book" title="Inquiries" sub="Every client conversation and offer." actions={<button className="btn btn-primary" onClick={() => setCreating(true)}>New client link</button>} />
       <div className="flex flex-wrap items-center gap-2 mb-4">
         {FILTERS.map(([k, label]) => (
-          <button key={k} onClick={() => setFilter(k)} className={`chip !text-sm !px-3 !py-1.5 ${filter === k ? '!bg-ink !text-paper' : ''}`}>{label}</button>
+          <button key={k} onClick={() => setFilter(k)} className={`tab ${filter === k ? 'tab-on' : ''}`}>{label}</button>
         ))}
         <label className="ml-auto text-sm text-soft flex items-center gap-2"><input type="checkbox" checked={showPreviews} onChange={(e) => setShowPreviews(e.target.checked)} /> Show test runs</label>
       </div>
       <div className="card overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="text-left text-soft bg-cream/60">
-            <tr><th className="px-4 py-3 font-medium">Client</th><th className="px-4 py-3 font-medium">Event</th><th className="px-4 py-3 font-medium hidden md:table-cell">Source</th><th className="px-4 py-3 font-medium text-right">Offer</th><th className="px-4 py-3 font-medium">Status</th></tr>
+        <table className="w-full text-[14.5px]">
+          <thead className="text-left text-soft bg-voice-soft text-[12.5px] uppercase tracking-[0.1em]">
+            <tr><th className="px-4 py-3 font-bold">Client</th><th className="px-4 py-3 font-bold">Event</th><th className="px-4 py-3 font-bold hidden md:table-cell">Source</th><th className="px-4 py-3 font-bold text-right">Offer</th><th className="px-4 py-3 font-bold">Status</th></tr>
           </thead>
-          <tbody className="divide-y divide-line">
+          <tbody className="divide-y divide-[#e3e6ec]">
             {rows.map((r) => {
               const latest = [...(r.offers ?? [])].sort((a, b) => b.version - a.version)[0]
               return (
-                <tr key={r.id} className="hover:bg-cream/40">
+                <tr key={r.id} className="hover:bg-voice-soft">
                   <td className="px-4 py-3"><Link to={`/app/inquiries/${r.id}`} className="font-medium hover:underline">{[r.first_name, r.last_name].filter(Boolean).join(' ') || r.email || 'New visitor'}</Link><div className="text-soft">{r.company}</div></td>
                   <td className="px-4 py-3">{r.event_date ?? '—'}<div className="text-soft">{r.guests ? `${r.guests} guests` : ''}</div></td>
                   <td className="px-4 py-3 hidden md:table-cell text-soft">{r.is_preview ? 'test' : r.source}</td>

@@ -204,7 +204,13 @@ export function ClientFlow() {
   const catalog = catalogAt(data.catalog, siteOfSpace(data.catalog, flow.selection.spaceId))
   const lastWhy = [...data.messages].reverse().find((m) => m.ui?.step === 'space')?.ui?.why
   const step = flow.step
-  const visible = data.messages.filter((m) => m.role === 'client' || m.role === 'assistant')
+  // The opening greeting follows the language switch until the client has written anything.
+  const visible = sameGreeting(
+    data.messages.filter((m) => m.role === 'client' || m.role === 'assistant'),
+    catalog.tenant.name,
+    flow.contact?.firstName,
+    locale,
+  )
   const locked = ['submitted', 'confirmed', 'payment_pending', 'declined'].includes(data.status)
 
   return (
@@ -399,4 +405,24 @@ function Submitted({ slug, token }: { slug: string; token: string }) {
       <a className="btn btn-primary mt-4" href={`/${slug}/o/${token}`}>{t('viewOffer')}</a>
     </div>
   )
+}
+
+/** The standard greeting in both languages (must match concierge STEP_COPY.brief). */
+function greetings(venue: string, first?: string): Record<Locale, string> {
+  return first
+    ? {
+        en: `Hello ${first}. Tell me about the event in your own words: what kind of event, how many people, food and drinks, anything that matters to you.`,
+        bg: `Здравейте, ${first}. Разкажете ми за събитието със свои думи: какво събитие, колко души, храна и напитки, всичко важно за вас.`,
+      }
+    : {
+        en: `Welcome to ${venue}. I'm the events assistant. What would you like to organise?`,
+        bg: `Добре дошли в ${venue}. Аз съм асистентът за събития. Какво бихте искали да организирате?`,
+      }
+}
+
+function sameGreeting(msgs: Msg[], venue: string, first: string | undefined, locale: Locale): Msg[] {
+  if (msgs.some((m) => m.role === 'client') || msgs[0]?.role !== 'assistant') return msgs
+  const g = greetings(venue, first)
+  if (msgs[0].content !== g.en && msgs[0].content !== g.bg) return msgs
+  return [{ ...msgs[0], content: g[locale] ?? g.en }, ...msgs.slice(1)]
 }

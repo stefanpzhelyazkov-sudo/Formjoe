@@ -64,7 +64,7 @@ export function CatalogEditor() {
     <div>
       <PageHead title="Catalog" sub="Everything here is yours to add, rename, reorder or delete. Clients only ever see active spaces." />
       <div className="flex flex-wrap gap-2 mb-5">
-        {TABS.map((t) => <button key={t} onClick={() => setTab(t)} className={`chip !text-sm !px-3 !py-1.5 ${tab === t ? '!bg-ink !text-paper' : ''}`}>{t}</button>)}
+        {TABS.map((t) => <button key={t} onClick={() => setTab(t)} className={`tab ${tab === t ? 'tab-on' : ''}`}>{t}</button>)}
       </div>
 
       {tab === 'Locations' && (
@@ -148,13 +148,13 @@ export function List({ rows, add }: { rows: { key: string; title: string; sub?: 
   return (
     <div className="card divide-y divide-line">
       {rows.map((r) => (
-        <button key={r.key} onClick={r.onClick} className="w-full text-left px-5 py-3 flex items-center gap-4 hover:bg-cream/40">
+        <button key={r.key} onClick={r.onClick} className="w-full text-left px-5 py-3 flex items-center gap-4 hover:bg-voice-soft">
           {r.img !== undefined && (r.img ? <img src={r.img} alt="" className="h-12 w-16 rounded-lg object-cover" /> : <div className="h-12 w-16 rounded-lg bg-cream" />)}
           <div className="flex-1 min-w-0"><div className="font-medium truncate">{r.title || 'Untitled'} {r.badge && <span className="chip !bg-warn-soft !text-warn ml-1">{r.badge}</span>}</div>{r.sub && <div className="text-sm text-soft truncate">{r.sub}</div>}</div>
           {r.right && <div className="text-sm tabular-nums text-soft">{r.right}</div>}
         </button>
       ))}
-      <button onClick={add} className="w-full px-5 py-3 text-left text-accent-deep hover:bg-cream/40">+ Add</button>
+      <button onClick={add} className="w-full px-5 py-3 text-left text-accent-deep hover:bg-voice-soft">+ Add</button>
     </div>
   )
 }
@@ -178,10 +178,10 @@ export function FnbTab({ catalog, onEdit }: { catalog: Catalog; onEdit: (e: { ki
           </div>
           <ul className="divide-y divide-line text-sm">
             {catalog.presetMenus.filter((m) => m.categoryId === c.id).map((m) => (
-              <li key={m.id}><button className="w-full px-5 py-2.5 flex justify-between hover:bg-cream/40" onClick={() => onEdit({ kind: 'menu', value: m })}><span>{n(m.name)} <span className="text-soft">· {m.pricing === 'per_person' ? 'per person' : 'pack'}{m.courses.length ? ` · ${m.courses.length} courses` : ''}</span></span><span className="tabular-nums">{m.price.amount ? g(m.price) : 'by dish'}</span></button></li>
+              <li key={m.id}><button className="w-full px-5 py-2.5 flex justify-between hover:bg-voice-soft" onClick={() => onEdit({ kind: 'menu', value: m })}><span>{n(m.name)} <span className="text-soft">· {m.pricing === 'per_person' ? 'per person' : 'pack'}{m.courses.length ? ` · ${m.courses.length} courses` : ''}</span></span><span className="tabular-nums">{m.price.amount ? g(m.price) : 'by dish'}</span></button></li>
             ))}
             {catalog.fnbItems.filter((i) => i.categoryId === c.id).map((i) => (
-              <li key={i.id}><button className="w-full px-5 py-2.5 flex justify-between hover:bg-cream/40" onClick={() => onEdit({ kind: 'item', value: i })}><span>{n(i.name)}{i.serving && <span className="text-soft"> · {i.serving}</span>}</span><span className="tabular-nums">{g(i.price)}</span></button></li>
+              <li key={i.id}><button className="w-full px-5 py-2.5 flex justify-between hover:bg-voice-soft" onClick={() => onEdit({ kind: 'item', value: i })}><span>{n(i.name)}{i.serving && <span className="text-soft"> · {i.serving}</span>}</span><span className="tabular-nums">{g(i.price)}</span></button></li>
             ))}
           </ul>
         </section>
@@ -218,7 +218,7 @@ export function ServicesTab({ catalog, onEdit }: { catalog: Catalog; onEdit: (e:
             <ul className="divide-y divide-line text-sm">
               {items.map((x) => (
                 <li key={x.id}>
-                  <button className="w-full px-5 py-2.5 flex justify-between gap-4 hover:bg-cream/40" onClick={() => onEdit({ kind: 'extra', value: x })}>
+                  <button className="w-full px-5 py-2.5 flex justify-between gap-4 hover:bg-voice-soft" onClick={() => onEdit({ kind: 'extra', value: x })}>
                     <span className="text-left">{n(x.name)} <span className="text-soft">· {x.complimentaryInSpaceIds.length ? `free in ${x.complimentaryInSpaceIds.map((id) => n(catalog.spaces.find((s) => s.id === id)?.name ?? {})).join(', ')}` : x.spaceIds.length ? `${x.spaceIds.length} spaces` : 'all spaces'}</span></span>
                     <span className="tabular-nums">{g(x.price)}{x.unit !== 'event' ? ` / ${x.unit}` : ''}</span>
                   </button>
@@ -351,7 +351,7 @@ export function Editor({ catalog, kind, initial, onClose }: { catalog: Catalog; 
           <div>
             <Label>Pricing</Label>
             <div className="flex gap-2 mb-2">
-              {(['flat', 'hourly'] as const).map((m) => <button key={m} className={`chip !text-sm ${v.pricing.mode === m ? '!bg-ink !text-paper' : ''}`} onClick={() => set('pricing')(m === 'flat' ? { mode: 'flat', rent: v.pricing.rent ?? v.pricing.hourly } : { mode: 'hourly', hourly: v.pricing.hourly ?? v.pricing.rent, discountTiers: [] })}>{m === 'flat' ? 'Flat rent' : 'Per hour'}</button>)}
+              {(['flat', 'hourly'] as const).map((m) => <button key={m} className={`pill !text-[14px] !py-1 !px-3 ${v.pricing.mode === m ? 'pill-on' : ''}`} onClick={() => set('pricing')(m === 'flat' ? { mode: 'flat', rent: v.pricing.rent ?? v.pricing.hourly } : { mode: 'hourly', hourly: v.pricing.hourly ?? v.pricing.rent, discountTiers: [] })}>{m === 'flat' ? 'Flat rent' : 'Per hour'}</button>)}
             </div>
             {v.pricing.mode === 'flat' ? (
               <PriceField label="Rent" value={v.pricing.rent} onChange={(p) => set('pricing')({ ...v.pricing, rent: p })} vatRates={vats} />
@@ -546,8 +546,8 @@ export function Editor({ catalog, kind, initial, onClose }: { catalog: Catalog; 
           <div>
             <Label>Hall hire in this period</Label>
             <div className="flex gap-2 mb-2">
-              <button className={`chip !text-sm ${v.adjust.kind === 'percent' ? '!bg-ink !text-paper' : ''}`} onClick={() => set('adjust')({ kind: 'percent', value: 10 })}>Change by %</button>
-              <button className={`chip !text-sm ${v.adjust.kind === 'fixed' ? '!bg-ink !text-paper' : ''}`} onClick={() => set('adjust')({ kind: 'fixed', rent: { amount: 0, vatRate: catalog.tenant.vat.standard, includesVat: true } })}>Fixed price</button>
+              <button className={`pill !text-[14px] !py-1 !px-3 ${v.adjust.kind === 'percent' ? 'pill-on' : ''}`} onClick={() => set('adjust')({ kind: 'percent', value: 10 })}>Change by %</button>
+              <button className={`pill !text-[14px] !py-1 !px-3 ${v.adjust.kind === 'fixed' ? 'pill-on' : ''}`} onClick={() => set('adjust')({ kind: 'fixed', rent: { amount: 0, vatRate: catalog.tenant.vat.standard, includesVat: true } })}>Fixed price</button>
             </div>
             {v.adjust.kind === 'percent' ? (
               <label className="block"><Label hint="use a minus for a discount, e.g. -15">Percent</Label><input className="field !w-32 tabular-nums" inputMode="numeric" value={v.adjust.value} onChange={(e) => set('adjust')({ kind: 'percent', value: Number(e.target.value.replace(/[^\d.-]/g, '')) || 0 })} /></label>

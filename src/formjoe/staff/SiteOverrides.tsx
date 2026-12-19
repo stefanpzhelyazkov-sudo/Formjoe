@@ -98,8 +98,8 @@ export function SiteOverrides({ catalog, locationId }: { catalog: Catalog; locat
         {picked && (
           <>
             <div className="flex gap-2">
-              {picked.price && <button className={`chip !text-sm ${mode === 'price' ? '!bg-ink !text-paper' : ''}`} onClick={() => setMode('price')}>Different price here</button>}
-              <button className={`chip !text-sm ${mode === 'hidden' ? '!bg-ink !text-paper' : ''}`} onClick={() => setMode('hidden')}>Not sold here</button>
+              {picked.price && <button className={`pill !text-[14px] !py-1 !px-3 ${mode === 'price' ? 'pill-on' : ''}`} onClick={() => setMode('price')}>Different price here</button>}
+              <button className={`pill !text-[14px] !py-1 !px-3 ${mode === 'hidden' ? 'pill-on' : ''}`} onClick={() => setMode('hidden')}>Not sold here</button>
             </div>
             {mode === 'price' && picked.price && (
               <>

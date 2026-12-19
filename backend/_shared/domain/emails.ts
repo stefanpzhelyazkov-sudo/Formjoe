@@ -13,9 +13,9 @@ export interface Email {
 
 export const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]!)
 
-const INK = '#173a30'
-const SOFT = '#5b6a62'
-const LINE = '#e3d9c9'
+const INK = '#111111'
+const SOFT = '#4a4f5c'
+const LINE = '#d5d9e0'
 
 /** A long date in the reader's language, e.g. "12 March 2027" / "12 март 2027 г.". */
 export function longDate(iso: string | null | undefined, l: Locale): string {
@@ -26,18 +26,18 @@ export function longDate(iso: string | null | undefined, l: Locale): string {
 
 export function layout(o: { catalog: Catalog; locale: Locale; heading: string; body: string; cta?: { label: string; url: string }; footer?: string }): string {
   const t = o.catalog.tenant
-  const accent = /^#[0-9a-f]{3,8}$/i.test(t.branding?.accentColor ?? '') ? t.branding.accentColor! : INK
+  const accent = /^#[0-9a-f]{3,8}$/i.test(t.branding?.accentColor ?? '') ? t.branding.accentColor! : '#2f6bff'
   const logo = t.branding?.logoUrl ? `<img src="${esc(t.branding.logoUrl)}" alt="${esc(t.name)}" style="max-height:44px;max-width:180px">` : `<span style="font-size:20px">${esc(t.name)}</span>`
-  return `<!doctype html><html lang="${o.locale}"><body style="margin:0;background:#f6f1e7">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f6f1e7"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fffdf9;border:1px solid ${LINE};border-radius:12px;font-family:Georgia,'Times New Roman',serif;color:${INK}">
+  return `<!doctype html><html lang="${o.locale}"><body style="margin:0;background:#eef0f4">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef0f4"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid ${LINE};border-radius:12px;font-family:'Playfair Display',Georgia,'Times New Roman',serif;color:${INK}">
 <tr><td style="padding:24px 28px;border-bottom:1px solid ${LINE}">${logo}</td></tr>
 <tr><td style="padding:28px;font-size:16px;line-height:1.55">
 <h1 style="font-weight:normal;font-size:24px;margin:0 0 16px">${o.heading}</h1>
 ${o.body}
-${o.cta ? `<p style="margin:24px 0 8px"><a href="${esc(o.cta.url)}" style="display:inline-block;background:${accent};color:#fffdf9;padding:12px 20px;border-radius:999px;text-decoration:none;font-family:Arial,sans-serif;font-size:15px">${o.cta.label}</a></p>` : ''}
+${o.cta ? `<p style="margin:24px 0 8px"><a href="${esc(o.cta.url)}" style="display:inline-block;background:${accent};color:#ffffff;padding:12px 20px;border-radius:10px;text-decoration:none;font-family:Manrope,Arial,sans-serif;font-size:15px">${o.cta.label}</a></p>` : ''}
 </td></tr>
-<tr><td style="padding:16px 28px;border-top:1px solid ${LINE};font-family:Arial,sans-serif;font-size:12px;color:${SOFT}">${o.footer ?? esc([t.name, t.legal?.address].filter(Boolean).join(' · '))}</td></tr>
+<tr><td style="padding:16px 28px;border-top:1px solid ${LINE};font-family:Manrope,Arial,sans-serif;font-size:12px;color:${SOFT}">${o.footer ?? esc([t.name, t.legal?.address].filter(Boolean).join(' · '))}</td></tr>
 </table></td></tr></table></body></html>`
 }
 
