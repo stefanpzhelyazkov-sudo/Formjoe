@@ -409,15 +409,9 @@ function Submitted({ slug, token }: { slug: string; token: string }) {
 
 /** The standard greeting in both languages (must match concierge STEP_COPY.brief). */
 function greetings(venue: string, first?: string): Record<Locale, string> {
-  return first
-    ? {
-        en: `Hello ${first}. Tell me about the event in your own words: what kind of event, how many people, food and drinks, anything that matters to you.`,
-        bg: `Здравейте, ${first}. Разкажете ми за събитието със свои думи: какво събитие, колко души, храна и напитки, всичко важно за вас.`,
-      }
-    : {
-        en: `Welcome to ${venue}. I'm the events assistant. What would you like to organise?`,
-        bg: `Добре дошли в ${venue}. Аз съм асистентът за събития. Какво бихте искали да организирате?`,
-      }
+  const named = { en: `Hello ${first}. Tell me about the event in your own words: what kind of event, how many people, food and drinks, anything that matters to you.`, bg: `Здравейте, ${first}. Разкажете ми за събитието със свои думи: какво събитие, колко души, храна и напитки, всичко важно за вас.` }
+  const welcome = { en: `Welcome to ${venue}. I'm the events assistant. What would you like to organise?`, bg: `Добре дошли в ${venue}. Аз съм асистентът за събития. Какво бихте искали да организирате?` }
+  return first ? named : welcome
 }
 
 function sameGreeting(msgs: Msg[], venue: string, first: string | undefined, locale: Locale): Msg[] {
