@@ -62,7 +62,7 @@ export function FeesTab({ catalog, reload }: { catalog: Catalog; reload: () => P
           ))}
           {!fees.length && <li className="px-5 py-8 text-center text-soft">No fees. Your offers have no extra charges.</li>}
         </ul>
-        <button className="w-full text-left px-5 py-3 border-t border-line text-accent" onClick={() => setEdit(blank())}>+ Add a fee</button>
+        <button className="w-full text-left px-5 py-3 border-t border-line text-accent-deep" onClick={() => setEdit(blank())}>+ Add a fee</button>
       </div>
       {edit && <FeeEditor catalog={catalog} initial={edit} onClose={async (saved) => { setEdit(null); if (saved) await reload() }} />}
     </div>

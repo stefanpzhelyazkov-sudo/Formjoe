@@ -12,12 +12,12 @@ import { Timeline } from './Timeline'
 type Row = Record<string, any>
 
 export const STAGE_STYLE: Record<Stage, string> = {
-  lead: 'bg-cream text-soft',
-  offer_sent: 'bg-accent-soft text-accent',
-  changes: 'bg-warn-soft text-warn',
-  accepted: 'bg-ok-soft text-ok',
-  won: 'bg-ok-soft text-ok',
-  lost: 'bg-bad-soft text-bad',
+  lead: 'chip-option',
+  offer_sent: 'chip-pending',
+  changes: 'chip-selected',
+  accepted: 'chip-pay',
+  won: 'chip-ok',
+  lost: 'chip-off',
 }
 
 const latestOf = (offers?: Row[]) => [...(offers ?? [])].sort((a, b) => b.version - a.version)[0]

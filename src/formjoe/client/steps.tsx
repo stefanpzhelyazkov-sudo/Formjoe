@@ -87,13 +87,13 @@ export function BriefCard({ catalog, flow, onSend, busy }: { catalog: Catalog; f
   const { t, l, locale } = useT()
   const [text, setText] = useState('')
   const [guided, setGuided] = useState(false)
-  const accent = catalog.tenant.branding.accentColor || '#173a30'
+  const accent = catalog.tenant.branding.accentColor || '#2f6bff'
   void flow
   return (
     <div className="fade-in space-y-4">
       {!guided ? (
         <>
-          <div className="card p-5 sm:p-6 shadow-[0_1px_0_rgba(44,31,46,0.04)]">
+          <div className="panel p-5 sm:p-6 focus-within:border-accent focus-within:ring-[3px] focus-within:ring-accent-soft transition">
             <textarea
               className="w-full min-h-36 resize-none bg-transparent outline-none text-[19px] leading-relaxed placeholder:text-soft/80"
               placeholder={t('briefPlaceholder')}
@@ -106,7 +106,7 @@ export function BriefCard({ catalog, flow, onSend, busy }: { catalog: Catalog; f
               autoFocus={typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches}
             />
             <div className="flex justify-end mt-2">
-              <button className="btn btn-primary !px-7 !py-3.5 text-[17px]" style={{ background: accent }} disabled={busy || text.trim().length < 3} onClick={() => onSend(text)}>
+              <button className="btn btn-primary !px-7 !min-h-[48px]" style={{ background: accent }} disabled={busy || text.trim().length < 3} onClick={() => onSend(text)}>
                 {busy ? t('thinking') : <>{t('startPlanning')} <span aria-hidden>→</span></>}
               </button>
             </div>
@@ -116,14 +116,14 @@ export function BriefCard({ catalog, flow, onSend, busy }: { catalog: Catalog; f
               {catalog.eventTypes.slice(0, 5).map((e) => {
                 const name = l(e.name)
                 return (
-                  <button key={e.id} className="rounded-full border border-line bg-white/70 px-4 py-2 text-[15px] text-ink hover:border-accent hover:text-accent transition" onClick={() => setText(t('quickStart').replace('{type}', locale === 'bg' ? name : name.toLowerCase()))}>
+                  <button key={e.id} className="pill" onClick={() => setText(t('quickStart').replace('{type}', locale === 'bg' ? name : name.toLowerCase()))}>
                     {name}
                   </button>
                 )
               })}
             </div>
           )}
-          <button className="block mx-auto text-[17px] underline underline-offset-[6px] decoration-[1.5px] decoration-accent text-ink hover:text-accent" onClick={() => setGuided(true)}>
+          <button className="block mx-auto text-[17px] underline underline-offset-[6px] decoration-[1.5px] decoration-ink text-ink hover:text-accent-deep" onClick={() => setGuided(true)}>
             {t('askMe')}
           </button>
         </>
@@ -139,12 +139,12 @@ export function BriefHero({ catalog }: { catalog: Catalog }) {
   const { t } = useT()
   return (
     <div className="text-center pt-8 pb-3 fade-in">
-      <h1 className="font-display text-[50px] sm:text-[78px] text-ink">
+      <h1 className="font-display text-[46px] leading-[50px] sm:text-[72px] sm:leading-[74px] text-ink tracking-[-0.02em]">
         {t('heroLine1')}
         <br />
-        {t('heroAt')} <span className="swash">{catalog.tenant.name}</span>
+        <span className="italic">{t('heroAt')} <span className="swash not-italic">{catalog.tenant.name}</span></span>
       </h1>
-      <p className="mt-6 text-[19px] sm:text-[21px] text-soft max-w-xl mx-auto">{t('heroSub')}</p>
+      <p className="mt-6 text-[18px] leading-7 text-soft max-w-xl mx-auto">{t('heroSub')}</p>
     </div>
   )
 }
@@ -171,13 +171,13 @@ function GuidedBrief({ catalog, busy, onBack, onDone, accent, l, locale }: { cat
     if (extra.trim()) out += ` ${extra.trim()}`
     return out
   }
-  const chip = (on: boolean) => `chip !text-sm ${on ? '!text-paper' : ''}`
+  const chip = (on: boolean) => `pill ${on ? 'pill-on' : ''}`
   return (
-    <div className="card p-5 space-y-5">
+    <div className="panel p-5 sm:p-6 space-y-5">
       <div>
         <div className="text-sm font-medium mb-2">{t('qWhat')}</div>
         <div className="flex flex-wrap gap-2">
-          {types.map((x) => <button key={x} className={chip(type === x)} style={type === x ? { background: accent } : undefined} onClick={() => setType(type === x ? null : x)}>{x}</button>)}
+          {types.map((x) => <button key={x} className={chip(type === x)} aria-pressed={type === x} onClick={() => setType(type === x ? null : x)}>{x}</button>)}
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3">
@@ -188,7 +188,7 @@ function GuidedBrief({ catalog, busy, onBack, onDone, accent, l, locale }: { cat
         <div>
           <div className="text-sm font-medium mb-2">{t('qFood')}</div>
           <div className="flex flex-wrap gap-2">
-            {foods.map((x) => { const on = food.includes(x); return <button key={x} className={chip(on)} style={on ? { background: accent } : undefined} onClick={() => setFood(on ? food.filter((y) => y !== x) : [...food, x])}>{x}</button> })}
+            {foods.map((x) => { const on = food.includes(x); return <button key={x} className={chip(on)} aria-pressed={on} onClick={() => setFood(on ? food.filter((y) => y !== x) : [...food, x])}>{x}</button> })}
           </div>
         </div>
       )}
@@ -206,9 +206,9 @@ function GuidedBrief({ catalog, busy, onBack, onDone, accent, l, locale }: { cat
 function Photos({ images, alt }: { images: string[]; alt: string }) {
   const [i, setI] = useState(0)
   const pics = images.length ? images.slice(0, 4) : []
-  if (!pics.length) return <div className="aspect-[4/3] bg-cream rounded-t-[17px]" />
+  if (!pics.length) return <div className="aspect-[4/3] bg-cream rounded-t-[13px]" />
   return (
-    <div className="relative aspect-[4/3] overflow-hidden rounded-t-[17px] bg-cream group">
+    <div className="relative aspect-[4/3] overflow-hidden rounded-t-[13px] bg-cream group">
       <img src={pics[i]} alt={alt} className="h-full w-full object-cover transition-opacity duration-300" loading="lazy" onError={(e) => (e.currentTarget.style.visibility = 'hidden')} />
       {pics.length > 1 && (
         <div className="absolute bottom-2 inset-x-0 flex justify-center gap-1.5">
@@ -238,18 +238,15 @@ export function SpaceCarousel({ catalog, flow, act, busy, why }: StepProps & { w
         const setupName = l(catalog.setupStyles.find((s) => s.id === c.setupStyleId)?.name)
         const chosen = flow.selection.spaceId === sp.id
         return (
-          <article key={sp.id} className={`card shrink-0 w-[82%] sm:w-[300px] flex flex-col ${chosen ? 'ring-2 ring-ink' : ''}`}>
+          <article key={sp.id} className={`card shrink-0 w-[82%] sm:w-[300px] flex flex-col overflow-hidden ${chosen ? 'outline outline-[3px] outline-accent outline-offset-0' : ''}`}>
             <Photos images={sp.images} alt={l(sp.name)} />
+            <div className={`px-4 py-2.5 text-[15px] ${chosen ? 'bg-blush' : 'border-b border-line'}`}>
+              <b className="font-bold">{l(sp.name)}</b> · {t('upTo')} {c.capacity}
+              {!c.fits && <span className="chip !bg-warn-soft !text-warn ml-2">{t('notAvailable')}</span>}
+            </div>
             <div className="p-4 flex flex-col gap-2 flex-1">
-              <div className="flex items-baseline justify-between gap-2">
-                <h3 className="font-display text-xl leading-tight">{l(sp.name)}</h3>
-                {!c.fits && <span className="chip !bg-warn-soft !text-warn">{t('notAvailable')}</span>}
-              </div>
-              <p className="text-sm text-soft">
-                {setupName && `${setupName} · `}
-                {t('upTo')} {c.capacity}
-              </p>
-              {why?.[sp.id] && <p className="text-[15px] font-display italic text-ink/90 leading-snug">“{why[sp.id]}”</p>}
+              {setupName && <p className="text-[13px] text-soft">{setupName}</p>}
+              {why?.[sp.id] && <p className="text-[17px] font-display italic text-ink leading-snug">“{why[sp.id]}”</p>}
               {sp.features?.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
                   {sp.features.slice(0, 4).map((f, i) => <span key={i} className="chip !text-xs">{l(f)}</span>)}
@@ -263,10 +260,10 @@ export function SpaceCarousel({ catalog, flow, act, busy, why }: StepProps & { w
                   <li key={`p${i}`} className="flex gap-2 text-warn"><span>!</span>{l(r)}</li>
                 ))}
               </ul>
-              {sp.floorPlanUrl && <a className="text-sm text-accent underline self-start" href={sp.floorPlanUrl} target="_blank" rel="noreferrer">{t('floorPlan')}</a>}
+              {sp.floorPlanUrl && <a className="text-sm text-accent-deep underline self-start" href={sp.floorPlanUrl} target="_blank" rel="noreferrer">{t('floorPlan')}</a>}
               <div className="mt-auto pt-3 flex items-center justify-between">
-                <span className="text-sm text-soft">{t('from_')} <span className="text-ink font-medium">{money(c.estimateGross, catalog.tenant.currency, locale)}</span></span>
-                <button className="btn btn-primary !py-2" disabled={busy} onClick={() => act({ type: 'choose_space', spaceId: sp.id })}>
+                <span className="text-[13px] text-soft whitespace-nowrap">{t('from_')} <span className="text-ink font-bold tabular-nums">{money(c.estimateGross, catalog.tenant.currency, locale)}</span></span>
+                <button className={`btn ${chosen ? 'bg-blush' : 'btn-ghost'} !min-h-[40px] !py-1.5`} aria-pressed={chosen} disabled={busy} onClick={() => act({ type: 'choose_space', spaceId: sp.id })}>
                   {chosen ? t('chosen') : t('choose')}
                 </button>
               </div>
@@ -296,11 +293,11 @@ export function SetupPicker({ catalog, flow, act, busy }: StepProps) {
               key={x.setupStyleId}
               disabled={busy}
               onClick={() => act({ type: 'choose_setup', setupStyleId: x.setupStyleId })}
-              className={`card overflow-hidden text-left transition ${on ? 'ring-2 ring-ink' : 'hover:border-sand'} ${tooSmall ? 'opacity-60' : ''}`}
+              className={`card overflow-hidden text-left transition ${on ? 'outline outline-[3px] outline-accent' : 'hover:border-ink'} ${tooSmall ? 'opacity-60' : ''}`}
             >
               {x.imageUrl ? <img src={x.imageUrl} alt="" className="aspect-[4/3] w-full object-cover bg-cream" loading="lazy" onError={(e) => (e.currentTarget.style.visibility = 'hidden')} /> : <div className="aspect-[4/3] bg-cream" />}
-              <div className="p-3">
-                <div className="font-medium">{l(st?.name)}</div>
+              <div className={`p-3 ${on ? 'bg-blush' : ''}`}>
+                <div className="font-bold">{l(st?.name)}</div>
                 <div className={`text-sm ${tooSmall ? 'text-bad' : 'text-soft'}`}>{t('upTo')} {x.capacity}</div>
               </div>
             </button>
@@ -351,7 +348,7 @@ function MenuCard({ menu, cat, flow, act, catalog }: { menu: PresetMenu; cat: Fn
     : gross(menu.price)
   const update = (q: number, d = dishes) => act({ type: 'set_menu', menuId: menu.id, qty: q, dishIds: byDish ? Object.values(d) : undefined })
   return (
-    <div className={`rounded-2xl border p-4 ${qty ? 'border-ink bg-white' : 'border-line bg-white/60'}`}>
+    <div className={`rounded-[14px] border bg-white p-4 ${qty ? 'border-line outline outline-[3px] outline-accent' : 'border-line'}`}>
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="font-medium">{l(menu.name)} {menu.promoLabel && <span className="chip ml-1">{l(menu.promoLabel)}</span>}</div>
@@ -371,7 +368,7 @@ function MenuCard({ menu, cat, flow, act, catalog }: { menu: PresetMenu; cat: Fn
       </div>
       {byDish && (
         <div className="mt-3 space-y-3">
-          <div className="text-xs uppercase tracking-wide text-mute">{t('dishPick')}</div>
+          <div className="eyebrow text-soft">{t('dishPick')}</div>
           {menu.courses.map((c) => (
             <div key={c.id}>
               <div className="text-sm font-medium mb-1">{l(c.name)}</div>
@@ -386,7 +383,7 @@ function MenuCard({ menu, cat, flow, act, catalog }: { menu: PresetMenu; cat: Fn
                         setDishes(next)
                         if (qty) update(qty, next)
                       }}
-                      className={`text-left text-sm rounded-xl border px-3 py-2 max-w-full ${on ? 'border-ink bg-cream' : 'border-line hover:bg-cream/60'}`}
+                      className={`text-left text-sm rounded-[10px] border-2 px-3 py-2 max-w-full ${on ? 'border-ink bg-blush' : 'border-line hover:border-ink'}`}
                     >
                       {l(d.name)}
                       {d.dietary.length > 0 && <span className="ml-1 text-ok text-xs">{d.dietary.join(' · ')}</span>}
@@ -445,13 +442,13 @@ export function FnbPicker({ catalog, flow, act, busy }: StepProps) {
                 </span>
               </span>
               <span className="flex items-center gap-2">
-                {n > 0 && <span className="chip !bg-ink !text-paper">{n}</span>}
+                {n > 0 && <span className="chip chip-selected">{n}</span>}
                 <span className={`transition ${open.has(cat.id) ? 'rotate-180' : ''}`}>⌄</span>
               </span>
             </button>
             {open.has(cat.id) && (
               <div className="px-5 pb-5 space-y-3">
-                {cat.note && l(cat.note) && <p className="text-sm text-soft bg-cream rounded-xl p-3">{l(cat.note)}</p>}
+                {cat.note && l(cat.note) && <p className="text-sm text-soft bg-paper rounded-[10px] p-3">{l(cat.note)}</p>}
                 {menus.map((m) => <MenuCard key={m.id} menu={m} cat={cat} flow={flow} act={act} catalog={catalog} />)}
                 {items.length > 0 && (
                   <ul className="divide-y divide-line">
@@ -460,7 +457,7 @@ export function FnbPicker({ catalog, flow, act, busy }: StepProps) {
                       const below = q > 0 && cat.minQtyPerItem && q < cat.minQtyPerItem
                       return (
                         <li key={it.id} className="py-3 flex items-center gap-3">
-                          {it.imageUrl && <img src={it.imageUrl} alt="" className="h-12 w-12 rounded-xl object-cover" loading="lazy" />}
+                          {it.imageUrl && <img src={it.imageUrl} alt="" className="h-12 w-12 rounded-[10px] object-cover" loading="lazy" />}
                           <div className="flex-1 min-w-0">
                             <div className="text-[15px]">{l(it.name)}{it.serving && <span className="text-soft"> · {it.serving}</span>}</div>
                             <div className="text-sm text-soft tabular-nums">
@@ -508,14 +505,14 @@ export function Recommendations({ catalog, flow, act, busy, only }: StepProps & 
     .filter((r) => r.items.length)
   if (!recs.length) return null
   return (
-    <section className="card p-5 space-y-3 border-accent/30">
+    <section className="card p-5 space-y-3">
       <div className="font-display text-lg">{t('recommended')}</div>
       {recs.map(({ rule, items }) => (
         <div key={rule.id}>
           {l(rule.statement) && <p className="text-sm text-soft mb-2">{l(rule.statement)}</p>}
           <div className="flex flex-wrap gap-2">
             {items.map((it) => (
-              <button key={it.key} className="chip !text-sm hover:!bg-ink hover:!text-paper" disabled={busy} onClick={it.add}>+ {it.name} · {it.price}</button>
+              <button key={it.key} className="pill !text-[14px]" disabled={busy} onClick={it.add}>+ {it.name} · {it.price}</button>
             ))}
           </div>
         </div>
@@ -541,7 +538,7 @@ function PackagePicker({ catalog, flow, act, busy, packages }: StepProps & { pac
       {packages.map((p) => {
         const on = chosen === p.id
         return (
-          <div key={p.id} className={`rounded-2xl border p-4 ${on ? 'border-ink bg-white' : 'border-line bg-white/60'}`}>
+          <div key={p.id} className={`rounded-[14px] border border-line bg-white p-4 ${on ? 'outline outline-[3px] outline-accent' : ''}`}>
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="font-medium">{l(p.name)}</div>
@@ -561,7 +558,7 @@ function PackagePicker({ catalog, flow, act, busy, packages }: StepProps & { pac
               {on ? (
                 <button className="btn btn-ghost !py-1.5" disabled={busy} onClick={() => act({ type: 'set_package', packageId: null })}>{t('removePackage')}</button>
               ) : (
-                <button className="btn btn-primary !py-1.5" disabled={busy} onClick={() => act({ type: 'set_package', packageId: p.id })}>{t('choosePackage')}</button>
+                <button className="btn btn-ghost !py-1.5" disabled={busy} onClick={() => act({ type: 'set_package', packageId: p.id })}>{t('choosePackage')}</button>
               )}
             </div>
           </div>
@@ -593,7 +590,7 @@ export function ExtrasPicker({ catalog, flow, act, busy }: StepProps) {
     const price = sel?.optionId ? x.options.find((o) => o.id === sel.optionId)?.price ?? x.price : x.options[0]?.price ?? x.price
     return (
       <li key={x.id} className="px-5 py-4 flex items-center gap-3">
-        {x.imageUrl && <img src={x.imageUrl} alt="" className="h-12 w-12 rounded-xl object-cover" loading="lazy" />}
+        {x.imageUrl && <img src={x.imageUrl} alt="" className="h-12 w-12 rounded-[10px] object-cover" loading="lazy" />}
         <div className="flex-1">
           <div className="text-[15px]">{l(x.name)}</div>
           {x.description && l(x.description) && <div className="text-sm text-soft">{l(x.description)}</div>}
@@ -602,7 +599,7 @@ export function ExtrasPicker({ catalog, flow, act, busy }: StepProps) {
           {x.options.length > 1 && (
             <div className="flex flex-wrap gap-2 mt-2">
               {x.options.map((o) => (
-                <button key={o.id} onClick={() => act({ type: 'set_extra', extraId: x.id, qty: sel?.qty || 1, optionId: o.id })} className={`text-sm rounded-full border px-3 py-1 ${sel?.optionId === o.id ? 'border-ink bg-cream' : 'border-line'}`}>
+                <button key={o.id} onClick={() => act({ type: 'set_extra', extraId: x.id, qty: sel?.qty || 1, optionId: o.id })} className={`pill !text-[14px] !py-1 !px-3 ${sel?.optionId === o.id ? 'pill-on' : ''}`} aria-pressed={sel?.optionId === o.id}>
                   {l(o.name)} · {money(gross(o.price), catalog.tenant.currency, locale)}
                 </button>
               ))}
@@ -612,7 +609,7 @@ export function ExtrasPicker({ catalog, flow, act, busy }: StepProps) {
         {x.maxQty > 1 ? (
           <Qty value={sel?.qty ?? 0} onChange={(n) => act({ type: 'set_extra', extraId: x.id, qty: Math.min(n, x.maxQty), optionId: sel?.optionId })} />
         ) : (
-          <button className={`btn !py-1.5 ${sel ? 'btn-primary' : 'btn-ghost'}`} onClick={() => act({ type: 'set_extra', extraId: x.id, qty: sel ? 0 : 1 })}>
+          <button className={`btn !min-h-[40px] !py-1.5 ${sel ? 'bg-blush' : 'btn-ghost'}`} aria-pressed={!!sel} onClick={() => act({ type: 'set_extra', extraId: x.id, qty: sel ? 0 : 1 })}>
             {sel ? '✓' : t('add')}
           </button>
         )}
@@ -733,7 +730,7 @@ export function ReviewCard({ issues, onSubmit, busy, preview, catalog }: { issue
       )}
       <textarea className="field min-h-24" placeholder={t('noteForTeam')} value={note} onChange={(e) => setNote(e.target.value)} />
       {!showInv ? (
-        <button className="text-sm text-accent" onClick={() => setShowInv(true)}>+ {t('needInvoice')}</button>
+        <button className="text-sm text-accent-deep" onClick={() => setShowInv(true)}>+ {t('needInvoice')}</button>
       ) : (
         <div className="grid grid-cols-2 gap-2">
           {invField('legalName', t('legalName'), true)}

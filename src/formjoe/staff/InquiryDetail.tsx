@@ -78,7 +78,7 @@ export function InquiryDetail() {
         </div>
         <div className="text-right space-y-1">
           <span className={`chip !text-sm ${STATUS_STYLE[inq.status]}`}>{STAGE_LABEL[stageOf(inq as never, offer as never, new Date().toISOString())]}</span>
-          {inq.contact_id && <div><Link to={`/app/clients/${inq.contact_id}`} className="text-sm text-accent hover:underline">Client page →</Link></div>}
+          {inq.contact_id && <div><Link to={`/app/clients/${inq.contact_id}`} className="text-sm text-accent-deep hover:underline">Client page →</Link></div>}
         </div>
       </div>
       {inq.source === 'link' && (() => {
@@ -145,7 +145,7 @@ export function InquiryDetail() {
                       <span className="font-medium">v{o.version}</span>
                       <span className="tabular-nums">{money(o.totals.gross)}</span>
                       <span className="text-soft">{fmtDate(o.created_at)}</span>
-                      <span className={`chip ${st === 'accepted' ? 'bg-ok-soft text-ok' : st === 'changes_requested' ? 'bg-warn-soft text-warn' : st === 'expired' || st === 'superseded' ? 'bg-cream text-mute' : 'bg-accent-soft text-accent'}`}>{st.replace('_', ' ')}</span>
+                      <span className={`chip ${st === 'accepted' ? 'chip-pay' : st === 'changes_requested' ? 'chip-selected' : st === 'expired' || st === 'superseded' ? 'chip-off' : 'chip-pending'}`}>{st.replace('_', ' ')}</span>
                       {o.expires_at && ['sent', 'viewed'].includes(st) && <span className="text-soft">valid until {fmtDate(o.expires_at)}</span>}
                       {o.client_response?.note && <div className="basis-full text-soft italic">“{o.client_response.note}”{o.client_response.name ? ` (${o.client_response.name})` : ''}</div>}
                     </li>

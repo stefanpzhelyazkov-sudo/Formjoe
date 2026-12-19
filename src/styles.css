@@ -43,27 +43,52 @@
 @layer base {
 html, body, #root { height: 100%; }
 body { background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
-.font-display { font-family: var(--font-display); letter-spacing: -0.01em; font-weight: 600; }
+.font-display { font-family: var(--font-display); letter-spacing: -0.01em; font-weight: 600; font-variant-numeric: lining-nums; }
 h1.font-display { line-height: 1.02; font-weight: 600; }
 input, select, textarea, button { font: inherit; color: inherit; }
 }
 
 @layer components {
+/* Fields: white, 1px line; focus = azure border with the azure tint ring. */
 .field { width: 100%; border: 1px solid var(--color-line); background: white; border-radius: 10px; padding: 10px 12px; outline: none; transition: border-color .15s, box-shadow .15s; }
 .field:focus { border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-accent-soft); }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; padding: 11px 22px; font-weight: 500; transition: background .15s, transform .05s, opacity .15s; cursor: pointer; }
+/* Buttons carry the signature 2px jet outline. One azure (primary) action per screen. */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border-radius: 10px; border: 2px solid var(--color-ink); padding: 9px 20px; font-weight: 700; font-size: 15px; line-height: 20px; transition: background .15s, transform .05s, opacity .15s; cursor: pointer; }
 .btn:active { transform: scale(.98); }
-.btn-primary { background: var(--color-ink); color: var(--color-paper); }
-.btn-primary:hover { background: #24503f; }
-.btn-ghost { border: 1px solid var(--color-line); background: white; }
-.btn-ghost:hover { background: var(--color-cream); }
+.btn-primary { background: var(--color-accent); color: white; }
+.btn-primary:hover { background: var(--color-accent-deep); }
+.btn-ghost { background: white; color: var(--color-ink); }
+.btn-ghost:hover { background: var(--color-paper); }
 .btn[disabled] { opacity: .45; cursor: default; }
-.btn-primary[disabled] { opacity: .88; }
-.card { background: white; border: 1px solid var(--color-line); border-radius: 20px; }
-/* The venue name in the headline, underlined with a hand-drawn terracotta stroke. */
-.swash { position: relative; white-space: nowrap; }
-.swash::after { content: ""; position: absolute; left: -2%; right: -2%; bottom: -0.12em; height: 0.32em; background: no-repeat center / 100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 20' preserveAspectRatio='none'%3E%3Cpath d='M3 14 C 40 4, 90 3, 130 8 S 185 14, 197 6' fill='none' stroke='%23c4573a' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.btn-primary[disabled] { opacity: .6; }
+.card { background: white; border: 1px solid var(--color-line); border-radius: 14px; }
+.panel { background: white; border: 1px solid var(--color-line); border-radius: 20px; }
+/* The printed offer floating on screen: the only shadow in the system. */
+.paper { background: white; border-radius: 6px; box-shadow: 0 18px 40px rgba(17, 17, 17, .10); }
+.eyebrow { font-size: 12.5px; line-height: 16px; letter-spacing: .14em; text-transform: uppercase; font-weight: 700; }
+/* The venue name in the headline sits on a blush highlight. */
+.swash { background: linear-gradient(to bottom, transparent 22%, var(--color-blush) 22%, var(--color-blush) 94%, transparent 94%); padding: 0 .12em; border-radius: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+/* Neutral tag. */
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; background: var(--color-cream); color: var(--color-soft); }
+/* Status chips: pill, 2px jet border, jet text. */
+.chip-option, .chip-selected, .chip-pending, .chip-pay, .chip-ok, .chip-off { border: 2px solid var(--color-ink); color: var(--color-ink); font-size: 12.5px; font-weight: 700; padding: 2px 10px; line-height: 18px; }
+.chip-option { background: white; }
+.chip-selected { background: var(--color-blush); }
+.chip-pending { background: var(--color-paper); border-style: dashed; }
+.chip-pay { background: white; border-color: var(--color-accent); }
+.chip-ok { background: var(--color-volt); }
+.chip-off { background: transparent; border-color: transparent; color: var(--color-soft); text-decoration: line-through; }
+/* Choice pills (pickers, quick replies, filters): white with the jet outline; chosen = blush. */
+.pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; border: 2px solid var(--color-ink); background: white; color: var(--color-ink); padding: 7px 16px; font-size: 15px; font-weight: 600; transition: background .15s; cursor: pointer; }
+.pill:hover { background: var(--color-paper); }
+.pill-on, .pill-on:hover { background: var(--color-blush); }
+/* Filter tabs: active = jet fill with mist text; others white with a 1px line border. */
+.tab { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; border: 1px solid var(--color-line); background: white; color: var(--color-ink); padding: 6px 14px; font-size: 14px; font-weight: 600; }
+.tab-on { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-paper); }
+/* Tables: white, 1px line border, radius 14; header row on #f7f8fa. */
+.table { width: 100%; font-size: 14.5px; }
+.table thead th { background: var(--color-voice-soft); color: var(--color-soft); font-size: 12.5px; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; text-align: left; padding: 12px 16px; }
+.table tbody td { padding: 14px 16px; border-top: 1px solid #e3e6ec; }
 .fade-in { animation: fadeIn .35s ease both; }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .scroll-x { scroll-snap-type: x mandatory; scrollbar-width: none; }

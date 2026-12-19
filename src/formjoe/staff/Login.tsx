@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Wordmark } from '../ui/brand'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { signInWithGoogle } from '../lib/oauth'
 import { supabase } from '../lib/supabase'
@@ -78,9 +79,10 @@ export function Login() {
   return (
     <div className="min-h-screen grid lg:grid-cols-2">
       <aside className="hidden lg:flex flex-col justify-between bg-ink text-paper p-12">
-        <div className="font-display text-3xl">FormJoe</div>
+        <Wordmark size={34} />
         <div className="space-y-5 max-w-md">
-          <p className="font-display text-4xl leading-tight">Your clients describe the event. FormJoe builds the offer.</p>
+          <p className="font-display italic text-5xl leading-[1.05]">Tell Joe. Get the offer.</p>
+          <p className="text-[18px] leading-7 text-paper/85">Your clients describe the event. FormJoe builds the offer.</p>
           <ul className="space-y-2 text-paper/80">
             <li>• A conversational booking flow on your own link or website</li>
             <li>• Instant, exact prices from your real catalog</li>
@@ -91,7 +93,7 @@ export function Login() {
       </aside>
       <main className="grid place-items-center p-6">
         <form onSubmit={submit} className="w-full max-w-md space-y-4">
-          <div className="lg:hidden font-display text-3xl mb-2">FormJoe</div>
+          <div className="lg:hidden mb-2"><Wordmark size={30} /></div>
           <div>
             <h1 className="font-display text-3xl">{mode === 'signup' ? 'Create your account' : mode === 'forgot' ? 'Reset your password' : 'Welcome back'}</h1>
             <p className="text-soft mt-1">

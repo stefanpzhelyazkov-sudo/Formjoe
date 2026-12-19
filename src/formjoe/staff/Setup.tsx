@@ -165,7 +165,7 @@ export function Setup() {
           {progress?.canGoLive && tenant && (
             <div className="card p-5 text-sm">
               <div className="font-medium">Your public link is live</div>
-              <a className="text-accent break-all" href={`/${tenant.slug}`} target="_blank" rel="noreferrer">{location.host}/{tenant.slug}</a>
+              <a className="text-accent-deep break-all" href={`/${tenant.slug}`} target="_blank" rel="noreferrer">{location.host}/{tenant.slug}</a>
             </div>
           )}
         </aside>
@@ -197,7 +197,7 @@ export function Review({ m, keep, setKeep, onDecide, busy }: { m: Msg; keep?: Se
               {status === 'proposed' && !e && (
                 <input type="checkbox" checked={keep?.has(i) ?? true} onChange={(ev) => { const s = new Set(keep); if (ev.target.checked) s.add(i); else s.delete(i); setKeep(s) }} />
               )}
-              <span className={`chip !text-[11px] ${a?.kind === 'delete' ? '!bg-bad-soft !text-bad' : a?.kind === 'update' ? '!bg-accent-soft !text-accent' : '!bg-ok-soft !text-ok'}`}>{e ? 'skip' : a?.kind ?? op.op}</span>
+              <span className={`chip !text-[11px] ${a?.kind === 'delete' ? '!bg-bad-soft !text-bad' : a?.kind === 'update' ? '!bg-accent-soft !text-accent-deep' : '!bg-ok-soft !text-ok'}`}>{e ? 'skip' : a?.kind ?? op.op}</span>
               <span className="flex-1">{a?.label ?? (value?.name as { en?: string })?.en ?? ('id' in op ? op.id : '')}<span className="text-soft"> · {a?.entity.replace('_', ' ')}</span>{e && <span className="text-bad"> — {e.message}</span>}</span>
               <span className="tabular-nums text-soft">{priceText}</span>
             </li>

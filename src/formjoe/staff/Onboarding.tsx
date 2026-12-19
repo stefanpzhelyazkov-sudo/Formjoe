@@ -594,7 +594,7 @@ function BrandingStep({ row, siteImages, onSaved, onBack }: { row: Row; siteImag
           )}
           <div>
             <Label>Accent colour</Label>
-            <div className="flex items-center gap-3"><input type="color" value={b.accentColor ?? '#173a30'} onChange={(e) => setB({ ...b, accentColor: e.target.value })} className="h-10 w-14 rounded-lg border border-line" /><span className="text-sm text-soft">{b.accentColor ?? 'Default'}</span></div>
+            <div className="flex items-center gap-3"><input type="color" value={b.accentColor ?? '#2f6bff'} onChange={(e) => setB({ ...b, accentColor: e.target.value })} className="h-10 w-14 rounded-lg border border-line" /><span className="text-sm text-soft">{b.accentColor ?? 'Default'}</span></div>
           </div>
         </div>
         <div className="card overflow-hidden" aria-label="Preview">
@@ -822,7 +822,7 @@ function RulesStep({ catalog, reload, onNext, onBack }: { catalog: Catalog; relo
         </div>
         {files.length > 0 && <div className="flex flex-wrap gap-2 mt-3 text-sm">{files.map((f, i) => <span key={i} className="chip">{f.name ?? f.kind}<button className="ml-1 text-mute" onClick={() => setFiles(files.filter((_, j) => j !== i))}>✕</button></span>)}</div>}
         <div className="flex items-center justify-between mt-4 gap-3">
-          <label className="text-sm text-accent cursor-pointer">+ Upload your T&amp;Cs or a past offer<input type="file" multiple accept="image/*,application/pdf,.txt,.md" className="hidden" onChange={async (e) => { const fs = [...(e.target.files ?? [])].slice(0, 6); setFiles([...files, ...(await Promise.all(fs.map(toAttachment)))]); e.target.value = '' }} /></label>
+          <label className="text-sm text-accent-deep cursor-pointer">+ Upload your T&amp;Cs or a past offer<input type="file" multiple accept="image/*,application/pdf,.txt,.md" className="hidden" onChange={async (e) => { const fs = [...(e.target.files ?? [])].slice(0, 6); setFiles([...files, ...(await Promise.all(fs.map(toAttachment)))]); e.target.value = '' }} /></label>
           <button className="btn btn-primary" disabled={busy || (!text.trim() && !files.length)} onClick={parse}>{busy ? 'Reading…' : 'Turn into rules'}</button>
         </div>
         {last && (

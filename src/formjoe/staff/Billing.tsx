@@ -16,12 +16,12 @@ export function Billing() {
       <div className="card p-6 space-y-3">
         <div className="flex items-baseline justify-between">
           <span className="font-display text-2xl">{s.label}</span>
-          {s.status === 'active' && <span className="chip bg-ok-soft text-ok">Active</span>}
-          {s.status === 'paused' && <span className="chip bg-bad-soft text-bad">Paused</span>}
-          {s.status.startsWith('trial') && <span className={`chip ${s.status === 'trial' ? 'bg-accent-soft text-accent' : 'bg-warn-soft text-warn'}`}>{s.status === 'trial_ended' ? 'Trial ended' : `${s.daysLeft} days left`}</span>}
+          {s.status === 'active' && <span className="chip chip-ok">Active</span>}
+          {s.status === 'paused' && <span className="chip chip-off">Paused</span>}
+          {s.status.startsWith('trial') && <span className={`chip ${s.status === 'trial' ? 'chip-option' : 'chip-pending'}`}>{s.status === 'trial_ended' ? 'Trial ended' : `${s.daysLeft} days left`}</span>}
         </div>
         {s.status.startsWith('trial') && ends && <p className="text-soft">Your free trial {s.status === 'trial_ended' ? 'ended' : 'runs until'} {ends}. Everything is included during the trial.</p>}
-        <p className="text-soft">Online payment for plans is being set up. To continue after your trial or to change plan, write to <a className="text-accent" href="mailto:hello@formjoe.com">hello@formjoe.com</a>.</p>
+        <p className="text-soft">Online payment for plans is being set up. To continue after your trial or to change plan, write to <a className="text-accent-deep" href="mailto:hello@formjoe.com">hello@formjoe.com</a>.</p>
       </div>
     </div>
   )

@@ -151,7 +151,7 @@ export function Rules() {
           )}
           <div className="flex items-center justify-between mt-4 gap-3">
             <div className="text-sm text-soft">
-              <button className="text-accent" onClick={() => fileRef.current?.click()}>+ Upload a document</button> <span className="text-mute">contract, terms, price list or past offer (PDF, photo or text)</span>
+              <button className="text-accent-deep" onClick={() => fileRef.current?.click()}>+ Upload a document</button> <span className="text-mute">contract, terms, price list or past offer (PDF, photo or text)</span>
               <input ref={fileRef} type="file" multiple accept="image/*,application/pdf,.txt,.md,.csv" className="hidden" onChange={async (e) => { const fs = [...(e.target.files ?? [])]; setFiles([...files, ...(await Promise.all(fs.map(toAttachment)))]); e.target.value = '' }} />
             </div>
             <button className="btn btn-primary" disabled={busy || (!text.trim() && !files.length)} onClick={parse}>{busy ? 'Reading…' : 'Turn into rules'}</button>
@@ -163,7 +163,7 @@ export function Rules() {
               {(last.feeDrafts?.length ?? 0) > 0 && (
                 <p>
                   {last.feeDrafts!.length === 1 ? 'One charge was' : `${last.feeDrafts!.length} charges were`} saved as {last.feeDrafts!.length === 1 ? 'a fee' : 'fees'}, switched off until you check {last.feeDrafts!.length === 1 ? 'it' : 'them'}: {last.feeDrafts!.map((f) => n(f.name)).join(', ')}.{' '}
-                  <a className="text-accent" href="/app/catalog?tab=fees">Open Fees →</a>
+                  <a className="text-accent-deep" href="/app/catalog?tab=fees">Open Fees →</a>
                 </p>
               )}
               {last.questions.length > 0 && (
@@ -345,7 +345,7 @@ function RuleEditor({ c, initial, onClose }: { c: Catalog; initial: Rule; onClos
         </select>
       </label>
 
-      <p className="text-sm text-soft">Charges, surcharges and service fees are set up under <a className="text-accent" href="/app/catalog?tab=fees">Catalog → Fees</a>.</p>
+      <p className="text-sm text-soft">Charges, surcharges and service fees are set up under <a className="text-accent-deep" href="/app/catalog?tab=fees">Catalog → Fees</a>.</p>
       {e.type === 'min_spend' && (
         <>
           <label className="block"><Label>Counted on</Label><select className="field" value={e.target} onChange={(ev) => setEffect({ target: ev.target.value as 'fnb' })}><option value="fnb">Food & drinks</option><option value="total">The whole offer</option></select></label>

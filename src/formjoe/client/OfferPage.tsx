@@ -84,26 +84,26 @@ function OfferView({ doc, slug, token, lang, onLang, reload }: { doc: OfferDoc; 
     : null
 
   return (
-    <div className="min-h-full bg-cream">
+    <div className="min-h-full bg-paper pb-12">
       <div className="no-print sticky top-0 z-10 bg-paper/90 backdrop-blur border-b border-line">
         <div className="mx-auto max-w-3xl px-4 h-14 flex items-center justify-between">
-          <span className="font-display text-lg">{doc.tenant.name} · v{doc.version}</span>
-          <div className="flex gap-2">
-            <button className="btn btn-ghost !py-1.5" onClick={() => onLang(lang === 'bg' ? 'en' : 'bg')}>{lang === 'bg' ? 'EN' : 'BG'}</button>
-            <button className="btn btn-ghost !py-1.5" onClick={() => frame.current?.contentWindow?.print()}>{t('print')}</button>
+          <span className="text-[15px]"><b className="font-bold">{doc.tenant.name}</b> <span className="text-soft">· v{doc.version}</span></span>
+          <div className="flex items-center gap-2">
+            <button className="btn btn-ghost !min-h-[36px] !py-1 !px-3" onClick={() => onLang(lang === 'bg' ? 'en' : 'bg')}>{lang === 'bg' ? 'EN' : 'БГ'}</button>
+            <button className="btn btn-ghost !min-h-[36px] !py-1 !px-3" onClick={() => frame.current?.contentWindow?.print()}>{t('print')}</button>
           </div>
         </div>
       </div>
 
       <div className="no-print mx-auto max-w-3xl px-4 pt-5 space-y-3">
         {banner && (
-          <div className={`rounded-xl px-4 py-3 text-[15px] ${banner.tone === 'ok' ? 'bg-ok-soft text-ok' : banner.tone === 'warn' ? 'bg-warn-soft text-warn' : 'bg-white border border-line'}`}>{banner.text}</div>
+          <div className={`rounded-[14px] px-4 py-3 text-[15px] ${banner.tone === 'ok' ? 'bg-volt text-ink border-2 border-ink font-semibold' : banner.tone === 'warn' ? 'bg-warn-soft text-warn' : 'bg-accent-soft text-ink'}`}>{banner.text}</div>
         )}
         {doc.canRespond && (
           <div className="card p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <div className="font-display text-xl">{t('offerTitle')}</div>
+                <div className="font-display text-[26px] leading-8">{t('offerTitle')}</div>
                 {until && <div className="text-sm text-soft">{t('validUntil')} {until}</div>}
               </div>
               <div className="flex flex-wrap gap-2">
@@ -122,7 +122,7 @@ function OfferView({ doc, slug, token, lang, onLang, reload }: { doc: OfferDoc; 
             {mode === 'changes' && (
               <div className="mt-4 space-y-3 border-t border-line pt-4">
                 <textarea className="field min-h-24" placeholder={t('changesPh')} value={note} onChange={(e) => setNote(e.target.value)} />
-                <div className="flex justify-end"><button className="btn btn-primary" disabled={busy || note.trim().length < 3} onClick={() => respond('changes')}>{t('sendChanges')}</button></div>
+                <div className="flex justify-end"><button className="btn btn-ghost" disabled={busy || note.trim().length < 3} onClick={() => respond('changes')}>{t('sendChanges')}</button></div>
               </div>
             )}
             {err && <p className="text-bad text-sm mt-3">{err}</p>}
@@ -134,7 +134,7 @@ function OfferView({ doc, slug, token, lang, onLang, reload }: { doc: OfferDoc; 
         ref={frame}
         title="Offer"
         srcDoc={doc.html}
-        className="block w-full max-w-3xl mx-auto bg-white min-h-[calc(100vh-56px)] mt-4"
+        className="paper block w-[calc(100%-2rem)] max-w-3xl mx-auto min-h-[calc(100vh-56px)] mt-5"
         sandbox="allow-same-origin allow-modals"
         onLoad={(e) => {
           const f = e.currentTarget

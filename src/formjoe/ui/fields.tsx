@@ -119,11 +119,11 @@ export function PageHead({ title, sub, actions }: { title: string; sub?: string;
 }
 
 export const STATUS_STYLE: Record<string, string> = {
-  draft: 'bg-cream text-soft',
-  in_progress: 'bg-accent-soft text-accent',
-  submitted: 'bg-warn-soft text-warn',
-  payment_pending: 'bg-warn-soft text-warn',
-  confirmed: 'bg-ok-soft text-ok',
-  declined: 'bg-bad-soft text-bad',
-  expired: 'bg-cream text-mute',
+  draft: 'chip-option',
+  in_progress: 'chip-option',
+  submitted: 'chip-pending',
+  payment_pending: 'chip-pay',
+  confirmed: 'chip-ok',
+  declined: 'chip-off',
+  expired: 'chip-off',
 }

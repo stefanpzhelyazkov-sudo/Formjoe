@@ -154,7 +154,7 @@ export function List({ rows, add }: { rows: { key: string; title: string; sub?: 
           {r.right && <div className="text-sm tabular-nums text-soft">{r.right}</div>}
         </button>
       ))}
-      <button onClick={add} className="w-full px-5 py-3 text-left text-accent hover:bg-cream/40">+ Add</button>
+      <button onClick={add} className="w-full px-5 py-3 text-left text-accent-deep hover:bg-cream/40">+ Add</button>
     </div>
   )
 }
@@ -172,8 +172,8 @@ export function FnbTab({ catalog, onEdit }: { catalog: Catalog; onEdit: (e: { ki
               <span className="text-sm text-soft ml-2">{c.presentation.replace(/_/g, ' ')}{c.countsTowardMinDrinkSpend ? ' · counts toward drink minimum' : ''}</span>
             </button>
             <div className="flex gap-2 text-sm">
-              <button className="text-accent" onClick={() => onEdit({ kind: 'item', value: { id: newId('item'), categoryId: c.id, name: {}, description: {}, price: { amount: 0, vatRate: vat, includesVat: true }, unit: 'piece', dietary: [], sort: 99 } satisfies FnbItem })}>+ Item</button>
-              <button className="text-accent" onClick={() => onEdit({ kind: 'menu', value: { id: newId('menu'), categoryId: c.id, name: {}, description: {}, pricing: 'per_person', price: { amount: 0, vatRate: vat, includesVat: true }, courses: [], includes: [], sort: 99 } satisfies PresetMenu })}>+ Menu</button>
+              <button className="text-accent-deep" onClick={() => onEdit({ kind: 'item', value: { id: newId('item'), categoryId: c.id, name: {}, description: {}, price: { amount: 0, vatRate: vat, includesVat: true }, unit: 'piece', dietary: [], sort: 99 } satisfies FnbItem })}>+ Item</button>
+              <button className="text-accent-deep" onClick={() => onEdit({ kind: 'menu', value: { id: newId('menu'), categoryId: c.id, name: {}, description: {}, pricing: 'per_person', price: { amount: 0, vatRate: vat, includesVat: true }, courses: [], includes: [], sort: 99 } satisfies PresetMenu })}>+ Menu</button>
             </div>
           </div>
           <ul className="divide-y divide-line text-sm">
@@ -213,7 +213,7 @@ export function ServicesTab({ catalog, onEdit }: { catalog: Catalog; onEdit: (e:
               ) : (
                 <span className="font-display text-lg">{catalog.serviceCategories.length ? 'Other services' : 'Services'}</span>
               )}
-              <button className="text-accent text-sm" onClick={() => onEdit({ kind: 'extra', value: newExtra(cat?.id) })}>+ Service</button>
+              <button className="text-accent-deep text-sm" onClick={() => onEdit({ kind: 'extra', value: newExtra(cat?.id) })}>+ Service</button>
             </div>
             <ul className="divide-y divide-line text-sm">
               {items.map((x) => (
@@ -322,8 +322,8 @@ export function Editor({ catalog, kind, initial, onClose }: { catalog: Catalog; 
           <div>
             <Label hint="optional; shown to clients as a download">Floor plan</Label>
             <div className="flex items-center gap-3 text-sm">
-              {v.floorPlanUrl && <a className="text-accent underline" href={v.floorPlanUrl} target="_blank" rel="noreferrer">current plan</a>}
-              <label className="text-accent cursor-pointer">{v.floorPlanUrl ? 'Replace' : '+ Upload plan (image or PDF)'}<input type="file" accept="image/*,application/pdf" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) set('floorPlanUrl')(await upload(tid, f)) }} /></label>
+              {v.floorPlanUrl && <a className="text-accent-deep underline" href={v.floorPlanUrl} target="_blank" rel="noreferrer">current plan</a>}
+              <label className="text-accent-deep cursor-pointer">{v.floorPlanUrl ? 'Replace' : '+ Upload plan (image or PDF)'}<input type="file" accept="image/*,application/pdf" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) set('floorPlanUrl')(await upload(tid, f)) }} /></label>
               {v.floorPlanUrl && <button className="text-bad" onClick={() => set('floorPlanUrl')(undefined)}>Remove</button>}
             </div>
           </div>
@@ -337,7 +337,7 @@ export function Editor({ catalog, kind, initial, onClose }: { catalog: Catalog; 
                     <Toggle label={n(st.name)} checked={!!cur} onChange={(on) => set('setups')(on ? [...v.setups, { setupStyleId: st.id, capacity: v.capacity || 10 }] : v.setups.filter((s: { setupStyleId: string }) => s.setupStyleId !== st.id))} />
                     {cur && <input className="field !w-24 !py-1.5 ml-auto" inputMode="numeric" value={cur.capacity} onChange={(e) => set('setups')(v.setups.map((s: { setupStyleId: string }) => (s.setupStyleId === st.id ? { ...s, capacity: Number(e.target.value) || 0 } : s)))} />}
                     {cur && (
-                      <label className="text-xs text-accent cursor-pointer">{cur.imageUrl ? 'photo ✓' : '+ photo'}<input type="file" accept="image/*" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; const url = await upload(tid, f); set('setups')(v.setups.map((s: { setupStyleId: string }) => (s.setupStyleId === st.id ? { ...s, imageUrl: url } : s))) }} /></label>
+                      <label className="text-xs text-accent-deep cursor-pointer">{cur.imageUrl ? 'photo ✓' : '+ photo'}<input type="file" accept="image/*" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; const url = await upload(tid, f); set('setups')(v.setups.map((s: { setupStyleId: string }) => (s.setupStyleId === st.id ? { ...s, imageUrl: url } : s))) }} /></label>
                     )}
                   </div>
                 )
@@ -423,10 +423,10 @@ export function Editor({ catalog, kind, initial, onClose }: { catalog: Catalog; 
                     <input className="field !py-1.5 !w-24 text-sm" placeholder="€ (opt.)" defaultValue={d.price ? (d.price.amount / 100).toFixed(2) : ''} onBlur={(e) => set('courses')(v.courses.map((x: typeof co, j: number) => (j === ci ? { ...x, dishes: x.dishes.map((y, k) => (k === di ? { ...y, price: e.target.value ? { amount: Math.round(parseFloat(e.target.value.replace(',', '.')) * 100), vatRate: catalog.tenant.vat.standard, includesVat: true } : undefined } : y)) } : x)))} />
                   </div>
                 ))}
-                <button className="text-accent text-sm" onClick={() => set('courses')(v.courses.map((x: typeof co, j: number) => (j === ci ? { ...x, dishes: [...x.dishes, { id: newId('dish'), name: {}, dietary: [] }] } : x)))}>+ Dish</button>
+                <button className="text-accent-deep text-sm" onClick={() => set('courses')(v.courses.map((x: typeof co, j: number) => (j === ci ? { ...x, dishes: [...x.dishes, { id: newId('dish'), name: {}, dietary: [] }] } : x)))}>+ Dish</button>
               </div>
             ))}
-            <button className="text-accent text-sm" onClick={() => set('courses')([...v.courses, { id: newId('course'), name: {}, dishes: [] }])}>+ Course</button>
+            <button className="text-accent-deep text-sm" onClick={() => set('courses')([...v.courses, { id: newId('course'), name: {}, dishes: [] }])}>+ Course</button>
           </div>
         </>
       )}

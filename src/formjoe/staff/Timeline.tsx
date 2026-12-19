@@ -89,7 +89,7 @@ export function Timeline({ inquiryId, contactId, showInquiry = false }: { inquir
             <div className="text-xs text-mute">
               {ago(a.created_at)}
               {showInquiry && a.inquiry_id && <> · <Link className="hover:underline" to={`/app/inquiries/${a.inquiry_id}`}>request</Link></>}
-              {a.kind === 'task' && <button className="ml-2 text-accent" onClick={() => toggle(a)}>reopen</button>}
+              {a.kind === 'task' && <button className="ml-2 text-accent-deep" onClick={() => toggle(a)}>reopen</button>}
             </div>
           </li>
         ))}

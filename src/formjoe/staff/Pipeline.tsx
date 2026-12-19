@@ -114,7 +114,7 @@ export function Pipeline() {
                 <span className="flex-1">
                   {t.body}
                   {t.due_at && <span className={`ml-2 ${Date.parse(t.due_at) < Date.now() ? 'text-bad' : 'text-soft'}`}>due {fmtDate(t.due_at)}</span>}
-                  {t.inquiry_id ? <Link className="ml-2 text-accent" to={`/app/inquiries/${t.inquiry_id}`}>open</Link> : t.contact_id ? <Link className="ml-2 text-accent" to={`/app/clients/${t.contact_id}`}>open</Link> : null}
+                  {t.inquiry_id ? <Link className="ml-2 text-accent-deep" to={`/app/inquiries/${t.inquiry_id}`}>open</Link> : t.contact_id ? <Link className="ml-2 text-accent-deep" to={`/app/clients/${t.contact_id}`}>open</Link> : null}
                 </span>
               </li>
             ))}

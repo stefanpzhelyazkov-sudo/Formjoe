@@ -11,16 +11,16 @@ import { useCatalog, useSession } from './session'
 type Row = Record<string, any>
 
 export const LINK_STATE: Record<LinkState, { label: string; cls: string }> = {
-  not_opened: { label: 'Not opened', cls: 'bg-cream text-soft' },
-  opened: { label: 'Opened', cls: 'bg-accent-soft text-accent' },
-  in_progress: { label: 'In progress', cls: 'bg-accent-soft text-accent' },
-  submitted: { label: 'Offer sent', cls: 'bg-warn-soft text-warn' },
-  accepted: { label: 'Accepted', cls: 'bg-ok-soft text-ok' },
-  confirmed: { label: 'Confirmed', cls: 'bg-ok-soft text-ok' },
-  declined: { label: 'Lost', cls: 'bg-bad-soft text-bad' },
-  expired: { label: 'Expired', cls: 'bg-cream text-mute' },
-  revoked: { label: 'Revoked', cls: 'bg-bad-soft text-bad' },
-  archived: { label: 'Archived', cls: 'bg-cream text-mute' },
+  not_opened: { label: 'Not opened', cls: 'chip-pending' },
+  opened: { label: 'Opened', cls: 'chip-option' },
+  in_progress: { label: 'In progress', cls: 'chip-option' },
+  submitted: { label: 'Offer sent', cls: 'chip-pending' },
+  accepted: { label: 'Accepted', cls: 'chip-pay' },
+  confirmed: { label: 'Confirmed', cls: 'chip-ok' },
+  declined: { label: 'Lost', cls: 'chip-off' },
+  expired: { label: 'Expired', cls: 'chip-off' },
+  revoked: { label: 'Revoked', cls: 'chip-off' },
+  archived: { label: 'Archived', cls: 'chip-off' },
 }
 
 const FILTERS: { key: string; label: string; states: LinkState[] | null }[] = [
@@ -243,7 +243,7 @@ export function NewLinkDrawer({ onClose, contact }: { onClose: () => void; conta
             {picked ? (
               <div className="flex items-center justify-between rounded-xl border border-line px-4 py-3">
                 <div><div className="font-medium">{fullName(picked)}</div><div className="text-sm text-soft">{[picked.email, picked.companies?.name].filter(Boolean).join(' · ')}</div></div>
-                {!contact && <button className="text-sm text-accent" onClick={() => setPicked(null)}>Change</button>}
+                {!contact && <button className="text-sm text-accent-deep" onClick={() => setPicked(null)}>Change</button>}
               </div>
             ) : (
               <>

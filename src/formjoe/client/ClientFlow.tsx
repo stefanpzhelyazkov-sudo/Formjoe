@@ -1,3 +1,4 @@
+import { JoeAvatar, PoweredBy } from '../ui/brand'
 import { catalogAt, siteOfSpace } from '@domain/sites.ts'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -241,6 +242,7 @@ export function ClientFlow() {
             {locked && <Submitted slug={slug} token={token} />}
             {!locked && !['basics', 'brief'].includes(step) && <Composer busy={busy} onSend={(m) => send({ message: m })} />}
             <StepNav flow={flow} act={act} locked={locked} />
+            {!embed && <div className="pt-6 pb-2 text-center"><PoweredBy /></div>}
             <div ref={bottom} />
           </section>
           <aside className={step === 'brief' ? 'hidden' : 'hidden lg:block pt-6'}>
@@ -261,12 +263,15 @@ function Header({ catalog, locale, onLocale, preview }: { catalog: Catalog; loca
     <header className="border-b border-line bg-paper/90 backdrop-blur sticky top-0 z-10">
       <div className="mx-auto max-w-6xl px-4 h-14 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          {catalog.tenant.branding.logoUrl ? <img src={catalog.tenant.branding.logoUrl} alt={catalog.tenant.name} className="h-7" /> : <span className="font-display text-xl">{catalog.tenant.name}</span>}
+          {catalog.tenant.branding.logoUrl ? <img src={catalog.tenant.branding.logoUrl} alt={catalog.tenant.name} className="h-7" /> : <span className="font-bold text-[17px]">{catalog.tenant.name}</span>}
           {preview && <span className="chip !bg-warn-soft !text-warn">{t('preview')}</span>}
         </div>
-        <div className="flex rounded-full border border-line p-0.5 text-sm" role="group" aria-label="Language">
-          {(['en', 'bg'] as const).filter((l) => catalog.tenant.locales.includes(l)).map((l) => (
-            <button key={l} onClick={() => onLocale(l)} className={`px-3 py-1 rounded-full ${locale === l ? 'bg-ink text-paper' : 'text-soft'}`}>{l.toUpperCase()}</button>
+        <div className="flex items-center gap-1 text-sm font-semibold" role="group" aria-label="Language">
+          {(['en', 'bg'] as const).filter((l) => catalog.tenant.locales.includes(l)).map((l, i) => (
+            <span key={l} className="flex items-center gap-1">
+              {i > 0 && <span className="text-line" aria-hidden>|</span>}
+              <button onClick={() => onLocale(l)} aria-pressed={locale === l} className={`px-1.5 py-1 rounded ${locale === l ? 'text-ink underline underline-offset-4 decoration-2' : 'text-soft hover:text-ink'}`}>{l === 'bg' ? 'БГ' : 'EN'}</button>
+            </span>
           ))}
         </div>
       </div>
@@ -274,23 +279,19 @@ function Header({ catalog, locale, onLocale, preview }: { catalog: Catalog; loca
   )
 }
 
-function Bubble({ msg, accent, venue, logo, first }: { msg: Msg; accent?: string; venue: string; logo?: string; first: boolean }) {
+function Bubble({ msg, accent, first }: { msg: Msg; accent?: string; venue: string; logo?: string; first: boolean }) {
   if (msg.role === 'client')
     return (
       <div className="flex justify-end fade-in">
-        <div className="max-w-[85%] rounded-[22px] rounded-br-md bg-ink text-paper px-5 py-3 text-[17px] whitespace-pre-wrap">{msg.content}</div>
+        <div className="max-w-[min(85%,420px)] rounded-[14px] rounded-tr-[4px] bg-ink text-paper px-4 py-2.5 text-[15px] leading-[22px] whitespace-pre-wrap">{msg.content}</div>
       </div>
     )
-  // The assistant speaks for the venue: its badge (logo or initial) and a warm apricot bubble.
-  // A venue's own brand colour replaces the apricot and terracotta.
-  const bg = accent ? `${accent}2e` : 'var(--color-voice)'
-  const badge = accent || 'var(--color-accent)'
+  // Joe speaks in Playfair italic on a white bubble; his avatar is the bubble mark on a jet tile.
+  // A venue's own accent colour replaces azure in the mark.
   return (
     <div className="flex items-start gap-3 fade-in max-w-[95%]">
-      <span aria-hidden className={`mt-1 h-9 w-9 shrink-0 rounded-full grid place-items-center overflow-hidden text-paper font-display text-[17px] ${first ? '' : 'invisible'}`} style={{ background: logo ? 'white' : badge, boxShadow: logo ? 'inset 0 0 0 1px var(--color-line)' : undefined }}>
-        {logo ? <img src={logo} alt="" className="h-6 w-6 object-contain" /> : (venue.trim()[0] ?? '•').toUpperCase()}
-      </span>
-      <p className="rounded-[22px] rounded-tl-md px-5 py-3.5 text-[19px] leading-snug text-ink" style={{ background: bg }}>{msg.content}</p>
+      <span className={first ? 'mt-0.5' : 'mt-0.5 invisible'}><JoeAvatar color={accent} /></span>
+      <p className="rounded-[14px] rounded-tl-[4px] border border-line bg-white px-4 py-3 font-display italic font-normal text-[19px] leading-[27px] text-ink">{msg.content}</p>
     </div>
   )
 }
@@ -307,10 +308,10 @@ function Composer({ onSend, busy }: { onSend: (m: string) => void; busy: boolean
           setV('')
         }
       }}
-      className="flex items-center gap-2 rounded-full border border-line bg-white pl-4 pr-1.5 py-1.5"
+      className="flex items-center gap-2 rounded-full border border-line bg-white pl-5 pr-1.5 py-1.5 focus-within:border-accent focus-within:ring-[3px] focus-within:ring-accent-soft"
     >
       <input className="flex-1 outline-none bg-transparent text-[15px] py-1" placeholder={t('composer')} value={v} onChange={(e) => setV(e.target.value)} />
-      <button className="btn btn-primary !px-4 !py-1.5" disabled={busy || !v.trim()}>↑</button>
+      <button className="btn btn-primary !rounded-full !min-h-[40px] !px-5 !py-1.5" disabled={busy || !v.trim()} aria-label={t('send')}>{t('send')}</button>
     </form>
   )
 }
@@ -325,7 +326,7 @@ function StepNav({ flow, act, locked }: { flow: FlowState; act: (a: FlowAction) 
   return (
     <nav className="flex flex-wrap gap-2 pt-2" aria-label="Steps">
       {NAV.map((s) => (
-        <button key={s} onClick={() => act({ type: 'goto', step: s })} className={`chip hover:bg-sand ${flow.step === s ? '!bg-ink !text-paper' : ''}`}>
+        <button key={s} onClick={() => act({ type: 'goto', step: s })} className={`tab ${flow.step === s ? 'tab-on' : 'hover:border-ink'}`}>
           {names[s][locale === 'bg' ? 1 : 0]}
         </button>
       ))}
@@ -340,8 +341,8 @@ function Summary({ catalog, flow, quote }: { catalog: Catalog; flow: FlowState; 
   const space = catalog.spaces.find((x) => x.id === s.spaceId)
   return (
     <div className="card p-5">
-      <div className="text-xs uppercase tracking-[0.14em] text-mute">{t('yourEvent')}</div>
-      <div className="font-display text-xl mt-1">{space ? l(space.name) : catalog.tenant.name}</div>
+      <div className="eyebrow text-soft">{t('yourEvent')}</div>
+      <div className="font-display text-[22px] mt-1">{space ? l(space.name) : catalog.tenant.name}</div>
       {s.date && <div className="text-sm text-soft mt-1">{dateLabel(s.date, locale)} · {s.startTime}–{s.endTime} · {s.guests} {t('guests').toLowerCase()}</div>}
       <div className="mt-4 space-y-3 text-sm">
         {sections.map((sec) => {
@@ -349,7 +350,7 @@ function Summary({ catalog, flow, quote }: { catalog: Catalog; flow: FlowState; 
           if (!ls.length) return null
           return (
             <div key={sec}>
-              <div className="text-xs text-mute mb-1">{t(`sections_${sec}` as const)}</div>
+              <div className="eyebrow !text-[11px] text-soft mb-1">{t(`sections_${sec}` as const)}</div>
               {ls.map((x, i) => (
                 <div key={i} className="flex justify-between gap-3 py-0.5">
                   <span className="truncate">{x.qty > 1 ? `${x.qty}× ` : ''}{l(x.label)}</span>
@@ -360,15 +361,15 @@ function Summary({ catalog, flow, quote }: { catalog: Catalog; flow: FlowState; 
           )
         })}
       </div>
-      <div className="border-t border-line mt-4 pt-3">
+      <div className="border-t-2 border-ink mt-4 pt-3">
         {quote.totals.byVatRate.map((b) => (
           <div key={b.rate} className="flex justify-between text-xs text-soft"><span>{t('vat')} {b.rate}%</span><span className="tabular-nums">{money(b.vat, catalog.tenant.currency, locale)}</span></div>
         ))}
         <div className="flex justify-between items-baseline mt-2">
           <span className="text-sm">{t('total')}</span>
-          <span className="font-display text-2xl tabular-nums">{money(quote.totals.gross, catalog.tenant.currency, locale)}</span>
+          <span className="font-display text-[26px] tabular-nums whitespace-nowrap">{money(quote.totals.gross, catalog.tenant.currency, locale)}</span>
         </div>
-        <div className="text-[11px] text-mute mt-1">{t('estimate')}</div>
+        <div className="text-[13px] text-soft mt-1">{t('estimate')}</div>
       </div>
     </div>
   )
@@ -393,7 +394,7 @@ function Submitted({ slug, token }: { slug: string; token: string }) {
   const { t } = useT()
   return (
     <div className="card p-6 text-center fade-in">
-      <div className="text-3xl">✓</div>
+      <div className="mx-auto h-12 w-12 rounded-full bg-volt border-2 border-ink grid place-items-center text-2xl font-bold">✓</div>
       <div className="font-display text-2xl mt-2">{t('submitted')}</div>
       <a className="btn btn-primary mt-4" href={`/${slug}/o/${token}`}>{t('viewOffer')}</a>
     </div>
