@@ -132,7 +132,7 @@ export function Setup() {
               <div className="text-soft space-y-3">
                 <div className="flex items-start gap-3">
                   <JoeAvatar />
-                  <p className="rounded-[14px] rounded-tl-[4px] border border-line bg-white px-4 py-3 font-display italic font-normal text-[19px] leading-[27px] text-ink">Where should we start?</p>
+                  <p className="rounded-[14px] rounded-tl-[4px] border border-line bg-white px-4 py-3 font-display font-normal text-[17px] leading-[26px] text-ink">Where should we start?</p>
                 </div>
                 <div className="flex flex-wrap gap-2 pl-12">{STARTERS.map((s) => <button key={s} className="pill !text-[14px] !py-1.5" onClick={() => setText(s)}>{s}</button>)}</div>
               </div>
@@ -148,7 +148,7 @@ export function Setup() {
                   <div className="space-y-3">
                     <div className="flex items-start gap-3">
                       <JoeAvatar />
-                      <p className="rounded-[14px] rounded-tl-[4px] border border-line bg-white px-4 py-3 font-display italic font-normal text-[19px] leading-[27px] text-ink whitespace-pre-wrap">{m.content}</p>
+                      <p className="rounded-[14px] rounded-tl-[4px] border border-line bg-white px-4 py-3 font-display font-normal text-[17px] leading-[26px] text-ink whitespace-pre-wrap">{m.content}</p>
                     </div>
                     {m.patch && <Review m={m} keep={m.id ? keep[m.id] : undefined} setKeep={(s) => m.id && setKeep((k) => ({ ...k, [m.id!]: s }))} onDecide={(a) => decide(m, a)} busy={busy} />}
                   </div>

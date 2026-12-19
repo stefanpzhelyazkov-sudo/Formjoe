@@ -83,8 +83,8 @@ function head(ctx: DocContext, title: Localized) {
   const who = [inquiry.company, [inquiry.firstName, inquiry.lastName].filter(Boolean).join(' ')].filter(Boolean).join(' · ')
   const row = (k: Localized, v: string) => (v ? `<tr><td style="padding:3px 12px 3px 0;color:#4a4f5c">${esc(l(k))}</td><td style="padding:3px 0">${esc(v)}</td></tr>` : '')
   return `
-<div style="font-family:'Playfair Display',Georgia,serif;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#4a4f5c">${esc(catalog.tenant.name)}</div>
-<h1 style="font-family:'Playfair Display',Georgia,serif;font-weight:normal;font-size:26px;margin:6px 0 2px">${esc(l(title))}${et ? ` · ${esc(l(et.name))}` : ''}</h1>
+<div style="font-family:'Literata',Georgia,serif;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#4a4f5c">${esc(catalog.tenant.name)}</div>
+<h1 style="font-family:'Literata',Georgia,serif;font-weight:normal;font-size:26px;margin:6px 0 2px">${esc(l(title))}${et ? ` · ${esc(l(et.name))}` : ''}</h1>
 <div style="color:#4a4f5c;font-size:12px;margin-bottom:16px">${esc(l(T.version))} ${ctx.version}</div>
 <table style="border-collapse:collapse;font-size:14px;margin-bottom:20px">
 ${row(T.client, who)}${row(T.date, inquiry.date)}${row(T.time, `${inquiry.startTime}–${inquiry.endTime}`)}${row(T.guests, String(inquiry.guests))}
@@ -107,7 +107,7 @@ export function renderOffer(ctx: DocContext): string {
   for (const sec of order) {
     const ls = lines.filter((x) => x.section === sec)
     if (!ls.length) continue
-    body += `<h2 style="font-family:'Playfair Display',Georgia,serif;font-weight:normal;font-size:18px;border-bottom:1px solid #d5d9e0;padding-bottom:6px;margin:22px 0 8px">${esc(l(T.sections[sec]))}</h2>
+    body += `<h2 style="font-family:'Literata',Georgia,serif;font-weight:normal;font-size:18px;border-bottom:1px solid #d5d9e0;padding-bottom:6px;margin:22px 0 8px">${esc(l(T.sections[sec]))}</h2>
 <table style="width:100%;border-collapse:collapse;font-size:14px">`
     for (const x of ls) {
       const unitGross = x.qty ? Math.round(x.gross / x.qty) : 0
@@ -123,12 +123,12 @@ export function renderOffer(ctx: DocContext): string {
     body += `<tr><td style="padding:4px 0;color:#4a4f5c">${esc(l(T.net))} (${b.rate}%)</td><td style="text-align:right">${m(b.net)}</td></tr>
 <tr><td style="padding:4px 0;color:#4a4f5c">${esc(l(T.vat))} ${b.rate}%</td><td style="text-align:right">${m(b.vat)}</td></tr>`
   }
-  body += `<tr><td style="padding:10px 0;font-size:18px;font-family:'Playfair Display',Georgia,serif">${esc(l(T.grand))}</td><td style="text-align:right;font-size:18px;font-family:'Playfair Display',Georgia,serif">${m(totals.gross)}</td></tr></table>`
+  body += `<tr><td style="padding:10px 0;font-size:18px;font-family:'Literata',Georgia,serif">${esc(l(T.grand))}</td><td style="text-align:right;font-size:18px;font-family:'Literata',Georgia,serif">${m(totals.gross)}</td></tr></table>`
   const policy = catalog.policies.find((p) => p.eventTypeIds.includes(ctx.inquiry.eventTypeId ?? '')) ?? (catalog.policies.length === 1 ? catalog.policies[0] : undefined)
   const i = ctx.inquiry
   const ruleTerms = termsFor(catalog, { date: i.date, startTime: i.startTime, endTime: i.endTime, guests: i.guests, spaceId: i.spaceId, eventTypeId: i.eventTypeId })
   if (policy || ruleTerms.length) {
-    body += `<h2 style="font-family:'Playfair Display',Georgia,serif;font-weight:normal;font-size:16px;margin:26px 0 6px">${esc(l(T.policy))}</h2><div style="font-size:12px;color:#4a4f5c;line-height:1.55">`
+    body += `<h2 style="font-family:'Literata',Georgia,serif;font-weight:normal;font-size:16px;margin:26px 0 6px">${esc(l(T.policy))}</h2><div style="font-size:12px;color:#4a4f5c;line-height:1.55">`
     if (policy) body += tx(policy.body, locale)
     if (ruleTerms.length) body += `<ul style="padding-left:18px;margin:8px 0 0">${ruleTerms.map((r) => `<li>${esc(l(r.statement))}</li>`).join('')}</ul>`
     body += `</div>`

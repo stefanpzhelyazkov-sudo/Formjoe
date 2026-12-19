@@ -2,14 +2,11 @@
  * Tailwind v4 entry (Lovable template). Keep every @import in this top block. Web fonts are
  * self-hosted (@fontsource) and named in the --font-* tokens below.
  * FormJoe look (Dec 2026 brand): Mist, Azure & Blush. A cool mist ground, jet ink, azure for the
- * logo and the one main action, blush for selections, volt for confirmed. Playfair Display for
+ * logo and the one main action, blush for selections, volt for confirmed. Literata for
  * headlines, totals and Joe's italic voice; Manrope for everything else. Both have Cyrillic.
  */
-@import "@fontsource/playfair-display/400.css";
-@import "@fontsource/playfair-display/400-italic.css";
-@import "@fontsource/playfair-display/600.css";
-@import "@fontsource/playfair-display/600-italic.css";
-@import "@fontsource/playfair-display/700.css";
+@import "@fontsource-variable/literata";
+@import "@fontsource-variable/literata/wght-italic.css";
 @import "@fontsource-variable/manrope/wght.css";
 @import "tailwindcss" source(none);
 @source "../src";
@@ -17,7 +14,7 @@
 
 @theme {
   --font-sans: "Manrope Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Playfair Display", Georgia, "Times New Roman", serif;
+  --font-display: "Literata Variable", "Literata", Georgia, "Times New Roman", serif;
   --color-paper: #eef0f4;       /* mist: page background */
   --color-cream: #e3e6ec;       /* sidebar, quiet panels */
   --color-sand: #d5d9e0;        /* stronger dividers */

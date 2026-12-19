@@ -292,12 +292,12 @@ function Bubble({ msg, accent, first }: { msg: Msg; accent?: string; venue: stri
         <div className="max-w-[min(85%,420px)] rounded-[14px] rounded-tr-[4px] bg-ink text-paper px-4 py-2.5 text-[15px] leading-[22px] whitespace-pre-wrap">{msg.content}</div>
       </div>
     )
-  // Joe speaks in Playfair italic on a white bubble; his avatar is the bubble mark on a jet tile.
+  // Joe speaks in Literata on a white bubble; his avatar is the bubble mark on a jet tile.
   // A venue's own accent colour replaces azure in the mark.
   return (
     <div className="flex items-start gap-3 fade-in max-w-[95%]">
       <span className={first ? 'mt-0.5' : 'mt-0.5 invisible'}><JoeAvatar color={accent} /></span>
-      <p className="rounded-[14px] rounded-tl-[4px] border border-line bg-white px-4 py-3 font-display italic font-normal text-[19px] leading-[27px] text-ink">{msg.content}</p>
+      <p className="rounded-[14px] rounded-tl-[4px] border border-line bg-white px-4 py-3 font-display font-normal text-[17px] leading-[26px] text-ink">{msg.content}</p>
     </div>
   )
 }

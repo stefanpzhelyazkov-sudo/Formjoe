@@ -30,7 +30,7 @@ export function layout(o: { catalog: Catalog; locale: Locale; heading: string; b
   const logo = t.branding?.logoUrl ? `<img src="${esc(t.branding.logoUrl)}" alt="${esc(t.name)}" style="max-height:44px;max-width:180px">` : `<span style="font-size:20px">${esc(t.name)}</span>`
   return `<!doctype html><html lang="${o.locale}"><body style="margin:0;background:#eef0f4">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef0f4"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid ${LINE};border-radius:12px;font-family:'Playfair Display',Georgia,'Times New Roman',serif;color:${INK}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid ${LINE};border-radius:12px;font-family:'Literata',Georgia,'Times New Roman',serif;color:${INK}">
 <tr><td style="padding:24px 28px;border-bottom:1px solid ${LINE}">${logo}</td></tr>
 <tr><td style="padding:28px;font-size:16px;line-height:1.55">
 <h1 style="font-weight:normal;font-size:24px;margin:0 0 16px">${o.heading}</h1>
