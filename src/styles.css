@@ -1,31 +1,39 @@
 /*
  * Tailwind v4 entry (Lovable template). Keep every @import in this top block. Web fonts are
  * self-hosted (@fontsource) and named in the --font-* tokens below.
- * FormJoe look: linen paper, deep evergreen ink, a warm apricot voice for the assistant with
- * terracotta accents, a characterful grotesque for headlines and a clean sans for everything else.
+ * FormJoe look (Dec 2026 brand): Mist, Azure & Blush. A cool mist ground, jet ink, azure for the
+ * logo and the one main action, blush for selections, volt for confirmed. Playfair Display for
+ * headlines, totals and Joe's italic voice; Manrope for everything else. Both have Cyrillic.
  */
-@import "@fontsource-variable/bricolage-grotesque/opsz.css";
-@import "@fontsource-variable/instrument-sans/wdth.css";
+@import "@fontsource/playfair-display/400.css";
+@import "@fontsource/playfair-display/400-italic.css";
+@import "@fontsource/playfair-display/600.css";
+@import "@fontsource/playfair-display/600-italic.css";
+@import "@fontsource/playfair-display/700.css";
+@import "@fontsource-variable/manrope/wght.css";
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
 
 @theme {
-  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
-  --color-paper: #f6f1e7;
-  --color-cream: #ede5d6;
-  --color-sand: #ddd2bf;
-  --color-line: #e3d9c9;
-  --color-ink: #173a30;
-  --color-soft: #5b6a62;
-  --color-mute: #93a099;
-  --color-accent: #c4573a;
-  --color-accent-soft: #f8e3d8;
-  --color-voice: #f9dcc0;
-  --color-voice-soft: #fcebdc;
-  --color-ok: #3f6b4a;
-  --color-ok-soft: #e4efe5;
+  --font-sans: "Manrope Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Playfair Display", Georgia, "Times New Roman", serif;
+  --color-paper: #eef0f4;       /* mist: page background */
+  --color-cream: #e3e6ec;       /* sidebar, quiet panels */
+  --color-sand: #d5d9e0;        /* stronger dividers */
+  --color-line: #d5d9e0;        /* card and field borders */
+  --color-ink: #111111;         /* jet: all text, 16:1 on mist */
+  --color-soft: #4a4f5c;        /* slate: secondary text, 7.2:1 on mist */
+  --color-mute: #646a78;        /* faint text, 4.8:1 on mist */
+  --color-accent: #2f6bff;      /* azure: logo bubble, the main action (white text on it) */
+  --color-accent-deep: #2456d6; /* azure hover and pressed */
+  --color-accent-soft: #e3ecff; /* azure tint: focus rings, banners (put ink text on it) */
+  --color-voice: #ffffff;       /* Joe's chat bubble */
+  --color-voice-soft: #f7f8fa;  /* quiet chat surfaces */
+  --color-blush: #ffc2d1;       /* selected: a fill, always with ink text */
+  --color-volt: #dcee45;        /* confirmed: a fill, always with ink text */
+  --color-ok: #2e6b12;          /* confirmed text, 5.1:1 on volt */
+  --color-ok-soft: #dcee45;     /* confirmed fill (volt) */
   --color-warn: #8a6414;
   --color-warn-soft: #f7ecd2;
   --color-bad: #9b3b2f;
@@ -35,8 +43,8 @@
 @layer base {
 html, body, #root { height: 100%; }
 body { background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
-.font-display { font-family: var(--font-display); font-optical-sizing: auto; letter-spacing: -0.025em; font-weight: 600; }
-h1.font-display { line-height: 0.98; font-weight: 700; }
+.font-display { font-family: var(--font-display); letter-spacing: -0.01em; font-weight: 600; }
+h1.font-display { line-height: 1.02; font-weight: 600; }
 input, select, textarea, button { font: inherit; color: inherit; }
 }
 
