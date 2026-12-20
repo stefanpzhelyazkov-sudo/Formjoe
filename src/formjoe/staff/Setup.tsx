@@ -25,7 +25,7 @@ const CHECKS: [keyof ReturnType<typeof setupProgress>['checks'], string, string]
   ['spaces', 'Spaces', 'Halls with setups, capacities and photos'],
   ['fnb', 'Food and drinks', 'Menus, bites, drinks, packages'],
   ['extras', 'Extras', 'Equipment and services'],
-  ['rooms', 'Rooms', 'Group room rates'],
+  ['rooms', 'Hotel accommodation', 'Group room rates'],
   ['eventTypes', 'Event types', 'Conference, wedding, party…'],
   ['policies', 'Terms', 'Deposit, cancellation, service fee'],
   ['rules', 'House rules', 'Fees, limits, requirements, tone'],

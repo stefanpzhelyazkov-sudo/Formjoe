@@ -171,7 +171,8 @@ export interface EventType {
  */
 export type PresentationMode = 'per_item' | 'preset_menu' | 'build_your_own'
 
-export type PriceUnit = 'piece' | 'person' | 'portion' | 'event' | 'hour' | 'bottle'
+/** 'pack': a fixed set sold as one, e.g. "10 mini burgers"; portionQty = pieces in it. */
+export type PriceUnit = 'piece' | 'person' | 'portion' | 'event' | 'hour' | 'bottle' | 'pack'
 
 /**
  * Categories are entirely tenant-defined: names, number and order are data.
@@ -205,7 +206,7 @@ export interface FnbItem {
   unit: PriceUnit
   /** Serving size shown to the client, e.g. "50ml", "400g". */
   serving?: string
-  /** Pieces per portion when unit is 'portion'. */
+  /** Pieces per portion (unit 'portion') or per pack (unit 'pack'). */
   portionQty?: number
   imageUrl?: string
   dietary: string[] // vegetarian, vegan, gluten_free...
@@ -223,9 +224,8 @@ export interface MenuDish {
 }
 
 /**
- * A fixed menu or package inside a category:
- *  - per_person: coffee break, set lunch (price × guests)
- *  - per_pack: "Pack of 10 cocktail bites" (price × packs)
+ * A fixed menu inside a category, priced per person (coffee break, set lunch: price × guests).
+ * 'per_pack' is legacy: packs are now items with unit 'pack' (see domain/packs.ts).
  */
 export interface PresetMenu {
   id: Id

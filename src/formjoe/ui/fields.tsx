@@ -2,21 +2,33 @@ import { useEffect, useState } from 'react'
 import type { Localized, Price } from '@domain/types.ts'
 import { toCents } from '@domain/money.ts'
 
-export function Label({ children, hint }: { children: React.ReactNode; hint?: string }) {
+export function Label({ children, hint, info }: { children: React.ReactNode; hint?: string; info?: React.ReactNode }) {
   return (
     <span className="block text-xs font-medium text-soft mb-1">
       {children}
       {hint && <span className="font-normal text-mute"> · {hint}</span>}
+      {info && <Info>{info}</Info>}
     </span>
   )
 }
 
+/** ⓘ next to a label: tap to read what the field does. */
+export function Info({ children }: { children: React.ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button type="button" aria-expanded={open} aria-label="What is this?" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen(!open) }} className={`ml-1.5 inline-grid h-4 w-4 place-items-center rounded-full border text-[10px] font-bold leading-none align-[1px] ${open ? 'border-ink bg-ink text-white' : 'border-mute text-soft hover:border-ink hover:text-ink'}`}>i</button>
+      {open && <span className="mt-1.5 mb-1 block rounded-[10px] bg-voice-soft px-3 py-2 text-[13px] font-normal leading-[1.45] text-ink">{children}</span>}
+    </>
+  )
+}
+
 /** EN + BG side by side. */
-export function LField({ label, value, onChange, multiline }: { label: string; value: Localized; onChange: (v: Localized) => void; multiline?: boolean }) {
+export function LField({ label, value, onChange, multiline, info }: { label: string; value: Localized; onChange: (v: Localized) => void; multiline?: boolean; info?: React.ReactNode }) {
   const Input = multiline ? 'textarea' : 'input'
   return (
     <div>
-      <Label>{label}</Label>
+      <Label info={info}>{label}</Label>
       <div className="grid sm:grid-cols-2 gap-2">
         {(['en', 'bg'] as const).map((l) => (
           <div key={l} className="relative">
@@ -29,7 +41,7 @@ export function LField({ label, value, onChange, multiline }: { label: string; v
   )
 }
 
-export function PriceField({ label, value, onChange, vatRates = [20, 9] }: { label: string; value?: Price; onChange: (p: Price) => void; vatRates?: number[] }) {
+export function PriceField({ label, value, onChange, vatRates = [20, 9], info }: { label: string; value?: Price; onChange: (p: Price) => void; vatRates?: number[]; info?: React.ReactNode }) {
   const p = value ?? { amount: 0, vatRate: vatRates[0], includesVat: true }
   const [text, setText] = useState((p.amount / 100).toFixed(2))
   useEffect(() => {
@@ -37,7 +49,7 @@ export function PriceField({ label, value, onChange, vatRates = [20, 9] }: { lab
   }, [p.amount])
   return (
     <div>
-      <Label>{label}</Label>
+      <Label info={info}>{label}</Label>
       <div className="flex gap-2">
         <input className="field tabular-nums" inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} onBlur={() => onChange({ ...p, amount: Math.max(0, toCents(text)) })} />
         <select className="field !w-auto" value={p.includesVat ? 'gross' : 'net'} onChange={(e) => onChange({ ...p, includesVat: e.target.value === 'gross' })}>
@@ -52,19 +64,19 @@ export function PriceField({ label, value, onChange, vatRates = [20, 9] }: { lab
   )
 }
 
-export function NumberField({ label, value, onChange, hint }: { label: string; value?: number; onChange: (n: number | undefined) => void; hint?: string }) {
+export function NumberField({ label, value, onChange, hint, info }: { label: string; value?: number; onChange: (n: number | undefined) => void; hint?: string; info?: React.ReactNode }) {
   return (
     <label className="block">
-      <Label hint={hint}>{label}</Label>
+      <Label hint={hint} info={info}>{label}</Label>
       <input className="field tabular-nums" inputMode="numeric" value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? undefined : Number(e.target.value.replace(/[^\d.]/g, '')))} />
     </label>
   )
 }
 
-export function Chips<T extends string>({ label, options, value, onChange }: { label: string; options: { id: T; name: string }[]; value: T[]; onChange: (v: T[]) => void }) {
+export function Chips<T extends string>({ label, options, value, onChange, info }: { label: string; options: { id: T; name: string }[]; value: T[]; onChange: (v: T[]) => void; info?: React.ReactNode }) {
   return (
     <div>
-      <Label>{label}</Label>
+      <Label info={info}>{label}</Label>
       <div className="flex flex-wrap gap-2">
         {options.map((o) => {
           const on = value.includes(o.id)
@@ -79,8 +91,8 @@ export function Chips<T extends string>({ label, options, value, onChange }: { l
   )
 }
 
-export function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
-  return (
+export function Toggle({ label, checked, onChange, info }: { label: string; checked: boolean; onChange: (v: boolean) => void; info?: React.ReactNode }) {
+  const t = (
     <label className="inline-flex items-center gap-2 text-sm cursor-pointer select-none">
       <span className={`relative h-5 w-9 rounded-full transition ${checked ? 'bg-ink' : 'bg-sand'}`}>
         <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${checked ? 'left-4.5' : 'left-0.5'}`} />
@@ -88,6 +100,13 @@ export function Toggle({ label, checked, onChange }: { label: string; checked: b
       <input type="checkbox" className="sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       {label}
     </label>
+  )
+  if (!info) return t
+  return (
+    <span className="block text-sm">
+      {t}
+      <Info>{info}</Info>
+    </span>
   )
 }
 

@@ -7,6 +7,8 @@ import { policyToRow } from '@domain/db.ts'
 import { sanitizeHtml, textToHtml } from '@domain/richtext.ts'
 import { DepositFields, RichTextL, type DepositValue } from '../ui/richtext'
 import { RuleBuilder } from './rule-builder'
+import { CatIcon } from '../ui/icons'
+import { PackageExample } from './package-example'
 import { fn } from '../lib/api'
 import { supabase } from '../lib/supabase'
 import { checkRules } from '@domain/rules.ts'
@@ -35,7 +37,7 @@ const STEPS = [
   { key: 'branding', title: 'Branding', hint: 'Logo, photo, colour' },
   { key: 'halls', title: 'Halls and spaces', hint: 'Photos, setups, capacity, pricing' },
   { key: 'fnb', title: 'Food and drinks', hint: 'Menus, bites, drinks, packages' },
-  { key: 'extras', title: 'Services and rooms', hint: 'Equipment, entertainment, packages, rooms' },
+  { key: 'extras', title: 'Services and accommodation', hint: 'Equipment, entertainment, packages, hotel rooms' },
   { key: 'terms', title: 'Terms & rules', hint: 'Deposit, conditions, house rules' },
   { key: 'live', title: 'Go live', hint: 'Test and publish your link' },
 ] as const
@@ -53,14 +55,14 @@ const COUNTRIES: { code: string; name: string; currency: string; vat: [number, n
 const VENUE_TYPES = ['Hotel', 'Conference hall', 'Conference centre', 'Wedding hall', 'Wedding venue', 'Banquet hall', 'Reception hall / lobby', 'Restaurant', 'Rooftop / bar', 'Event venue', 'Other']
 
 const EVENT_PRESETS: { en: string; bg: string; icon: string }[] = [
-  { en: 'Conference', bg: 'Конференция', icon: '🎤' },
-  { en: 'Meeting', bg: 'Среща', icon: '💼' },
-  { en: 'Workshop / training', bg: 'Обучение', icon: '🧩' },
-  { en: 'Corporate party', bg: 'Фирмено парти', icon: '🎉' },
-  { en: 'Private party', bg: 'Частно парти', icon: '🥂' },
-  { en: 'Wedding', bg: 'Сватба', icon: '💍' },
-  { en: 'Product launch', bg: 'Представяне на продукт', icon: '🚀' },
-  { en: 'Dinner', bg: 'Вечеря', icon: '🍽️' },
+  { en: 'Conference', bg: 'Конференция', icon: 'mic' },
+  { en: 'Meeting', bg: 'Среща', icon: 'briefcase' },
+  { en: 'Workshop / training', bg: 'Обучение', icon: 'puzzle' },
+  { en: 'Corporate party', bg: 'Фирмено парти', icon: 'party' },
+  { en: 'Private party', bg: 'Частно парти', icon: 'cheers' },
+  { en: 'Wedding', bg: 'Сватба', icon: 'ring' },
+  { en: 'Product launch', bg: 'Представяне на продукт', icon: 'rocket' },
+  { en: 'Dinner', bg: 'Вечеря', icon: 'plate' },
 ]
 
 /** Why each step matters, what clients see, and one practical tip. */
@@ -73,7 +75,7 @@ const WHY: Record<StepKey, { matters: string; clients: string; tip: string }> = 
   business: {
     matters: 'Offers are sent in the name of your legal entity, with your VAT rates applied to every line.',
     clients: 'Company name, ID and VAT number in the footer of every offer.',
-    tip: 'Rooms usually have a lower VAT rate than food and drinks. Set both here once.',
+    tip: 'Hotel accommodation usually has a lower VAT rate than food and drinks. Set both here once.',
   },
   branding: {
     matters: 'Clients decide in seconds whether a page feels like your venue.',
@@ -619,7 +621,7 @@ function VenueStep({ tenantRow, catalog, onSaved }: { tenantRow: Row | null; cat
               const on = types.some((x) => x.toLowerCase() === t.toLowerCase())
               return (
                 <button key={t} type="button" onClick={() => setTypes(on ? types.filter((x) => x.toLowerCase() !== t.toLowerCase()) : [...types, t])} className={`pill !text-[14px] !py-1 !px-3 ${on ? 'pill-on' : ''}`} aria-pressed={on}>
-                  {EVENT_PRESETS.find((p) => p.en.toLowerCase() === t.toLowerCase())?.icon} {t}
+                  <CatIcon value={EVENT_PRESETS.find((p) => p.en.toLowerCase() === t.toLowerCase())?.icon} size={16} /> {t}
                 </button>
               )
             })}
@@ -862,7 +864,7 @@ function FnbStep({ catalog, reload, onNext, onBack, website }: { catalog: Catalo
           starters={FNB_STARTERS}
           onStart={newCategory}
         />
-      ) : <FnbTab catalog={catalog} onEdit={setEdit} />}
+      ) : <FnbTab catalog={catalog} onEdit={setEdit} reload={reload} />}
       <FirstTip tenantId={catalog.tenant.id} id="fnb" show={count === 1}>Open an item to set its unit (piece, person, portion), whether the price includes VAT, and dietary labels. Use + Menu for set menus with courses.</FirstTip>
       {edit && <Editor catalog={catalog} kind={edit.kind} initial={edit.value} onClose={async () => { setEdit(null); await reload() }} />}
       <Nav onBack={onBack} onNext={onNext} disabled={count === 0} hint={count ? `${count} ${count === 1 ? "item" : "items and menus"}` : 'Add at least one item or menu'} />
@@ -907,15 +909,18 @@ function ExtrasStep({ catalog, reload, onNext, onBack, website }: { catalog: Cat
         />
       ) : <ServicesTab catalog={catalog} onEdit={setEdit} />}
       <FirstTip tenantId={tid} id="extras" show={catalog.extras.length === 1}>In a service's editor you can limit it to some halls, make it free in a hall, or let clients pick a quantity.</FirstTip>
-      <h2 className="font-display text-xl mt-8 mb-2">Packages</h2>
+      <h2 className="font-display text-xl mt-8 mb-1">Packages</h2>
+      <p className="text-sm text-soft mb-2">Several things sold together at one price, like a conference day. Optional.</p>
+      <div className="mb-3"><PackageExample catalog={catalog} onStart={(p) => setEdit({ kind: 'package', value: p })} /></div>
       <List
         add={() => setEdit({ kind: 'package', value: { id: newId('pkg'), tenantId: tid, name: {}, description: {}, pricing: 'per_person', price: { amount: 0, vatRate: vat.standard, includesVat: true }, spaceIds: [], includesSpaceRent: true, waivesMinDrinkSpend: false, menuIds: [], items: [], extraIds: [], sort: catalog.packages.length, active: true } })}
         rows={catalog.packages.map((p) => ({ key: p.id, title: n(p.name), sub: n(p.description), onClick: () => setEdit({ kind: 'package', value: p }) }))}
       />
-      <h2 className="font-display text-xl mt-8 mb-2">Rooms</h2>
+      <h2 className="font-display text-xl mt-8 mb-1">Hotel accommodation</h2>
+      <p className="text-sm text-soft mb-3">Room types your guests can book for the event, with group rates. Skip this if you don't have rooms.</p>
       <List
         add={() => setEdit({ kind: 'room', value: { id: newId('room'), tenantId: tid, name: {}, amenities: {}, images: [], priceSingle: { amount: 0, vatRate: vat.accommodation, includesVat: false }, priceDouble: { amount: 0, vatRate: vat.accommodation, includesVat: false }, sort: catalog.roomTypes.length } })}
-        rows={catalog.roomTypes.map((r) => ({ key: r.id, img: r.images[0] ?? '', title: n(r.name), sub: n(r.amenities), onClick: () => setEdit({ kind: 'room', value: r }) }))}
+        rows={catalog.roomTypes.map((r) => ({ key: r.id, img: r.images[0] ?? '', title: n(r.name), sub: n(r.amenities).split(/\n|,|·|;/).map((x) => x.trim()).filter(Boolean).join(' · '), onClick: () => setEdit({ kind: 'room', value: r }) }))}
       />
       {edit && <Editor catalog={catalog} kind={edit.kind} initial={edit.value} onClose={async () => { setEdit(null); await reload() }} />}
       <Nav onBack={onBack} onNext={onNext} nextLabel={catalog.extras.length + catalog.roomTypes.length + catalog.packages.length ? 'Continue' : 'Skip for now'} />

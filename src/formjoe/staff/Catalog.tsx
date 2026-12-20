@@ -7,6 +7,10 @@ import { money } from '../lib/format'
 import { supabase, table } from '../lib/supabase'
 import { Chips, Drawer, Label, LField, NumberField, PageHead, PriceField, Toggle } from '../ui/fields'
 import { useCatalog } from './session'
+import { PackageExample } from './package-example'
+import { AmenityChips } from './amenities'
+import { isPackMenu, packMenuToItem } from '@domain/packs.ts'
+import { CatIcon, IconPicker } from '../ui/icons'
 import { sanitizeHtml, textToHtml } from '@domain/richtext.ts'
 import { DepositFields, RichTextL } from '../ui/richtext'
 import { SiteOverrides } from './SiteOverrides'
@@ -14,7 +18,7 @@ import { FeesTab } from './Fees'
 import { HallSetups, SETUP_SUGGESTIONS } from './setups'
 import { forgetImported, isImported } from './imported'
 
-const TABS = ['Locations', 'Spaces', 'Food and drinks', 'Services', 'Fees', 'Packages', 'Price calendar', 'Rooms', 'Event types', 'Setups', 'Terms'] as const
+const TABS = ['Locations', 'Spaces', 'Food and drinks', 'Services', 'Fees', 'Packages', 'Price calendar', 'Hotel accommodation', 'Event types', 'Setups', 'Terms'] as const
 type Tab = (typeof TABS)[number]
 const n = (l: Record<string, string | undefined>) => tx(l, 'en')
 export const newId = (p: string) => `${p}_${crypto.randomUUID().slice(0, 8)}`
@@ -86,12 +90,13 @@ export function CatalogEditor() {
           rows={catalog.spaces.map((s) => ({ key: s.id, img: s.images[0], title: n(s.name), sub: `${s.locationId ? `${locName(s.locationId)} · ` : ''}${s.areaSqm ? `${s.areaSqm} m² · ` : ''}${s.setups.map((x) => `${n(catalog.setupStyles.find((y) => y.id === x.setupStyleId)?.name ?? {})} ${x.capacity}`).join(' · ') || 'No setups yet'}`, right: s.pricing.mode === 'flat' ? g(s.pricing.rent) : `${g(s.pricing.hourly)}/h`, badge: s.active ? undefined : 'draft', onClick: () => setEdit({ kind: 'space', value: s }) }))}
         />
       )}
-      {tab === 'Food and drinks' && <FnbTab catalog={catalog} onEdit={setEdit} />}
+      {tab === 'Food and drinks' && <FnbTab catalog={catalog} onEdit={setEdit} reload={reload} />}
       {tab === 'Services' && <ServicesTab catalog={catalog} onEdit={setEdit} />}
       {tab === 'Fees' && <FeesTab catalog={catalog} reload={reload} />}
       {tab === 'Packages' && (
         <>
-          <p className="text-sm text-soft mb-3">A package sells several things at one price, e.g. a day-delegate package: hall hire, two coffee breaks, lunch and a projector per person. The offer still lists each part (at zero) so the kitchen and ops sheets stay complete.</p>
+          <p className="text-sm text-soft mb-2">A package sells several things at one price, e.g. a day-delegate package: hall hire, two coffee breaks, lunch and a projector per person. The offer still lists each part (at zero) so the kitchen and ops sheets stay complete.</p>
+          <div className="mb-3"><PackageExample catalog={catalog} onStart={(p) => setEdit({ kind: 'package', value: p })} /></div>
           <List
             add={() => setEdit({ kind: 'package', value: { id: newId('pkg'), tenantId: tid, name: {}, description: {}, pricing: 'per_person', price: { amount: 0, vatRate: catalog.tenant.vat.standard, includesVat: true }, spaceIds: [], includesSpaceRent: true, waivesMinDrinkSpend: false, menuIds: [], items: [], extraIds: [], sort: catalog.packages.length, active: true } satisfies Package })}
             rows={catalog.packages.map((p) => ({ key: p.id, title: n(p.name), sub: [p.includesSpaceRent ? 'hall hire' : '', ...p.menuIds.map((id) => n(catalog.presetMenus.find((m) => m.id === id)?.name ?? {})), ...p.extraIds.map((id) => n(catalog.extras.find((x) => x.id === id)?.name ?? {}))].filter(Boolean).join(' + ') || 'Nothing included yet', right: `${g(p.price)}${p.pricing === 'per_person' ? ' pp' : ''}`, badge: p.active ? undefined : 'hidden', onClick: () => setEdit({ kind: 'package', value: p }) }))}
@@ -118,16 +123,16 @@ export function CatalogEditor() {
           </section>
         </div>
       )}
-      {tab === 'Rooms' && (
+      {tab === 'Hotel accommodation' && (
         <List
           add={() => setEdit({ kind: 'room', value: { id: newId('room'), tenantId: tid, name: {}, amenities: {}, images: [], priceSingle: { amount: 0, vatRate: catalog.tenant.vat.accommodation, includesVat: false }, priceDouble: { amount: 0, vatRate: catalog.tenant.vat.accommodation, includesVat: false }, sort: catalog.roomTypes.length } satisfies RoomType })}
-          rows={catalog.roomTypes.map((r) => ({ key: r.id, img: r.images[0], title: n(r.name), sub: n(r.amenities), right: `${g(r.priceSingle)} / ${g(r.priceDouble)}`, onClick: () => setEdit({ kind: 'room', value: r }) }))}
+          rows={catalog.roomTypes.map((r) => ({ key: r.id, img: r.images[0], title: n(r.name), sub: n(r.amenities).split(/\n|,|·|;/).map((x) => x.trim()).filter(Boolean).join(' · '), right: `${g(r.priceSingle)} / ${g(r.priceDouble)}`, onClick: () => setEdit({ kind: 'room', value: r }) }))}
         />
       )}
       {tab === 'Event types' && (
         <List
           add={() => setEdit({ kind: 'event_type', value: { id: newId('et'), tenantId: tid, name: {}, fnbCategoryIds: [] } satisfies EventType })}
-          rows={catalog.eventTypes.map((e) => ({ key: e.id, title: `${e.icon ?? ''} ${n(e.name)}`, sub: `${e.fnbCategoryIds.length} F&B categories`, onClick: () => setEdit({ kind: 'event_type', value: e }) }))}
+          rows={catalog.eventTypes.map((e) => ({ key: e.id, title: n(e.name), iconKey: e.icon, sub: `${e.fnbCategoryIds.length} F&B categories`, onClick: () => setEdit({ kind: 'event_type', value: e }) }))}
         />
       )}
       {tab === 'Setups' && (
@@ -161,12 +166,15 @@ export function CatalogEditor() {
   )
 }
 
-export function List({ rows, add }: { rows: { key: string; title: string; sub?: string; right?: string; img?: string; badge?: string; onClick: () => void }[]; add: () => void }) {
+const ITEM_UNITS: [FnbItem['unit'], string][] = [['piece', 'Piece'], ['portion', 'Portion'], ['pack', 'Pack (a fixed set)'], ['person', 'Person'], ['bottle', 'Bottle']]
+
+export function List({ rows, add }: { rows: { key: string; title: string; sub?: string; right?: string; img?: string; badge?: string; iconKey?: string; onClick: () => void }[]; add: () => void }) {
   return (
     <div className="card divide-y divide-line">
       {rows.map((r) => (
         <button key={r.key} onClick={r.onClick} className="w-full text-left px-5 py-3 flex items-center gap-4 hover:bg-voice-soft">
           {r.img !== undefined && (r.img ? <img src={r.img} alt="" className="h-12 w-16 rounded-lg object-cover" /> : <div className="h-12 w-16 rounded-lg bg-cream" />)}
+          {r.iconKey && <CatIcon value={r.iconKey} size={22} className="text-soft" />}
           <div className="flex-1 min-w-0"><div className="font-medium truncate">{r.title || 'Untitled'} {r.badge && <span className="chip !bg-warn-soft !text-warn ml-1">{r.badge}</span>}{!r.badge && isImported(r.key) && <span className="chip chip-pending ml-1" title="Added from your files. Open and save it to confirm.">imported</span>}</div>{r.sub && <div className="text-sm text-soft truncate">{r.sub}</div>}</div>
           {r.right && <div className="text-sm tabular-nums text-soft">{r.right}</div>}
         </button>
@@ -176,16 +184,45 @@ export function List({ rows, add }: { rows: { key: string; title: string; sub?: 
   )
 }
 
-export function FnbTab({ catalog, onEdit }: { catalog: Catalog; onEdit: (e: { kind: string; value: unknown }) => void }) {
+export function FnbTab({ catalog, onEdit, reload }: { catalog: Catalog; onEdit: (e: { kind: string; value: unknown }) => void; reload: () => Promise<void> }) {
   const tid = catalog.tenant.id
   const vat = catalog.tenant.vat.standard
+  const packs = catalog.presetMenus.filter(isPackMenu)
+  const [msg, setMsg] = useState<string | null>(null)
+  const convert = async (menus: PresetMenu[]) => {
+    setMsg(null)
+    const done: string[] = []
+    for (const m of menus) {
+      const usedIn = [...catalog.packages.filter((p) => p.menuIds.includes(m.id)).map((p) => `package “${n(p.name)}”`), ...catalog.rules.filter((r) => r.effect.type === 'suggest' && r.effect.menuIds.includes(m.id)).map((r) => `rule “${n(r.title)}”`)]
+      if (usedIn.length) {
+        setMsg(`“${n(m.name)}” is used in ${usedIn.join(', ')}. Take it out there first, then turn it into an item.`)
+        continue
+      }
+      const { error } = await table('fnb_items').upsert(itemToRow(packMenuToItem(catalog, m), tid))
+      if (error) return setMsg(error.message)
+      await table('preset_menus').delete().eq('id', m.id)
+      done.push(n(m.name))
+    }
+    if (done.length) setMsg(`${done.join(', ')} ${done.length === 1 ? 'is' : 'are'} now ${done.length === 1 ? 'an item' : 'items'} sold per pack.`)
+    await reload()
+  }
   return (
     <div className="space-y-5">
+      <p className="text-sm text-soft">
+        <b className="text-ink">Items</b> are picked one by one with a quantity (bites, drinks, packs of 10). <b className="text-ink">Menus</b> are set menus served to every guest, priced per person (coffee break, set lunch).
+      </p>
+      {packs.length > 0 && (
+        <div className="rounded-[14px] bg-warn/10 px-4 py-3 text-sm flex flex-wrap items-center gap-3">
+          <span className="flex-1">{packs.length === 1 ? `“${n(packs[0].name)}” is a menu priced per pack.` : `${packs.length} menus are priced per pack.`} Packs work better as items sold per pack: clients pick how many, and the kitchen sees what's in each.</span>
+          <button className="btn btn-primary !min-h-[38px] !py-1" onClick={() => convert(packs)}>Turn {packs.length === 1 ? 'it' : 'them'} into items</button>
+        </div>
+      )}
+      {msg && <p className="text-sm">{msg}</p>}
       {catalog.fnbCategories.map((c) => (
         <section key={c.id} className="card overflow-hidden">
           <div className="flex items-center justify-between px-5 py-3 bg-cream/50">
             <button className="text-left" onClick={() => onEdit({ kind: 'category', value: c })}>
-              <span className="font-display text-lg">{c.icon} {n(c.name)}</span>
+              <span className="font-display text-lg inline-flex items-center gap-2"><CatIcon value={c.icon} /> {n(c.name)}</span>
               <span className="text-sm text-soft ml-2">{c.presentation.replace(/_/g, ' ')}{c.countsTowardMinDrinkSpend ? ' · counts toward drink minimum' : ''}</span>
             </button>
             <div className="flex gap-2 text-sm">
@@ -195,10 +232,10 @@ export function FnbTab({ catalog, onEdit }: { catalog: Catalog; onEdit: (e: { ki
           </div>
           <ul className="divide-y divide-line text-sm">
             {catalog.presetMenus.filter((m) => m.categoryId === c.id).map((m) => (
-              <li key={m.id}><button className="w-full px-5 py-2.5 flex justify-between hover:bg-voice-soft" onClick={() => onEdit({ kind: 'menu', value: m })}><span>{n(m.name)} <span className="text-soft">· {m.pricing === 'per_person' ? 'per person' : 'pack'}{m.courses.length ? ` · ${m.courses.length} courses` : ''}</span></span><span className="tabular-nums">{m.price.amount ? g(m.price) : 'by dish'}</span></button></li>
+              <li key={m.id}><button className="w-full px-5 py-2.5 flex justify-between hover:bg-voice-soft" onClick={() => onEdit({ kind: 'menu', value: m })}><span>{n(m.name)} <span className="text-soft">· {m.pricing === 'per_person' ? 'per person' : 'per pack (turn into an item)'}{m.courses.length ? ` · ${m.courses.length} courses` : ''}</span></span><span className="tabular-nums">{m.price.amount ? g(m.price) : 'by dish'}</span></button></li>
             ))}
             {catalog.fnbItems.filter((i) => i.categoryId === c.id).map((i) => (
-              <li key={i.id}><button className="w-full px-5 py-2.5 flex justify-between hover:bg-voice-soft" onClick={() => onEdit({ kind: 'item', value: i })}><span>{n(i.name)}{i.serving && <span className="text-soft"> · {i.serving}</span>}</span><span className="tabular-nums">{g(i.price)}</span></button></li>
+              <li key={i.id}><button className="w-full px-5 py-2.5 flex justify-between hover:bg-voice-soft" onClick={() => onEdit({ kind: 'item', value: i })}><span>{n(i.name)}{i.serving && <span className="text-soft"> · {i.serving}</span>}</span><span className="tabular-nums">{g(i.price)}{i.unit === 'pack' ? ` / pack${i.portionQty ? ` of ${i.portionQty}` : ''}` : i.unit !== 'piece' ? ` / ${i.unit}` : ''}</span></button></li>
             ))}
           </ul>
         </section>
@@ -224,7 +261,7 @@ export function ServicesTab({ catalog, onEdit }: { catalog: Catalog; onEdit: (e:
             <div className="flex items-center justify-between px-5 py-3 bg-cream/50">
               {cat ? (
                 <button className="text-left" onClick={() => onEdit({ kind: 'service_category', value: cat })}>
-                  <span className="font-display text-lg">{cat.icon} {n(cat.name)}</span>
+                  <span className="font-display text-lg inline-flex items-center gap-2"><CatIcon value={cat.icon} /> {n(cat.name)}</span>
                   {n(cat.description) && <span className="text-sm text-soft ml-2">{n(cat.description)}</span>}
                 </button>
               ) : (
@@ -254,7 +291,7 @@ export function ServicesTab({ catalog, onEdit }: { catalog: Catalog; onEdit: (e:
 // ─────────────────────────────── Editors ───────────────────────────────
 
 const TABLE: Record<string, string> = { category: 'fnb_categories', item: 'fnb_items', menu: 'preset_menus', space: 'spaces', extra: 'extras', room: 'room_types', event_type: 'event_types', setup_style: 'setup_styles', policy: 'policies', location: 'locations', service_category: 'service_categories', package: 'packages', rate_season: 'rate_seasons', blackout: 'blackouts' }
-const LABEL: Record<string, string> = { category: 'category', item: 'item', menu: 'menu', space: 'space', extra: 'service', room: 'room type', event_type: 'event type', setup_style: 'setup', policy: 'terms', location: 'location', service_category: 'service category', package: 'package', rate_season: 'price period', blackout: 'closed dates' }
+const LABEL: Record<string, string> = { category: 'category', item: 'item', menu: 'menu', space: 'space', extra: 'service', room: 'hotel room type', event_type: 'event type', setup_style: 'setup', policy: 'terms', location: 'location', service_category: 'service category', package: 'package', rate_season: 'price period', blackout: 'closed dates' }
 
 /**
  * Edit one catalog item. With onSubmit, nothing is written: the corrected item is handed back
@@ -361,7 +398,7 @@ export function Editor({ catalog, kind, initial, onClose, onSubmit }: { catalog:
             <label><Label>Until</Label><input className="field" type="time" value={v.availability[0]?.to ?? ''} onChange={(e) => set('availability')([{ ...(v.availability[0] ?? {}), to: e.target.value }])} /></label>
           </div>
           <div>
-            <Label>Pricing</Label>
+            <Label info="Flat rent: one price for the event, however long. Per hour: the hourly rate × the hours booked; clients see how it adds up.">Pricing</Label>
             <div className="flex gap-2 mb-2">
               {(['flat', 'hourly'] as const).map((m) => <button key={m} className={`pill !text-[14px] !py-1 !px-3 ${v.pricing.mode === m ? 'pill-on' : ''}`} onClick={() => set('pricing')(m === 'flat' ? { mode: 'flat', rent: v.pricing.rent ?? v.pricing.hourly } : { mode: 'hourly', hourly: v.pricing.hourly ?? v.pricing.rent, discountTiers: [] })}>{m === 'flat' ? 'Flat rent' : 'Per hour'}</button>)}
             </div>
@@ -370,7 +407,7 @@ export function Editor({ catalog, kind, initial, onClose, onSubmit }: { catalog:
             ) : (
               <div className="space-y-3">
                 <PriceField label="Per hour" value={v.pricing.hourly} onChange={(p) => set('pricing')({ ...v.pricing, hourly: p })} vatRates={vats} />
-                <PriceField label="Minimum charge (optional)" value={v.pricing.minimumCharge} onChange={(p) => set('pricing')({ ...v.pricing, minimumCharge: p.amount ? p : undefined })} vatRates={vats} />
+                <PriceField label="Minimum charge (optional)" info="The least you charge for this hall however short the event, e.g. €200 even for one hour." value={v.pricing.minimumCharge} onChange={(p) => set('pricing')({ ...v.pricing, minimumCharge: p.amount ? p : undefined })} vatRates={vats} />
               </div>
             )}
           </div>
@@ -388,17 +425,17 @@ export function Editor({ catalog, kind, initial, onClose, onSubmit }: { catalog:
       {kind === 'category' && (
         <>
           <LField label="Description" value={v.description} onChange={set('description')} />
-          <label className="block"><Label>Icon</Label><input className="field !w-24" value={v.icon ?? ''} onChange={(e) => set('icon')(e.target.value)} /></label>
+          <IconPicker value={v.icon} onChange={set('icon')} />
           <div>
-            <Label>How clients choose</Label>
+            <Label info={<>“Pick items” suits bites, pastries and drinks: clients choose each one with a quantity. “Set menu” suits coffee breaks and set lunches: one price per person for everyone. “Course menu” lets clients pick one dish per course.</>}>How clients choose</Label>
             <select className="field" value={v.presentation} onChange={(e) => set('presentation')(e.target.value)}>
               <option value="per_item">Pick items and quantities</option>
               <option value="preset_menu">Pick a set menu or package</option>
               <option value="build_your_own">Build a course menu (dish per course)</option>
             </select>
           </div>
-          <NumberField label="Minimum quantity per item" value={v.minQtyPerItem} onChange={set('minQtyPerItem')} />
-          <Toggle label="Counts toward the minimum drink spend" checked={v.countsTowardMinDrinkSpend} onChange={set('countsTowardMinDrinkSpend')} />
+          <NumberField label="Minimum quantity per item" value={v.minQtyPerItem} onChange={set('minQtyPerItem')} info="E.g. 10: clients can't order fewer than 10 of any item in this category. Leave empty for no minimum." />
+          <Toggle label="Counts toward the minimum drink spend" checked={v.countsTowardMinDrinkSpend} onChange={set('countsTowardMinDrinkSpend')} info="If a hall has a minimum drink spend, what clients order from this category counts toward it. Usually on for drinks, off for food." />
           <LField label="Note shown to clients" value={v.note ?? {}} onChange={set('note')} multiline />
         </>
       )}
@@ -408,9 +445,13 @@ export function Editor({ catalog, kind, initial, onClose, onSubmit }: { catalog:
           <LField label="Description" value={v.description} onChange={set('description')} />
           <PriceField label="Price" value={v.price} onChange={set('price')} vatRates={vats} />
           <div className="grid grid-cols-2 gap-3">
-            <label><Label>Unit</Label><select className="field" value={v.unit} onChange={(e) => set('unit')(e.target.value)}>{['piece', 'portion', 'person', 'bottle'].map((u) => <option key={u}>{u}</option>)}</select></label>
-            <label><Label>Serving</Label><input className="field" placeholder="330ml" value={v.serving ?? ''} onChange={(e) => set('serving')(e.target.value || undefined)} /></label>
+            <label><Label info="How the price is counted. Piece: each one (a croissant). Portion: a serving that may hold several pieces. Pack: a fixed set sold as one (10 mini burgers). Person: per guest. Bottle: drinks by the bottle.">Sold per</Label><select className="field" value={v.unit} onChange={(e) => set('unit')(e.target.value)}>{ITEM_UNITS.map(([u, label]) => <option key={u} value={u}>{label}</option>)}</select></label>
+            <label><Label hint="optional">Serving</Label><input className="field" placeholder="330ml, 400g" value={v.serving ?? ''} onChange={(e) => set('serving')(e.target.value || undefined)} /></label>
           </div>
+          {(v.unit === 'pack' || v.unit === 'portion') && (
+            <NumberField label={v.unit === 'pack' ? 'Pieces in each pack' : 'Pieces in each portion'} hint="optional, shown to clients" value={v.portionQty} onChange={set('portionQty')} />
+          )}
+          {v.unit === 'pack' && <p className="text-sm text-soft -mt-1">Put what's in the pack in the description, e.g. “5 mini burgers, 5 chicken skewers”. Clients see it, and so does the kitchen.</p>}
           <Chips label="Dietary" options={['vegetarian', 'vegan', 'gluten_free', 'lactose_free'].map((d) => ({ id: d, name: d.replace('_', '-') }))} value={v.dietary} onChange={set('dietary')} />
           <Images tenantId={tid} value={v.imageUrl ? [v.imageUrl] : []} onChange={(l) => set('imageUrl')(l[l.length - 1])} />
         </>
@@ -419,11 +460,12 @@ export function Editor({ catalog, kind, initial, onClose, onSubmit }: { catalog:
       {kind === 'menu' && (
         <>
           <LField label="Description" value={v.description} onChange={set('description')} multiline />
-          <div className="grid grid-cols-2 gap-3">
-            <label><Label>Priced</Label><select className="field" value={v.pricing} onChange={(e) => set('pricing')(e.target.value)}><option value="per_person">Per person</option><option value="per_pack">Per pack</option></select></label>
-            <NumberField label="Minimum people" value={v.minPeople} onChange={set('minPeople')} />
-          </div>
-          <PriceField label="Price (leave 0 if priced by dish)" value={v.price} onChange={set('price')} vatRates={vats} />
+          {v.pricing === 'per_pack' && (
+            <p className="rounded-[12px] bg-warn/10 px-3 py-2 text-sm">This menu is priced per pack. Packs are now items sold per pack: close this and use “Turn into items” at the top of Food and drinks.</p>
+          )}
+          <p className="text-sm text-soft">A set menu is served to every guest and priced per person. For something sold in packs (“10 mini burgers”), add an item sold per pack instead.</p>
+          <NumberField label="Minimum people" value={v.minPeople} onChange={set('minPeople')} info="The smallest group this menu is served to. Smaller groups are charged for this many people." />
+          <PriceField label="Price per person (leave 0 if priced by dish)" value={v.price} onChange={set('price')} vatRates={vats} />
           <div className="space-y-3">
             <Label>Courses</Label>
             {(v as PresetMenu).courses.map((co, ci) => (
@@ -456,20 +498,20 @@ export function Editor({ catalog, kind, initial, onClose, onSubmit }: { catalog:
           <PriceField label="Price" value={v.price} onChange={set('price')} vatRates={vats} />
           <div className="grid grid-cols-2 gap-3">
             <label><Label>Per</Label><select className="field" value={v.unit} onChange={(e) => set('unit')(e.target.value)}>{['event', 'unit', 'hour', 'person'].map((u) => <option key={u}>{u}</option>)}</select></label>
-            <NumberField label="Max quantity" value={v.maxQty} onChange={(x) => set('maxQty')(x ?? 1)} />
+            <NumberField label="Max quantity" value={v.maxQty} onChange={(x) => set('maxQty')(x ?? 1)} info="How many a client can order. 1 = it's either on or off (a DJ); more = they pick a number (microphones)." />
           </div>
           <Chips label="Offered in (none = everywhere)" options={spaces} value={v.spaceIds} onChange={set('spaceIds')} />
-          <Chips label="Included free in" options={spaces} value={v.complimentaryInSpaceIds} onChange={set('complimentaryInSpaceIds')} />
+          <Chips label="Included free in" options={spaces} value={v.complimentaryInSpaceIds} onChange={set('complimentaryInSpaceIds')} info="In these halls the service is part of the hire: it shows on the offer as included, at no charge." />
         </>
       )}
 
       {kind === 'room' && (
         <>
-          <LField label="Amenities" value={v.amenities} onChange={set('amenities')} multiline />
+          <AmenityChips value={v.amenities} onChange={set('amenities')} />
           <Images tenantId={tid} value={v.images} onChange={set('images')} />
-          <PriceField label="Single use / night" value={v.priceSingle} onChange={set('priceSingle')} vatRates={vats} />
+          <PriceField label="Single use / night" info="One guest in the room, per night. Accommodation usually has its own VAT rate: pick it next to the price." value={v.priceSingle} onChange={set('priceSingle')} vatRates={vats} />
           <PriceField label="Double use / night" value={v.priceDouble} onChange={set('priceDouble')} vatRates={vats} />
-          <PriceField label="Breakfast per person (optional)" value={v.breakfastPerPerson} onChange={(p) => set('breakfastPerPerson')(p.amount ? p : undefined)} vatRates={vats} />
+          <PriceField label="Breakfast per person (optional)" info="Leave at 0 if breakfast is included in the room rate. Otherwise clients can add it per guest per night." value={v.breakfastPerPerson} onChange={(p) => set('breakfastPerPerson')(p.amount ? p : undefined)} vatRates={vats} />
         </>
       )}
 
@@ -478,7 +520,7 @@ export function Editor({ catalog, kind, initial, onClose, onSubmit }: { catalog:
       )}
       {kind === 'event_type' && (
         <>
-          <label className="block"><Label>Icon</Label><input className="field !w-24" value={v.icon ?? ''} onChange={(e) => set('icon')(e.target.value)} /></label>
+          <IconPicker value={v.icon} onChange={set('icon')} />
           <Chips label="Food and drinks offered for this type" options={cats} value={v.fnbCategoryIds} onChange={set('fnbCategoryIds')} />
         </>
       )}
@@ -504,7 +546,7 @@ export function Editor({ catalog, kind, initial, onClose, onSubmit }: { catalog:
       {kind === 'service_category' && (
         <>
           <LField label="Description (optional)" value={v.description} onChange={set('description')} />
-          <label className="block"><Label>Icon</Label><input className="field !w-24" value={v.icon ?? ''} onChange={(e) => set('icon')(e.target.value || undefined)} /></label>
+          <IconPicker value={v.icon} onChange={set('icon')} />
           {exists && <p className="text-xs text-mute">Deleting a category keeps its services; they move to "Other services".</p>}
         </>
       )}
@@ -513,17 +555,17 @@ export function Editor({ catalog, kind, initial, onClose, onSubmit }: { catalog:
         <>
           <LField label="What's included, in a sentence" value={v.description} onChange={set('description')} multiline />
           <div className="grid grid-cols-2 gap-3">
-            <label><Label>Priced</Label><select className="field" value={v.pricing} onChange={(e) => set('pricing')(e.target.value)}><option value="per_person">Per person</option><option value="flat">One price for the event</option></select></label>
+            <label><Label info="Per person: the price × guests (a day-delegate rate). One price: a fixed amount for the whole event (a wedding package).">Priced</Label><select className="field" value={v.pricing} onChange={(e) => set('pricing')(e.target.value)}><option value="per_person">Per person</option><option value="flat">One price for the event</option></select></label>
             <div className="grid grid-cols-2 gap-2">
               <NumberField label="Min guests" value={v.minGuests} onChange={set('minGuests')} />
               <NumberField label="Max guests" value={v.maxGuests} onChange={set('maxGuests')} />
             </div>
           </div>
           <PriceField label={v.pricing === 'per_person' ? 'Price per person' : 'Price'} value={v.price} onChange={set('price')} vatRates={vats} />
-          <Chips label="Bookable in (none = every space)" options={spaces} value={v.spaceIds} onChange={set('spaceIds')} />
+          <Chips label="Bookable in (none = every space)" options={spaces} value={v.spaceIds} onChange={set('spaceIds')} info="Clients only see this package after choosing one of these halls." />
           <div className="flex flex-col items-start gap-2">
-            <Toggle label="Hall hire is included" checked={v.includesSpaceRent} onChange={set('includesSpaceRent')} />
-            <Toggle label="No minimum drink spend with this package" checked={v.waivesMinDrinkSpend} onChange={set('waivesMinDrinkSpend')} />
+            <Toggle label="Hall hire is included" checked={v.includesSpaceRent} onChange={set('includesSpaceRent')} info="On: the hall costs nothing extra with this package. Off: the hall is charged on top at its normal price." />
+            <Toggle label="No minimum drink spend with this package" checked={v.waivesMinDrinkSpend} onChange={set('waivesMinDrinkSpend')} info="On: a hall's minimum drink spend doesn't apply when the client books this package." />
           </div>
           <Chips label="Menus included (served to every guest)" options={catalog.presetMenus.filter((m) => m.pricing === 'per_person').map((m) => ({ id: m.id, name: n(m.name) }))} value={v.menuIds} onChange={set('menuIds')} />
           <div>

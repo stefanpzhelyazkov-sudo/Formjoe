@@ -26,7 +26,7 @@ export const DESTINATION: Record<Entity, string> = {
   extra: 'Services',
   service_category: 'Services',
   package: 'Packages',
-  room: 'Rooms',
+  room: 'Hotel accommodation',
   fee: 'Fees',
   rate_season: 'Price calendar',
   event_type: 'Event types',

@@ -338,7 +338,8 @@ export function priceSelection(shared: Catalog, sel: Selection): PricedOffer {
     const free = Math.min(qty, pkgItems.get(itemId) ?? 0)
     if (free > 0) lines.push(line('fnb', itemId, item.name, free, { ...item.price, amount: 0 }, { detail: INCLUDED, group: cat?.id, complimentary: true }))
     if (qty - free > 0) {
-      const l = line('fnb', itemId, item.name, qty - free, item.price, { detail: cat?.name, group: cat?.id })
+      const contents = item.unit === 'pack' && Object.values(item.description ?? {}).some(Boolean) ? item.description : undefined
+      const l = line('fnb', itemId, item.name, qty - free, item.price, { detail: contents ?? cat?.name, group: cat?.id })
       if (cat?.countsTowardMinDrinkSpend) drinksNet += l.net
       lines.push(l)
     }

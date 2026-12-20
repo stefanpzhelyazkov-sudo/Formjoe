@@ -158,3 +158,10 @@ Onboarding has 8 steps; "Terms & rules" replaced the separate Terms and House ru
 - **Deposits**: `depositFor()` in `domain/rules.ts` takes the first active `deposit` rule whose scope matches, else the terms' default. The offer prints `depositLine()` under the total ("Deposit 50% = €X, due on acceptance · Balance €Y due N days before the event"); the request page shows the same, and each offer version saves it in `policy_snapshot.deposit`.
 - **Guided rule builder** (`staff/rule-builder.tsx`): the kinds of rules with examples; tapped examples go to the text Joe reads, and are ticked once a rule's `source.text` contains them. "Set it up myself" opens the rule form with that type.
 - **Reply language**: Joe answers in the language staff typed (`replyLanguage()`); with only files, English.
+
+## Catalog polish
+- **Packs are items** (`unit: 'pack'`, `portionQty` = pieces in it, contents in the description, which prints on the offer line and the kitchen sheet). Set menus are per person only. Old `per_pack` menus show a "Turn them into items" banner on Food and drinks (`domain/packs.ts` → `packMenuToItem`); a pack the setup assistant reads from a file is saved as an item.
+- Staff screens say **Hotel accommodation** for rooms (clients already see "Accommodation").
+- Room **amenities** are chips with suggestions (`staff/amenities.tsx`); still stored one per line per language.
+- **Icons** are drawn line icons stored by key (`ui/icons.tsx`); older emoji show as the matching drawn icon.
+- Fields that need it have an ⓘ explanation (`Info`, and the `info` prop on Label and the field components). Packages have "See an example" with a one-tap draft (`staff/package-example.tsx`).

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { CatIcon } from '../ui/icons'
 import type { FlowAction, FlowState, SpaceCandidate } from '@domain/flow.ts'
 import { extrasFor, packagesNow, selectionOf } from '@domain/flow.ts'
 import { requiredExtras, suggestionsFor } from '@domain/rules.ts'
@@ -491,7 +492,7 @@ export function FnbPicker({ catalog, flow, act, busy }: StepProps) {
           <section key={cat.id} className="card overflow-hidden">
             <button className="w-full flex items-center justify-between px-5 py-4 text-left" onClick={() => toggle(cat.id)}>
               <span className="flex items-center gap-3">
-                <span className="text-xl" aria-hidden>{cat.icon}</span>
+                <CatIcon value={cat.icon} size={22} />
                 <span>
                   <span className="font-display text-lg">{l(cat.name)}</span>
                   {cat.minQtyPerItem ? <span className="ml-2 text-xs text-soft">{t('min')} {cat.minQtyPerItem} / {t('each')}</span> : null}
@@ -516,8 +517,9 @@ export function FnbPicker({ catalog, flow, act, busy }: StepProps) {
                           {it.imageUrl && <img src={it.imageUrl} alt="" className="h-12 w-12 rounded-[10px] object-cover" loading="lazy" />}
                           <div className="flex-1 min-w-0">
                             <div className="text-[15px]">{l(it.name)}{it.serving && <span className="text-soft"> · {it.serving}</span>}</div>
+                            {it.unit === 'pack' && l(it.description) && <div className="text-[13px] text-soft">{l(it.description)}</div>}
                             <div className="text-sm text-soft tabular-nums">
-                              {money(gross(it.price), catalog.tenant.currency, locale)} / {it.unit === 'portion' ? (locale === 'bg' ? 'порция' : 'portion') : t('each')}
+                              {money(gross(it.price), catalog.tenant.currency, locale)} / {it.unit === 'portion' ? (locale === 'bg' ? 'порция' : 'portion') : it.unit === 'pack' ? (locale === 'bg' ? `пакет${it.portionQty ? ` от ${it.portionQty}` : ''}` : `pack${it.portionQty ? ` of ${it.portionQty}` : ''}`) : t('each')}
                               {it.dietary.length > 0 && <span className="ml-2 text-ok">{it.dietary.join(' · ')}</span>}
                             </div>
                             {below && <div className="text-xs text-bad">{t('min')} {cat.minQtyPerItem}</div>}

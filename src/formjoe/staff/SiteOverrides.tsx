@@ -6,7 +6,7 @@ import { money } from '../lib/format'
 import { table } from '../lib/supabase'
 import { Label, PriceField } from '../ui/fields'
 
-const KIND_LABEL: Record<OverrideKind, string> = { fnb_item: 'Food or drink item', preset_menu: 'Set menu', extra: 'Service', package: 'Package', room: 'Room type' }
+const KIND_LABEL: Record<OverrideKind, string> = { fnb_item: 'Food or drink item', preset_menu: 'Set menu', extra: 'Service', package: 'Package', room: 'Hotel room type' }
 const n = (v: Record<string, string | undefined>) => tx(v, 'en')
 const newId = () => `ovr_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 

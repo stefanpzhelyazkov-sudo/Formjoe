@@ -5,6 +5,7 @@
  * (references, prices, required text) and fills defaults, so a hallucinated
  * id or a float price can never reach the database.
  */
+import { packMenuToItem } from './packs.ts'
 import { normalizeFee } from './fees.ts'
 import { toCents } from './money.ts'
 import type { Blackout, Catalog, EventType, Extra, FnbCategory, FnbItem, Id, Localized, Location, Package, PresetMenu, Price, RateSeason, RoomType, ServiceCategory, SetupStyle, Space, Weekday } from './types.ts'
@@ -223,6 +224,13 @@ export function applyPatch(input: Catalog, rawPatch: CatalogPatch): PatchResult 
             promoLabel: v.promoLabel ? localized(v.promoLabel) : existing?.promoLabel,
             imageUrl: v.imageUrl ?? existing?.imageUrl,
             sort: v.sort ?? existing?.sort ?? c.presetMenus.filter((x) => x.categoryId === categoryId).length,
+          }
+          if (menu.pricing === 'per_pack' && !existing) {
+            // Packs are items now ("10 mini burgers", unit 'pack').
+            const item = packMenuToItem(c, menu)
+            c.fnbItems = [...c.fnbItems, item]
+            applied.push({ index, entity: 'item', id: item.id, kind: 'create', label: label(item.name) })
+            return
           }
           c.presetMenus = existing ? c.presetMenus.map((x) => (x.id === menu.id ? menu : x)) : [...c.presetMenus, menu]
           applied.push({ index, entity: 'menu', id: menu.id, kind: existing ? 'update' : 'create', label: label(menu.name) })
