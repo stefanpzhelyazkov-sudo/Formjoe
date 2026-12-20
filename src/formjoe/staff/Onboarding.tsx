@@ -2,13 +2,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { setupProgress, type CatalogPatch } from '@domain/catalog-patch.ts'
 import { tx } from '@domain/i18n.ts'
-import type { Catalog, EventType } from '@domain/types.ts'
+import type { Catalog, EventType, Localized, Policy, Rule } from '@domain/types.ts'
+import { policyToRow } from '@domain/db.ts'
+import { sanitizeHtml, textToHtml } from '@domain/richtext.ts'
+import { DepositFields, RichTextL, type DepositValue } from '../ui/richtext'
+import { RuleBuilder } from './rule-builder'
 import { fn } from '../lib/api'
 import { supabase } from '../lib/supabase'
 import { checkRules } from '@domain/rules.ts'
 import { Label, LField, NumberField } from '../ui/fields'
 import { Editor, FnbTab, List, newId, ServicesTab, upload } from './Catalog'
-import { RuleCard } from './Rules'
+import { blankRule, defaultEffect, RuleCard, RuleEditor } from './Rules'
 import { type Attachment, type Msg } from './Setup'
 import { Review } from './proposal'
 import { JoeAvatar } from '../ui/brand'
@@ -32,8 +36,7 @@ const STEPS = [
   { key: 'halls', title: 'Halls and spaces', hint: 'Photos, setups, capacity, pricing' },
   { key: 'fnb', title: 'Food and drinks', hint: 'Menus, bites, drinks, packages' },
   { key: 'extras', title: 'Services and rooms', hint: 'Equipment, entertainment, packages, rooms' },
-  { key: 'terms', title: 'Terms', hint: 'Deposit, cancellation, conditions' },
-  { key: 'rules', title: 'House rules', hint: 'Fees, limits, requirements, tone' },
+  { key: 'terms', title: 'Terms & rules', hint: 'Deposit, conditions, house rules' },
   { key: 'live', title: 'Go live', hint: 'Test and publish your link' },
 ] as const
 type StepKey = (typeof STEPS)[number]['key']
@@ -93,14 +96,9 @@ const WHY: Record<StepKey, { matters: string; clients: string; tip: string }> = 
     tip: 'Group services in your own categories, e.g. AV, Entertainment, Decor. Mark items that are free in certain halls.',
   },
   terms: {
-    matters: 'The conditions every offer carries: deposit, cancellation and deadlines.',
-    clients: 'A Terms section at the end of each offer.',
-    tip: 'Specific conditions (weddings, weekends) go in House rules next, so they print only when they apply.',
-  },
-  rules: {
-    matters: 'Your house rules make FormJoe quote like your best sales manager: late fees, minimum spends, closed slots, must-have services.',
-    clients: 'Correct prices, clear reasons when something is not possible, and suggestions at the right moment.',
-    tip: 'Write them as you would brief a new colleague, or upload your T&Cs. Nothing applies until you approve it.',
+    matters: 'The conditions every offer carries, plus the rules your sales team always checks: late finishes, minimum spends, deposits for weddings, what is mandatory.',
+    clients: 'A deposit line and a Terms section on each offer, correct prices, and clear reasons when something is not possible.',
+    tip: 'Start from your last offer or T&Cs: "Fill in from my files" takes the terms; the examples below cover the rest. Nothing applies until you approve it.',
   },
   live: {
     matters: 'Clients can only start requests once you go live. Test runs never send emails.',
@@ -124,14 +122,17 @@ export function Onboarding() {
 
   // Resume where the venue left off.
   useEffect(() => {
-    const saved = (tenantRow?.onboarding as { step?: StepKey } | undefined)?.step
-    if (saved && saved !== ('done' as StepKey)) setStep(saved)
+    const raw = (tenantRow?.onboarding as { step?: string } | undefined)?.step
+    // "House rules" was its own step before it joined Terms.
+    const saved = (raw === 'rules' ? 'terms' : raw) as StepKey | undefined
+    if (saved && saved !== ('done' as StepKey) && STEPS.some((s) => s.key === saved)) setStep(saved)
   }, [tenantRow])
 
   const go = useCallback(
     async (next: StepKey | 'done') => {
       // Only move the saved progress forward; revisiting an earlier step never rewinds it.
-      const saved = (tenantRow?.onboarding as { step?: string } | undefined)?.step
+      const raw = (tenantRow?.onboarding as { step?: string } | undefined)?.step
+      const saved = raw === 'rules' ? 'terms' : raw
       const order = [...STEPS.map((s) => s.key as string), 'done']
       if (tenant && order.indexOf(next) > order.indexOf(saved ?? 'venue'))
         await supabase.from('tenants').update({ onboarding: { ...((tenantRow?.onboarding as object) ?? {}), step: next } }).eq('id', tenant.id)
@@ -190,8 +191,7 @@ export function Onboarding() {
             {step === 'halls' && <HallsStep website={tenantRow.website as string | undefined} catalog={catalog} reload={reload} onNext={() => go(next)} onBack={() => prev && setStep(prev)} />}
             {step === 'fnb' && <FnbStep website={tenantRow.website as string | undefined} catalog={catalog} reload={reload} onNext={() => go(next)} onBack={() => prev && setStep(prev)} />}
             {step === 'extras' && <ExtrasStep website={tenantRow.website as string | undefined} catalog={catalog} reload={reload} onNext={() => go(next)} onBack={() => prev && setStep(prev)} />}
-            {step === 'terms' && <TermsStep catalog={catalog} onSaved={() => go(next)} onBack={() => prev && setStep(prev)} />}
-            {step === 'rules' && <RulesStep catalog={catalog} reload={reload} onNext={() => go(next)} onBack={() => prev && setStep(prev)} />}
+            {step === 'terms' && <TermsStep catalog={catalog} reload={reload} onNext={() => go(next)} onBack={() => prev && setStep(prev)} />}
             {step === 'live' && <LiveStep catalog={catalog} row={tenantRow} percent={progress?.percent ?? 0} canGoLive={!!progress?.canGoLive} onDone={() => go('done')} onBack={() => prev && setStep(prev)} />}
           </>
         )}
@@ -923,92 +923,165 @@ function ExtrasStep({ catalog, reload, onNext, onBack, website }: { catalog: Cat
   )
 }
 
-// ─────────────────────────────── 7. Terms ───────────────────────────────
+// ─────────────────────────────── 7. Terms & rules ───────────────────────────────
 
+/** FormJoe's starting draft. The deposit and balance print from the fields above it, not from this text. */
 const DEFAULT_TERMS = {
-  en: 'The event is confirmed upon written confirmation and payment of a 50% deposit. The deposit is refundable if the event is cancelled at least 10 days before the event date. Final guest numbers and menu choices are due 5 working days before the event. The balance is due within 3 days after the event.',
-  bg: 'Събитието се потвърждава с писмено потвърждение и плащане на 50% депозит. Депозитът се възстановява при отказ най-малко 10 дни преди датата на събитието. Окончателният брой гости и изборът на меню се подават до 5 работни дни преди събитието. Остатъкът се заплаща до 3 дни след събитието.',
+  en: '<h3>Booking</h3><p>The event is confirmed once the offer is accepted in writing and the deposit is paid.</p><h3>Cancellation</h3><p>The deposit is refunded if the event is cancelled at least 10 days before the event date.</p><h3>Final details</h3><p>Final guest numbers and menu choices are due 5 working days before the event. You pay for the confirmed number of guests or more.</p>',
+  bg: '<h3>Резервация</h3><p>Събитието се потвърждава след писмено приемане на офертата и плащане на депозита.</p><h3>Отказ</h3><p>Депозитът се възстановява при отказ най-малко 10 дни преди датата на събитието.</p><h3>Окончателни детайли</h3><p>Окончателният брой гости и изборът на меню се подават до 5 работни дни преди събитието. Заплаща се потвърденият брой гости или повече.</p>',
+}
+const TERMS_FOCUS = 'terms and conditions and house rules: deposits and payment terms, cancellation, minimum numbers or spends, opening and finishing times, overtime, surcharges and service charges, what is included or mandatory, restrictions'
+
+/** Pick the terms out of each uploaded file (cached per file and shared with the rules below). */
+async function pickTerms(up: ReturnType<typeof useUploads>, tenantId: string, setPhase: (s: string) => void): Promise<Attachment[]> {
+  const out: Attachment[] = []
+  for (const [i, f] of up.readyItems.entries()) {
+    let picked = f.extracts?.rules
+    if (picked === undefined) {
+      setPhase(`Looking for terms in ${f.name} (file ${i + 1} of ${up.readyItems.length})`)
+      const r = await fn<{ text: string } | { error: string }>('staff', 'setup/extract', { body: { tenantId, name: f.name, text: f.attachment!.value, focus: TERMS_FOCUS } })
+      if ('error' in r) throw new Error(`${f.name}: ${r.error}`)
+      picked = r.text
+      up.setExtract(f.id, 'rules', picked)
+    }
+    if (picked) out.push({ kind: 'text', name: f.name, value: picked })
+  }
+  return out
 }
 
-function TermsStep({ catalog, onSaved, onBack }: { catalog: Catalog; onSaved: () => void; onBack: () => void }) {
+function TermsStep({ catalog, reload, onNext, onBack }: { catalog: Catalog; reload: () => Promise<void>; onNext: () => void; onBack: () => void }) {
+  const { tenant } = useSession()
   const existing = catalog.policies[0]
-  const strip = (h?: string) => (h ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
-  const [body, setBody] = useState<{ en?: string; bg?: string }>(existing ? { en: strip(existing.body.en), bg: strip(existing.body.bg) } : DEFAULT_TERMS)
-  const [deposit, setDeposit] = useState<number | undefined>(existing?.depositPercent ?? 50)
-  const [err, setErr] = useState<string | null>(null)
   const multiple = catalog.policies.length > 1
-  const save = async () => {
-    if (multiple) return onSaved() // edited per event type in the catalog
-    const html = (t?: string) => (t ? `<p>${t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\n+/g, '</p><p>')}</p>` : undefined)
-    const row = {
-      id: existing?.id ?? newId('pol'),
-      tenant_id: catalog.tenant.id,
-      name: existing?.name ?? 'Terms',
-      body: { en: html(body.en), bg: html(body.bg) },
-      event_type_ids: catalog.eventTypes.map((e) => e.id),
-      deposit_percent: deposit ?? null,
+  const up = useUploads(tenant?.id, { remember: 'onboarding' })
+  const [body, setBody] = useState<Localized>(existing ? { en: textToHtml(existing.body.en), bg: textToHtml(existing.body.bg) } : DEFAULT_TERMS)
+  const [dep, setDep] = useState<DepositValue>(existing ? { depositPercent: existing.depositPercent, depositDueDays: existing.depositDueDays, balanceDaysBefore: existing.balanceDaysBefore } : { depositPercent: 50, balanceDaysBefore: 14 })
+  const [source, setSource] = useState<NonNullable<Policy['source']>>(existing?.source ?? (existing ? { kind: 'typed' } : { kind: 'starter' }))
+  const [filling, setFilling] = useState(false)
+  const [phase, setPhase] = useState('')
+  const [filled, setFilled] = useState<string | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+
+  const edit = (b: Localized) => {
+    setBody(b)
+    if (source.kind === 'starter') setSource({ kind: 'typed', at: new Date().toISOString() })
+  }
+  const fill = async () => {
+    if (!tenant) return
+    setFilling(true)
+    setErr(null)
+    setFilled(null)
+    try {
+      const attachments = await pickTerms(up, tenant.id, setPhase)
+      if (!attachments.length) throw new Error("I couldn't find any terms in your files.")
+      setPhase('Writing your terms')
+      const r = await fn<{ body: Localized; depositPercent?: number; depositDueDays?: number; balanceDaysBefore?: number; reply: string }>('staff', 'rules/terms', { body: { tenantId: tenant.id, attachments } })
+      if (!r.body.en && !r.body.bg) throw new Error(r.reply || "I couldn't find any terms in your files.")
+      setBody({ en: r.body.en ?? '', bg: r.body.bg ?? '' })
+      if (r.depositPercent) setDep({ depositPercent: r.depositPercent, depositDueDays: r.depositDueDays, balanceDaysBefore: r.balanceDaysBefore })
+      setSource({ kind: 'document', name: attachments.map((a) => a.name).join(', '), at: new Date().toISOString() })
+      setFilled(r.reply || 'Filled in from your files. Check it before you continue.')
+    } catch (e) {
+      setErr((e as Error).message)
+    } finally {
+      setFilling(false)
+      setPhase('')
     }
+  }
+  const save = async () => {
+    if (multiple) return onNext() // several sets of terms: edited per event type in the catalog
+    const row = policyToRow({
+      id: existing?.id ?? newId('pol'),
+      tenantId: catalog.tenant.id,
+      name: existing?.name ?? 'Terms',
+      body: { en: sanitizeHtml(body.en), bg: sanitizeHtml(body.bg) },
+      eventTypeIds: existing?.eventTypeIds.length ? existing.eventTypeIds : catalog.eventTypes.map((e) => e.id),
+      depositPercent: dep.depositPercent || undefined,
+      depositDueDays: dep.depositDueDays || undefined,
+      balanceDaysBefore: dep.balanceDaysBefore || undefined,
+      source,
+    })
     const { error } = await supabase.from('policies').upsert(row as never)
     if (error) return setErr(error.message)
-    onSaved()
+    await reload()
+    onNext()
   }
+  const when = source.at ? ` on ${new Date(source.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : ''
+
   return (
     <div>
-      <StepHead why="terms" title="Terms" sub="The conditions printed on every offer: deposit, cancellation, deadlines. We've drafted a starting point; adjust it to how you work." />
-      {multiple ? (
-        <p className="card p-5 text-sm">You have {catalog.policies.length} sets of terms for different event types. Edit them in Catalog → Terms.</p>
-      ) : (
-        <div className="card p-6 space-y-4">
-          <NumberField label="Deposit %" value={deposit} onChange={setDeposit} hint="shown on the offer" />
-          <LField label="Terms" value={body} onChange={setBody} multiline />
+      <StepHead why="terms" title="Terms & rules" sub="First the terms every offer carries, then the rules for specific cases: weddings, Saturdays, late finishes. Both print on the offer only where they apply." />
+
+      <section className="card p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="font-display text-xl">1. Your standard terms</h2>
+            <p className="text-sm text-soft mt-1">Printed at the end of every offer, under the total. Your team sees the same on each request.</p>
+          </div>
+          {!multiple && !up.readyItems.length && (
+            <label className={`btn btn-ghost !min-h-[40px] cursor-pointer ${up.reading ? 'opacity-50 pointer-events-none' : ''}`} title={UPLOAD_LIMITS}>
+              {up.reading ? 'Opening files…' : 'Fill in from my files'}
+              <input type="file" multiple accept={UPLOAD_ACCEPT} className="hidden" onChange={(e) => { void up.add(e.target.files); e.target.value = '' }} />
+            </label>
+          )}
         </div>
-      )}
+        {!multiple && up.readyItems.length > 0 && !filling && (
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+            <button className="btn btn-primary !min-h-[36px] !py-1" onClick={fill}>Fill in from my {up.readyItems.length === 1 ? 'file' : `${up.readyItems.length} files`}</button>
+            <span className="text-soft">Nothing changes until you save. </span>
+            <label className="text-accent-deep cursor-pointer">+ add a file<input type="file" multiple accept={UPLOAD_ACCEPT} className="hidden" onChange={(e) => { void up.add(e.target.files); e.target.value = '' }} /></label>
+          </div>
+        )}
+        <UploadChips items={up.items} onRemove={up.remove} />
+        {filling && <p className="text-sm text-soft mt-3"><span className="inline-block h-2.5 w-2.5 rounded-full bg-accent animate-pulse mr-2" aria-hidden />{phase || 'Opening files'}…</p>}
+
+        {multiple ? (
+          <p className="mt-4 text-sm">You have {catalog.policies.length} sets of terms for different event types. Edit them in Catalog → Terms.</p>
+        ) : (
+          <>
+            <div className={`mt-4 rounded-[12px] px-4 py-3 text-sm ${source.kind === 'starter' ? 'bg-warn/10' : 'bg-voice-soft'}`}>
+              {source.kind === 'starter' && <><b>Where this text comes from:</b> it is FormJoe's starting draft, not taken from your files. Change anything, or fill it in from your files.</>}
+              {source.kind === 'document' && <><b>Taken from</b> {source.name}{when}. {filled ?? 'Check it before you continue.'}</>}
+              {source.kind === 'typed' && <><b>Written by your team</b>{when}.</>}
+            </div>
+            <div className="mt-5">
+              <h3 className="font-semibold mb-1">Deposit</h3>
+              <p className="text-sm text-soft mb-3">The default for every offer. Need a different deposit for weddings or big groups? Add a “different deposit” rule below; it replaces this one for those bookings.</p>
+              <DepositFields value={dep} onChange={setDep} />
+            </div>
+            <div className="mt-6">
+              <h3 className="font-semibold mb-2">Conditions</h3>
+              <RichTextL value={body} onChange={edit} />
+            </div>
+          </>
+        )}
+      </section>
+
+      <RulesSection catalog={catalog} reload={reload} up={up} />
       {err && <p className="text-bad text-sm mt-3">{err}</p>}
       <Nav onBack={onBack} onNext={save} />
     </div>
   )
 }
 
-// ─────────────────────────────── 8. House rules ───────────────────────────────
-
-const RULE_STARTERS = [
-  'Music and service end at 23:00 from Sunday to Thursday.',
-  '€100 per hour for every hour after midnight.',
-  'Weddings need a 30% deposit when the offer is accepted.',
-  'Minimum food and drinks spend of €1,500 on Saturdays.',
-  'No events can be booked less than 7 days ahead.',
-]
-
-function RulesStep({ catalog, reload, onNext, onBack }: { catalog: Catalog; reload: () => Promise<void>; onNext: () => void; onBack: () => void }) {
+function RulesSection({ catalog, reload, up }: { catalog: Catalog; reload: () => Promise<void>; up: ReturnType<typeof useUploads> }) {
   const { tenant } = useSession()
   const [text, setText] = useState('')
-  const up = useUploads(tenant?.id, { remember: 'onboarding' })
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
+  const [edit, setEdit] = useState<Rule | null>(null)
   const [last, setLast] = useState<{ reply: string; questions: string[]; skipped: { text: string; reason: string }[] } | null>(null)
   const drafts = catalog.rules.filter((r) => r.status === 'draft')
   const active = catalog.rules.filter((r) => r.status === 'active')
   const errors = useMemo(() => new Set(checkRules(catalog, drafts.map((d) => ({ ...d, status: 'active' as const }))).filter((p) => p.severity === 'error').map((p) => p.ruleId)), [catalog, drafts])
-
   const [phase, setPhase] = useState('')
+  const [withFiles, setWithFiles] = useState(false)
   const parse = async () => {
     if (!tenant) return
     setBusy(true)
     setErr(null)
     try {
-      // Pick out only the terms and conditions from each file first (cached per file), so long offers don't time out.
-      const attachments: Attachment[] = []
-      for (const [i, f] of up.readyItems.entries()) {
-        let picked = f.extracts?.rules
-        if (picked === undefined) {
-          setPhase(`Looking for terms and rules in ${f.name} (file ${i + 1} of ${up.readyItems.length})`)
-          const r = await fn<{ text: string } | { error: string }>('staff', 'setup/extract', { body: { tenantId: tenant.id, name: f.name, text: f.attachment!.value, focus: 'terms and conditions and house rules: deposits and payment terms, cancellation, minimum numbers or spends, opening and finishing times, overtime, surcharges and service charges, what is included or mandatory, restrictions' } })
-          if ('error' in r) throw new Error(`${f.name}: ${r.error}`)
-          picked = r.text
-          up.setExtract(f.id, 'rules', picked)
-        }
-        if (picked) attachments.push({ kind: 'text', name: f.name, value: picked })
-      }
+      const attachments = withFiles || !text.trim() ? await pickTerms(up, tenant.id, setPhase) : []
       setPhase('Turning them into rules')
       const r = await fn<{ reply: string; questions: string[]; skipped: { text: string; reason: string }[] }>('staff', 'rules/parse', { body: { tenantId: tenant.id, text, attachments } })
       setLast(r)
@@ -1030,47 +1103,42 @@ function RulesStep({ catalog, reload, onNext, onBack }: { catalog: Catalog; relo
   }
 
   return (
-    <div>
-      <StepHead why="rules" title="House rules" sub="The things your sales team always checks: late fees, minimum spends, when you can't host, what is mandatory, what you recommend. Write them in your own words or upload your terms and conditions." />
-      <div className="card p-5">
-        <div className="flex items-start gap-3 mb-4">
-          <JoeAvatar />
-          <div className="rounded-[14px] rounded-tl-[4px] border border-line bg-white px-4 py-3 text-[15px] leading-[22px] text-ink">
-            {up.readyItems.length > 0 && <>Your {up.readyItems.length === 1 ? 'file is' : `${up.readyItems.length} files are`} ready. Press <b>Turn into rules</b> and I'll pick out only the terms and conditions. </>}
-            On this step you write the rules your team always checks, in your own words. Each one is saved as a draft for you to switch on; charges become fees, switched off. You can edit, switch off or delete any of them later in Rules &amp; memory.
+    <section className="card p-6 mt-6">
+      <h2 className="font-display text-xl">2. Rules for specific cases</h2>
+      <p className="text-sm text-soft mt-1 mb-4">The things your sales team always checks. Tap an example to use it (edit the wording to fit you), write your own, or set one up yourself. Every rule starts as a draft for you to approve; charges become fees, switched off.</p>
+      <RuleBuilder c={catalog} text={text} onAdd={(x) => setText((t) => (t ? `${t}\n${x}` : x))} onManual={(type) => setEdit({ ...blankRule(catalog), effect: defaultEffect(type, catalog) })} />
+
+      <div className="mt-5 flex items-start gap-3">
+        <JoeAvatar />
+        <div className="flex-1">
+          <textarea className="field min-h-[110px]" placeholder={'Write your rules in your own words, one per line. For example:\nWe close at 01:00 on Fridays and Saturdays.'} value={text} onChange={(e) => setText(e.target.value)} />
+          <div className="flex flex-wrap items-center justify-between gap-3 mt-3">
+            <span className="text-sm text-soft">{up.readyItems.length > 0 ? <label className="inline-flex items-center gap-2"><input type="checkbox" checked={withFiles} onChange={(e) => setWithFiles(e.target.checked)} /> Also read my {up.readyItems.length === 1 ? 'file' : `${up.readyItems.length} files`} for rules</label> : 'Joe replies in the language you write in.'}</span>
+            <button className="btn btn-primary" disabled={busy || up.reading || (!text.trim() && !up.ready.length)} onClick={parse}>{busy ? 'Working…' : 'Turn into rules'}</button>
           </div>
+          {busy && phase && <p className="text-sm text-soft mt-3"><span className="inline-block h-2.5 w-2.5 rounded-full bg-accent animate-pulse mr-2" aria-hidden />{phase}…</p>}
+          {last && (
+            <div className="mt-4 rounded-xl bg-cream/60 p-4 text-sm space-y-2">
+              {last.reply && <p>{last.reply}</p>}
+              {last.questions.length > 0 && <ul className="list-disc pl-5">{last.questions.map((q, i) => <li key={i}>{q}</li>)}</ul>}
+              {last.skipped.length > 0 && <ul className="list-disc pl-5 text-soft">{last.skipped.map((s, i) => <li key={i}>“{s.text}”: {s.reason}</li>)}</ul>}
+            </div>
+          )}
+          {err && <p className="text-bad text-sm mt-3">{err}</p>}
         </div>
-        <textarea className="field min-h-[120px]" placeholder={'For example:\n' + RULE_STARTERS.slice(0, 3).join('\n')} value={text} onChange={(e) => setText(e.target.value)} />
-        <div className="flex flex-wrap gap-2 mt-3">
-          {RULE_STARTERS.map((x) => <button key={x} className="chip !text-xs" onClick={() => setText((t) => (t ? `${t}\n${x}` : x))}>{x}</button>)}
-        </div>
-        <UploadChips items={up.items} onRemove={up.remove} />
-        {up.items.length > 0 && <p className="text-xs text-soft mt-2">Files from the earlier steps are read too, for terms and conditions only. Remove any you don't want here.</p>}
-        <div className="flex items-center justify-between mt-4 gap-3">
-          <label className={`text-sm text-accent-deep cursor-pointer ${up.full ? 'opacity-50 pointer-events-none' : ''}`} title={UPLOAD_LIMITS}>+ Upload your T&amp;Cs or a past offer<input type="file" multiple accept={UPLOAD_ACCEPT} className="hidden" onChange={(e) => { void up.add(e.target.files); e.target.value = '' }} /></label>
-          <button className="btn btn-primary" disabled={busy || up.reading || (!text.trim() && !up.ready.length)} onClick={parse}>{busy ? 'Working…' : up.reading ? 'Opening files…' : 'Turn into rules'}</button>
-        </div>
-        {busy && phase && <p className="text-sm text-soft mt-3"><span className="inline-block h-2.5 w-2.5 rounded-full bg-accent animate-pulse mr-2" aria-hidden />{phase}…</p>}
-        {last && (
-          <div className="mt-4 rounded-xl bg-cream/60 p-4 text-sm space-y-2">
-            {last.reply && <p>{last.reply}</p>}
-            {last.questions.length > 0 && <ul className="list-disc pl-5">{last.questions.map((q, i) => <li key={i}>{q}</li>)}</ul>}
-            {last.skipped.length > 0 && <ul className="list-disc pl-5 text-soft">{last.skipped.map((s, i) => <li key={i}>“{s.text}”: {s.reason}</li>)}</ul>}
-          </div>
-        )}
       </div>
-      {err && <p className="text-bad text-sm mt-3">{err}</p>}
 
       {drafts.length > 0 && (
         <div className="mt-6">
           <div className="flex items-end justify-between mb-3">
-            <h2 className="font-display text-xl">Check these ({drafts.length})</h2>
+            <h3 className="font-display text-lg">Check these ({drafts.length})</h3>
             {drafts.length > 1 && <button className="btn btn-primary !py-1.5" onClick={() => status(drafts.filter((d) => !errors.has(d.id)).map((d) => d.id), 'active')}>Approve all</button>}
           </div>
           <div className="space-y-3">
             {drafts.map((r) => (
               <RuleCard key={r.id} c={catalog} r={r} actions={
                 <>
+                  <button className="text-sm underline text-soft" onClick={() => setEdit(r)}>Edit</button>
                   <button className="text-bad text-sm" onClick={() => status([r.id], null)}>Discard</button>
                   <button className="btn btn-primary !py-1.5" disabled={errors.has(r.id)} onClick={() => status([r.id], 'active')}>Approve</button>
                 </>
@@ -1080,10 +1148,11 @@ function RulesStep({ catalog, reload, onNext, onBack }: { catalog: Catalog; relo
         </div>
       )}
       {active.length > 0 && <p className="text-sm text-ok mt-4">{active.length} rule{active.length > 1 ? 's' : ''} active. Edit, pause or test them any time under Rules &amp; memory.</p>}
-      <Nav onBack={onBack} onNext={onNext} nextLabel={active.length ? 'Continue' : 'Skip for now'} hint={drafts.length ? `${drafts.length} waiting for your check` : undefined} />
-    </div>
+      {edit && <RuleEditor c={catalog} initial={edit} onClose={async (saved) => { setEdit(null); if (saved) await reload() }} />}
+    </section>
   )
 }
+
 
 // ─────────────────────────────── 9. Go live ───────────────────────────────
 
@@ -1096,7 +1165,7 @@ function LiveStep({ catalog, row, percent, canGoLive, onDone, onBack }: { catalo
     if (!row.events_email) m.push('Events email (Your venue)')
     if (catalog.spaces.some((s) => !s.images.length)) m.push('Photos for every hall')
     if (catalog.spaces.some((s) => s.active && !s.areaSqm)) m.push('Size (m²) for every hall')
-    if (catalog.rules.some((r) => r.status === 'draft')) m.push('House rules waiting for your check')
+    if (catalog.rules.some((r) => r.status === 'draft')) m.push('Rules waiting for your check')
     return m
   }, [row, catalog])
   const test = async () => {

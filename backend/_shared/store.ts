@@ -4,6 +4,7 @@ import { CATALOG_TABLES, catalogFromRows, type CatalogTable } from './domain/db.
 import type { FlowState } from './domain/flow.ts'
 import type { PricedOffer } from './domain/pricing.ts'
 import type { Catalog } from './domain/types.ts'
+import { depositFor, policyFor } from './domain/rules.ts'
 import { env, HttpError, sha256Hex } from './http.ts'
 
 /**
@@ -126,7 +127,11 @@ export async function insertOffer(inq: Row, offer: PricedOffer, catalog: Catalog
   const { data: last } = await db().from('offers').select('version').eq('inquiry_id', inq.id).order('version', { ascending: false }).limit(1).maybeSingle()
   const version = (last?.version ?? 0) + 1
   const hash = await sha256Hex(JSON.stringify(catalog))
-  const policy = catalog.policies.find((p) => p.eventTypeIds.includes(inq.event_type_id ?? '')) ?? null
+  // What the client agreed to: the terms and the deposit as printed on this version.
+  const sel = inq.flow?.selection ?? {}
+  const terms = policyFor(catalog, inq.event_type_id ?? sel.eventTypeId)
+  const deposit = depositFor(catalog, { date: inq.event_date ?? sel.date, startTime: inq.start_time ?? sel.startTime, endTime: inq.end_time ?? sel.endTime, guests: inq.guests ?? sel.guests ?? 0, spaceId: sel.spaceId, eventTypeId: inq.event_type_id ?? sel.eventTypeId }, offer.totals.gross)
+  const policy = terms || deposit ? { ...(terms ?? {}), ...(deposit ? { deposit } : {}) } : null
   // A new version replaces the open ones; it is valid for the venue's offer validity (default 14 days).
   await db().from('offers').update({ status: 'superseded' }).eq('inquiry_id', inq.id).in('status', ['sent', 'viewed', 'changes_requested'])
   const { data: t } = await db().from('tenants').select('offer_validity_days').eq('id', inq.tenant_id).single()

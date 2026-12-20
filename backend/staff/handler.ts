@@ -20,7 +20,7 @@ import { applyPatch, applyUndo, undoFor, withEdits, type CatalogPatch } from '..
 import { writeApplied } from '../_shared/catalog-writer.ts'
 import { body, HttpError, json, segments, wrap } from '../_shared/http.ts'
 import { extractFor, readUpload, setupTurn, venueFromWebsite, type SetupAttachment } from '../_shared/setup-brain.ts'
-import { rulesTurn } from '../_shared/rules-brain.ts'
+import { rulesTurn, termsFromFiles } from '../_shared/rules-brain.ts'
 import { ruleToRow, feeToRow } from '../_shared/domain/db.ts'
 import { activity, upsertContact } from '../_shared/crm-store.ts'
 import { appUrl, db, loadCatalog, requireRole, requireUser } from '../_shared/store.ts'
@@ -65,6 +65,17 @@ export const handler = wrap(async (req) => {
       if (error) throw new HttpError(500, error.message)
     }
     return json(turn)
+  }
+
+  // Draft the standard terms from the venue's files (not saved: staff check and edit first).
+  if (a === 'rules' && b === 'terms') {
+    const tenantId = String(input.tenantId)
+    await requireRole(userId, tenantId, ALL)
+    const attachments = (Array.isArray(input.attachments) ? input.attachments : []).slice(0, 6) as SetupAttachment[]
+    if (!attachments.length) throw new HttpError(400, 'Upload a past offer or your T&Cs first.', 'empty')
+    const r = await termsFromFiles(await loadCatalog({ id: tenantId }), attachments)
+    if ('error' in r) throw new HttpError(502, r.error, 'ai_failed')
+    return json(r)
   }
 
   // Reading one uploaded file is used by setup, onboarding and house rules, so any team member may do it.

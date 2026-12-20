@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { HandledBy, useTeam } from './people'
+import { depositFor, depositLine } from '@domain/rules.ts'
+import type { DepositTerms } from '@domain/types.ts'
 import { Link, useParams } from 'react-router-dom'
 import type { FlowState } from '@domain/flow.ts'
 import { tx } from '@domain/i18n.ts'
@@ -138,6 +140,13 @@ export function InquiryDetail() {
           ) : (
             <p className="text-soft text-sm">The client has not submitted yet. Step: {flow?.step ?? '—'}.</p>
           )}
+          {totals && (() => {
+            // The deposit as printed on this offer version (saved with it); older versions work it out from today's terms.
+            const sel = flow?.selection
+            const d = (offer?.policy_snapshot as { deposit?: DepositTerms } | null)?.deposit
+              ?? (sel ? depositFor(catalog, { date: sel.date ?? inq.event_date, startTime: sel.startTime ?? '', endTime: sel.endTime ?? '', guests: sel.guests ?? inq.guests ?? 0, spaceId: sel.spaceId, eventTypeId: sel.eventTypeId }, totals.gross) : undefined)
+            return d ? <p className="mt-3 rounded-[12px] bg-voice-soft px-4 py-2.5 text-sm"><span className="text-soft">On the offer: </span><b>{depositLine(d, (c) => money(c))}</b></p> : null
+          })()}
           <EventFees catalog={catalog} flow={flow} inquiryId={inq.id} hasOffer={!!offer && ['submitted', 'payment_pending', 'confirmed'].includes(inq.status)} onChanged={load} />
           {flow?.brief?.text && (<><h3 className="font-medium mt-6 mb-1">Brief</h3><p className="text-sm whitespace-pre-wrap">{flow.brief.text}</p></>)}
           {flow?.brief?.notes && (<><h3 className="font-medium mt-4 mb-1">Notes for the team</h3><p className="text-sm whitespace-pre-wrap">{flow.brief.notes}</p></>)}

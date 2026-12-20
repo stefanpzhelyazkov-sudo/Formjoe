@@ -4,7 +4,8 @@
  * from the same immutable offer lines, they can never diverge.
  * Output is self-contained, email-safe HTML (inline styles, tables).
  */
-import { termsFor } from './rules.ts'
+import { depositFor, depositLine, policyFor, termsFor } from './rules.ts'
+import { sanitizeHtml } from './richtext.ts'
 import { tx } from './i18n.ts'
 import type { OfferLine, Totals } from './pricing.ts'
 import type { Catalog, Locale, Localized } from './types.ts'
@@ -125,12 +126,15 @@ export function renderOffer(ctx: DocContext): string {
 <tr><td style="padding:4px 0;color:#4a4f5c">${esc(l(T.vat))} ${b.rate}%</td><td style="text-align:right">${m(b.vat)}</td></tr>`
   }
   body += `<tr><td style="padding:10px 0;font-size:18px;font-family:'Literata',Georgia,serif">${esc(l(T.grand))}</td><td style="text-align:right;font-size:18px;font-family:'Literata',Georgia,serif">${m(totals.gross)}</td></tr></table>`
-  const policy = catalog.policies.find((p) => p.eventTypeIds.includes(ctx.inquiry.eventTypeId ?? '')) ?? (catalog.policies.length === 1 ? catalog.policies[0] : undefined)
+  const policy = policyFor(catalog, ctx.inquiry.eventTypeId)
   const i = ctx.inquiry
-  const ruleTerms = termsFor(catalog, { date: i.date, startTime: i.startTime, endTime: i.endTime, guests: i.guests, spaceId: i.spaceId, eventTypeId: i.eventTypeId })
+  const rctx = { date: i.date, startTime: i.startTime, endTime: i.endTime, guests: i.guests, spaceId: i.spaceId, eventTypeId: i.eventTypeId }
+  const ruleTerms = termsFor(catalog, rctx)
+  const deposit = depositFor(catalog, rctx, totals.gross)
+  if (deposit) body += `<p style="margin:12px 0 0;padding:10px 12px;border:1px solid #d5d9e0;border-radius:10px;font-size:14px">${esc(depositLine(deposit, m, locale))}</p>`
   if (policy || ruleTerms.length) {
     body += `<h2 style="font-family:'Literata',Georgia,serif;font-weight:normal;font-size:16px;margin:26px 0 6px">${esc(l(T.policy))}</h2><div style="font-size:12px;color:#4a4f5c;line-height:1.55">`
-    if (policy) body += tx(policy.body, locale)
+    if (policy) body += sanitizeHtml(tx(policy.body, locale))
     if (ruleTerms.length) body += `<ul style="padding-left:18px;margin:8px 0 0">${ruleTerms.map((r) => `<li>${esc(l(r.statement))}</li>`).join('')}</ul>`
     body += `</div>`
   }

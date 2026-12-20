@@ -7,6 +7,8 @@ import { money } from '../lib/format'
 import { supabase, table } from '../lib/supabase'
 import { Chips, Drawer, Label, LField, NumberField, PageHead, PriceField, Toggle } from '../ui/fields'
 import { useCatalog } from './session'
+import { sanitizeHtml, textToHtml } from '@domain/richtext.ts'
+import { DepositFields, RichTextL } from '../ui/richtext'
 import { SiteOverrides } from './SiteOverrides'
 import { FeesTab } from './Fees'
 import { HallSetups, SETUP_SUGGESTIONS } from './setups'
@@ -292,7 +294,7 @@ export function Editor({ catalog, kind, initial, onClose, onSubmit }: { catalog:
         if (problem) throw new Error(problem)
         const row =
           kind === 'category' ? categoryToRow(v) : kind === 'item' ? itemToRow(v, tid) : kind === 'menu' ? menuToRow(v, tid) : kind === 'extra' ? extraToRow(v) : kind === 'room' ? roomToRow(v) : kind === 'event_type' ? eventTypeToRow(v) : kind === 'setup_style' ? setupStyleToRow({ ...v, key: setupKey(catalog, v) }, tid)
-          : kind === 'location' ? locationToRow(v) : kind === 'service_category' ? serviceCategoryToRow(v) : kind === 'package' ? packageToRow(v) : kind === 'rate_season' ? rateSeasonToRow(v) : kind === 'blackout' ? blackoutToRow({ ...v, reason: v.reason && Object.values(v.reason).some(Boolean) ? v.reason : undefined }) : policyToRow(v)
+          : kind === 'location' ? locationToRow(v) : kind === 'service_category' ? serviceCategoryToRow(v) : kind === 'package' ? packageToRow(v) : kind === 'rate_season' ? rateSeasonToRow(v) : kind === 'blackout' ? blackoutToRow({ ...v, reason: v.reason && Object.values(v.reason).some(Boolean) ? v.reason : undefined }) : policyToRow({ ...v, body: { en: sanitizeHtml(v.body?.en), bg: sanitizeHtml(v.body?.bg) }, depositPercent: v.depositPercent || undefined, depositDueDays: v.depositDueDays || undefined, balanceDaysBefore: v.balanceDaysBefore || undefined, source: v.source ?? { kind: 'typed', at: new Date().toISOString() } })
         await must(table(TABLE[kind]!).upsert(row))
       }
       if (!onSubmit) forgetImported([v.id])
@@ -319,6 +321,7 @@ export function Editor({ catalog, kind, initial, onClose, onSubmit }: { catalog:
 
   return (
     <Drawer
+      wide={kind === 'policy'}
       title={onSubmit ? `Check ${LABEL[kind] ?? kind} before saving` : `${exists ? 'Edit' : 'New'} ${LABEL[kind] ?? kind}`}
       onClose={onClose}
       footer={<>{exists && !onSubmit ? <button className="text-bad text-sm" onClick={remove}>Delete</button> : <span />}<span className="text-bad text-sm self-center">{err}</span><button className="btn btn-primary" disabled={saving} onClick={save}>{onSubmit ? 'Use these values' : 'Save'}</button></>}
@@ -585,9 +588,13 @@ export function Editor({ catalog, kind, initial, onClose, onSubmit }: { catalog:
 
       {kind === 'policy' && (
         <>
-          <LField label="Terms (HTML allowed)" value={v.body} onChange={set('body')} multiline />
-          <NumberField label="Deposit %" value={v.depositPercent} onChange={set('depositPercent')} />
           <Chips label="Applies to" options={ets} value={v.eventTypeIds} onChange={set('eventTypeIds')} />
+          {v.source && <p className="text-sm text-soft">{v.source.kind === 'starter' ? "FormJoe's starting draft, not from your files." : v.source.kind === 'document' ? `Taken from ${v.source.name ?? 'your files'}.` : 'Written by your team.'}</p>}
+          <div>
+            <Label hint="printed under the total on every offer under these terms">Deposit</Label>
+            <DepositFields value={{ depositPercent: v.depositPercent, depositDueDays: v.depositDueDays, balanceDaysBefore: v.balanceDaysBefore }} onChange={(d) => setV({ ...v, ...d })} />
+          </div>
+          <RichTextL label="Conditions" value={{ en: textToHtml(v.body?.en), bg: textToHtml(v.body?.bg) }} onChange={(b) => setV({ ...v, body: b, source: { kind: 'typed', at: new Date().toISOString() } })} />
         </>
       )}
     </Drawer>

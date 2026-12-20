@@ -247,6 +247,9 @@ export function catalogFromRows(tenantRow: Row, rows: Record<CatalogTable, Row[]
       body: r.body,
       eventTypeIds: r.event_type_ids ?? [],
       depositPercent: r.deposit_percent == null ? undefined : Number(r.deposit_percent),
+      depositDueDays: r.deposit_due_days == null ? undefined : Number(r.deposit_due_days),
+      balanceDaysBefore: r.balance_days_before == null ? undefined : Number(r.balance_days_before),
+      source: r.source ?? undefined,
     })),
   }
 }
@@ -384,6 +387,9 @@ export const policyToRow = (p: Policy): Row => ({
   body: p.body,
   event_type_ids: p.eventTypeIds,
   deposit_percent: p.depositPercent ?? null,
+  deposit_due_days: p.depositDueDays ?? null,
+  balance_days_before: p.balanceDaysBefore ?? null,
+  source: p.source ?? null,
 })
 
 export const setupStyleToRow = (s: SetupStyle, tenantId: string): Row => ({ id: s.id, tenant_id: tenantId, key: s.key, name: s.name, description: s.description ?? {} })

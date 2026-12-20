@@ -91,10 +91,10 @@ export function Toggle({ label, checked, onChange }: { label: string; checked: b
   )
 }
 
-export function Drawer({ title, onClose, children, footer }: { title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode }) {
+export function Drawer({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode; wide?: boolean }) {
   return (
     <div className="fixed inset-0 z-40 flex justify-end bg-ink/30" onClick={onClose}>
-      <div className="h-full w-full max-w-xl bg-paper shadow-2xl flex flex-col" onClick={(e) => e.stopPropagation()}>
+      <div className={`h-full w-full ${wide ? 'max-w-3xl' : 'max-w-xl'} bg-paper shadow-2xl flex flex-col`} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between px-6 h-16 border-b border-line">
           <h2 className="font-display text-xl">{title}</h2>
           <button className="h-8 w-8 rounded-full hover:bg-cream" onClick={onClose} aria-label="Close">✕</button>

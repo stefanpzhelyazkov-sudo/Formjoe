@@ -49,6 +49,7 @@ input, select, textarea, button { font: inherit; color: inherit; }
 /* Fields: white, 1px line; focus = azure border with the azure tint ring. */
 .field { width: 100%; border: 1px solid var(--color-line); background: white; border-radius: 10px; padding: 10px 12px; outline: none; transition: border-color .15s, box-shadow .15s; }
 .field:focus { border-color: var(--color-accent); box-shadow: 0 0 0 3px var(--color-accent-soft); }
+.rt h3 { font-family: var(--font-display, Georgia, serif); font-size: 18px; margin: 14px 0 6px; } .rt h4 { font-weight: 700; margin: 10px 0 4px; } .rt p { margin: 0 0 8px; } .rt ul { list-style: disc; padding-left: 22px; margin: 0 0 8px; } .rt ol { list-style: decimal; padding-left: 22px; margin: 0 0 8px; } .rt a { color: var(--color-accent-deep); text-decoration: underline; }
 /* Buttons carry the signature 2px jet outline. One azure (primary) action per screen. */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border-radius: 10px; border: 2px solid var(--color-ink); padding: 9px 20px; font-weight: 700; font-size: 15px; line-height: 20px; transition: background .15s, transform .05s, opacity .15s; cursor: pointer; }
 .btn:active { transform: scale(.98); }

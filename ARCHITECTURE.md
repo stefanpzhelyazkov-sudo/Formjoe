@@ -151,3 +151,10 @@ category's name or id; behaviour comes from `presentation` and explicit flags on
 
 ## Team (no hierarchy)
 Everyone on a venue's team sees and does everything. The only role that matters is the **account owner** (`tenant_members.role = 'owner'`): billing, removing people and handing the account over (`staff/team/transfer`). Everyone else is stored as `manager`; `sales` is legacy and converted by `20261223000000_flat_team.sql`. Names and emails come from sign-in accounts through `staff/team` (auth admin); the UI reads them via `useTeam()` in `staff/people.tsx`. Each request has one handler (`inquiries.assigned_to`): staff links start with their creator, public requests start unassigned, and Take over / Hand to (`staff/inquiries/:id/assign`) is logged on the timeline.
+
+## Terms & rules (one onboarding step)
+Onboarding has 8 steps; "Terms & rules" replaced the separate Terms and House rules steps (a saved step `rules` resumes at `terms`).
+- **Standard terms** (`policies`): rich-text body per language (allowlisted HTML, `domain/richtext.ts`, also applied when the offer prints), a default deposit (`deposit_percent`, `deposit_due_days` — empty = on acceptance, `balance_days_before`) and `source` (starter draft / typed / taken from a file). "Fill in from my files" calls `staff/rules/terms` (`termsFromFiles`), which drafts the body and deposit; nothing is saved until staff save.
+- **Deposits**: `depositFor()` in `domain/rules.ts` takes the first active `deposit` rule whose scope matches, else the terms' default. The offer prints `depositLine()` under the total ("Deposit 50% = €X, due on acceptance · Balance €Y due N days before the event"); the request page shows the same, and each offer version saves it in `policy_snapshot.deposit`.
+- **Guided rule builder** (`staff/rule-builder.tsx`): the kinds of rules with examples; tapped examples go to the text Joe reads, and are ticked once a rule's `source.text` contains them. "Set it up myself" opens the rule form with that type.
+- **Reply language**: Joe answers in the language staff typed (`replyLanguage()`); with only files, English.

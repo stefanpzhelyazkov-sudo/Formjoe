@@ -6,6 +6,7 @@
  */
 import { aiEnabled, chatText, parseJsonLoose, type ChatMessage } from './ai.ts'
 import { tx } from './domain/i18n.ts'
+import { sanitizeHtml } from './domain/richtext.ts'
 import { checkRules, normalizeRule, type RuleProblem } from './domain/rules.ts'
 import type { Catalog, Fee, Rule } from './domain/types.ts'
 import { feeInputFromRule, normalizeFee } from './domain/fees.ts'
@@ -59,9 +60,11 @@ Read the venue's text and attachments. Split them into single rules. For each, r
    {"type":"require_extra","extraId","perGuests"?}   (a service from the catalog is mandatory; perGuests = one per N guests)
    {"type":"require_fnb","categoryId"}   (the client must choose something from this food & drinks category)
    {"type":"suggest","extraIds":[],"menuIds":[],"packageIds":[]}   (recommend to the client)
-   {"type":"terms"}   (contract/offer terms: deposits, cancellation, payment, liability; printed on the offer)
+   {"type":"deposit","percent":n,"dueDays"?:n,"balanceDaysBefore"?:n}   (a deposit for bookings in the scope, e.g. "weddings: 30% deposit within 7 days, balance 14 days before" = percent 30, dueDays 7, balanceDaysBefore 14; no dueDays = due when the offer is accepted)
+   {"type":"terms"}   (other contract/offer terms: cancellation, payment, liability; printed on the offer)
    {"type":"guidance"}   (how the assistant should talk or what to point out; never shown as a price)}
-Return JSON {"reply": short summary for staff in their language, "rules": [...], "skipped": [{"text","reason"}], "questions": [...]}.
+Return JSON {"reply": short summary for staff, "rules": [...], "skipped": [{"text","reason"}], "questions": [...]}.
+Write "reply", every "questions" item and every "skipped" reason in the REPLY LANGUAGE given in the request, whatever language the documents are in.
 Rules:
 - Use ONLY ids from the catalog. If a rule needs a service, menu or category that does not exist, put it in "skipped" with the reason "add X to the catalog first".
 - Amounts exactly as written. Venue prices in this market are usually gross (vatIncluded true) unless the text says "+ VAT".
@@ -70,7 +73,9 @@ Rules:
 - Fill both "en" and "bg", translating faithfully.`
 
 export async function rulesTurn(c: Catalog, text: string, attachments: SetupAttachment[], idFor: (i: number) => string): Promise<RulesTurn> {
-  const source = (name?: string): Rule['source'] => (name ? { kind: 'document', name } : { kind: 'typed', text: text.slice(0, 2000) })
+  // Keep what staff typed even when files came with it, so used examples can be ticked off later.
+  const source = (name?: string): Rule['source'] => ({ kind: name ? 'document' : 'typed', ...(text.trim() ? { text: text.slice(0, 2000) } : {}), ...(name ? { name } : {}) })
+  const lang = replyLanguage(text)
   const docName = attachments.find((a) => a.name)?.name
   if (!aiEnabled()) {
     // Without AI: keep every sentence as a guidance draft, so nothing staff wrote is lost.
@@ -78,7 +83,7 @@ export async function rulesTurn(c: Catalog, text: string, attachments: SetupAtta
     const drafts = sentences.map((t, i) => ({ id: idFor(i), tenantId: c.tenant.id, title: { en: t.slice(0, 50) }, statement: { en: t }, scope: { locationIds: [], spaceIds: [], eventTypeIds: [], weekdays: [] }, effect: { type: 'guidance' as const }, status: 'draft' as const, source: source(), sort: (c.rules?.length ?? 0) + i }))
     return { feeDrafts: [], reply: 'Saved as notes for the assistant. Structured rules (prices, closures, requirements) need the AI to be switched on.', drafts, skipped: [], questions: [], problems: [], fallback: true }
   }
-  const parts: Exclude<ChatMessage, { role: 'system' | 'assistant' }>['content'] = [{ type: 'text', text: JSON.stringify({ catalog: digest(c), venueText: text }) }]
+  const parts: Exclude<ChatMessage, { role: 'system' | 'assistant' }>['content'] = [{ type: 'text', text: `REPLY LANGUAGE: ${lang}\n${JSON.stringify({ catalog: digest(c), venueText: text })}` }]
   for (const a of attachments.slice(0, 6)) {
     if (a.kind === 'image' || a.kind === 'pdf') parts.push({ type: 'image_url', image_url: { url: a.value } })
     else if (a.kind === 'text') parts.push({ type: 'text', text: `Attached ${a.name ?? 'text'}:\n${a.value.slice(0, 30000)}` })
@@ -105,4 +110,50 @@ export async function rulesTurn(c: Catalog, text: string, attachments: SetupAtta
   const draftIds = new Set(drafts.map((d) => d.id))
   const problems = checkRules(c, [...(c.rules ?? []).filter((x) => x.status === 'active'), ...asActive]).filter((p) => draftIds.has(p.ruleId) || (p.otherId && draftIds.has(p.otherId)))
   return { reply: r.reply ?? '', drafts, feeDrafts, skipped, questions: (r.questions ?? []).slice(0, 8), problems }
+}
+
+/**
+ * Joe answers in the language staff typed in; with only files (or nothing typed), English.
+ * Bulgarian when most letters typed are Cyrillic.
+ */
+export function replyLanguage(typed: string): 'English' | 'Bulgarian' {
+  const letters = typed.match(/\p{L}/gu) ?? []
+  if (letters.length < 3) return 'English'
+  const cyr = letters.filter((ch) => /[\u0400-\u04FF]/.test(ch)).length
+  return cyr / letters.length > 0.5 ? 'Bulgarian' : 'English'
+}
+
+export interface TermsDraft {
+  body: { en?: string; bg?: string }
+  depositPercent?: number
+  depositDueDays?: number
+  balanceDaysBefore?: number
+  reply: string
+}
+
+const TERMS_SYSTEM = `You write the standard terms an event venue prints on every offer, from the venue's own documents (past offers, T&Cs, contracts).
+Keep the venue's own conditions and amounts; don't invent any. Leave out prices of products and anything that only applies to some bookings (weddings only, Saturdays only…): those become separate rules.
+Return JSON {"en": terms as simple HTML (<h3>, <p>, <ul><li>, <b>), "bg": the same in Bulgarian, "depositPercent"?: n, "depositDueDays"?: n (days after acceptance; omit when due on acceptance), "balanceDaysBefore"?: n, "reply": one or two sentences for staff in English saying what you took and from which file}.
+The deposit and balance go in the numbers, not in the text. If the documents contain no terms, return {"reply": "…why", "en": "", "bg": ""}.`
+
+/** Draft the venue's standard terms from its files. Nothing is saved: staff check and edit it first. */
+export async function termsFromFiles(c: Catalog, attachments: SetupAttachment[]): Promise<TermsDraft | { error: string }> {
+  if (!aiEnabled()) return { error: 'Reading files needs the AI to be switched on.' }
+  const parts: Exclude<ChatMessage, { role: 'system' | 'assistant' }>['content'] = [{ type: 'text', text: `Venue: ${c.tenant.name}` }]
+  for (const a of attachments.slice(0, 6)) {
+    if (a.kind === 'image' || a.kind === 'pdf') parts.push({ type: 'image_url', image_url: { url: a.value } })
+    else if (a.kind === 'text') parts.push({ type: 'text', text: `File ${a.name ?? 'text'}:\n${a.value.slice(0, 30000)}` })
+  }
+  const raw = await chatText([{ role: 'system', content: TERMS_SYSTEM }, { role: 'user', content: parts }], { timeoutMs: 90000, temperature: 0.1 })
+  if ('error' in raw) return { error: raw.error }
+  const r = parseJsonLoose<{ en?: string; bg?: string; depositPercent?: number; depositDueDays?: number; balanceDaysBefore?: number; reply?: string }>(raw.text)
+  if (!r) return { error: "I couldn't make sense of the files. Try fewer at once." }
+  const num = (v: unknown, max: number) => (Number.isFinite(Number(v)) && Number(v) > 0 && Number(v) <= max ? Math.round(Number(v)) : undefined)
+  return {
+    body: { en: r.en ? sanitizeHtml(r.en) : undefined, bg: r.bg ? sanitizeHtml(r.bg) : undefined },
+    depositPercent: num(r.depositPercent, 100),
+    depositDueDays: num(r.depositDueDays, 365),
+    balanceDaysBefore: num(r.balanceDaysBefore, 365),
+    reply: r.reply ?? '',
+  }
 }

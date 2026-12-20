@@ -11,7 +11,7 @@
  *  3. minimum-spend rules add a top-up line to the `fees` section after everything else, fees
  *     included. Charges and surcharges are Fees (fees.ts), not rules.
  */
-import type { Catalog, Id, Localized, Rule, RuleEffect, RuleKind, RuleScope, Weekday } from './types.ts'
+import type { Catalog, DepositTerms, Id, Locale, Localized, Policy, Rule, RuleEffect, RuleKind, RuleScope, Weekday } from './types.ts'
 
 /** What the engine needs to know about a booking to test a scope. */
 export interface RuleContext {
@@ -34,6 +34,7 @@ export const RULE_KIND: Record<RuleEffect['type'], RuleKind> = {
   require_fnb: 'requirement',
   suggest: 'upsell',
   terms: 'terms',
+  deposit: 'terms',
   guidance: 'guidance',
 }
 
@@ -126,8 +127,45 @@ export function suggestionsFor(
     .filter((s) => s.extraIds.length || s.menuIds.length || s.packageIds.length)
 }
 
-/** Offer terms from rules that apply to this booking. */
-export const termsFor = (catalog: Catalog, ctx: RuleContext): Rule[] => rulesFor(catalog, ctx, ['terms'])
+/** Offer terms (text) from rules that apply to this booking. Deposit rules print as the deposit line instead. */
+export const termsFor = (catalog: Catalog, ctx: RuleContext): Rule[] => rulesFor(catalog, ctx, ['terms']).filter((r) => r.effect.type === 'terms')
+
+/** The terms for an event type; a venue with one set of terms uses it for everything. */
+export const policyFor = (catalog: Catalog, eventTypeId?: Id): Policy | undefined =>
+  catalog.policies.find((p) => p.eventTypeIds.includes(eventTypeId ?? '')) ?? (catalog.policies.length === 1 ? catalog.policies[0] : undefined)
+
+/**
+ * The deposit for this booking: the first matching deposit rule, else the default from the terms.
+ * Undefined when neither sets one.
+ */
+export function depositFor(catalog: Catalog, ctx: RuleContext, totalGross: number): DepositTerms | undefined {
+  const rule = rulesFor(catalog, ctx, ['terms']).find((r) => r.effect.type === 'deposit')
+  const e = rule?.effect as Extract<RuleEffect, { type: 'deposit' }> | undefined
+  const policy = policyFor(catalog, ctx.eventTypeId)
+  const percent = e ? e.percent : policy?.depositPercent
+  if (!percent || percent <= 0) return undefined
+  const amount = Math.round((totalGross * Math.min(percent, 100)) / 100)
+  return {
+    percent: Math.min(percent, 100),
+    amount,
+    balance: totalGross - amount,
+    dueDays: e ? e.dueDays : policy?.depositDueDays,
+    balanceDaysBefore: e ? e.balanceDaysBefore : policy?.balanceDaysBefore,
+    ...(rule ? { ruleId: rule.id } : {}),
+  }
+}
+
+/** "Deposit 50% = €1,200, due on acceptance · Balance €1,200 due 14 days before the event". */
+export function depositLine(d: DepositTerms, fmt: (cents: number) => string, locale: Locale = 'en'): string {
+  const bg = locale === 'bg'
+  const due = d.dueDays ? (bg ? `платим до ${d.dueDays} дни след приемане` : `due within ${d.dueDays} days of acceptance`) : bg ? 'платим при приемане' : 'due on acceptance'
+  const first = `${bg ? 'Депозит' : 'Deposit'} ${d.percent}% = ${fmt(d.amount)}, ${due}`
+  if (d.percent >= 100) return first
+  const rest = d.balanceDaysBefore
+    ? bg ? `Остатък ${fmt(d.balance)}, платим ${d.balanceDaysBefore} дни преди събитието` : `Balance ${fmt(d.balance)} due ${d.balanceDaysBefore} days before the event`
+    : bg ? `Остатък ${fmt(d.balance)}` : `Balance ${fmt(d.balance)}`
+  return `${first} · ${rest}`
+}
 
 /** Internal instructions for the AI concierge (never shown to clients). */
 export const guidanceFor = (catalog: Catalog): string[] =>
@@ -161,6 +199,7 @@ export function checkRules(catalog: Catalog, rules: Rule[] = catalog.rules ?? []
     if (e.type === 'require_extra' && !catalog.extras.some((x) => x.id === e.extraId)) bad('requires a service that no longer exists.')
     if (e.type === 'require_fnb' && !catalog.fnbCategories.some((x) => x.id === e.categoryId)) bad('requires a food & drinks category that no longer exists.')
     if (e.type === 'min_spend' && !(e.amount.amount > 0)) bad('has no amount.')
+    if (e.type === 'deposit' && !(e.percent > 0 && e.percent <= 100)) bad('needs a deposit between 1% and 100%.')
     if (r.effect.type !== 'guidance' && !Object.values(r.statement).some((x) => x?.trim())) bad('has no wording for clients.')
   }
   const active = rules.filter((r) => r.status === 'active')
@@ -170,7 +209,7 @@ export function checkRules(catalog: Catalog, rules: Rule[] = catalog.rules ?? []
       const b = active[j]
       if (JSON.stringify([a.scope, a.effect, a.statement]) === JSON.stringify([b.scope, b.effect, b.statement]))
         out.push({ ruleId: b.id, otherId: a.id, severity: 'warning', message: `${name(b)} does the same as ${name(a)}; both will apply.` })
-      else if (a.effect.type === b.effect.type && ['min_spend', 'latest_end', 'lead_time'].includes(a.effect.type) && scopesOverlap(a.scope, b.scope) && sameTarget(a.effect, b.effect))
+      else if (a.effect.type === b.effect.type && ['min_spend', 'latest_end', 'lead_time', 'deposit'].includes(a.effect.type) && scopesOverlap(a.scope, b.scope) && sameTarget(a.effect, b.effect))
         out.push({ ruleId: b.id, otherId: a.id, severity: 'warning', message: `${name(b)} and ${name(a)} can apply to the same booking; check they are meant to stack.` })
     }
   return out
@@ -295,6 +334,12 @@ export function normalizeRule(catalog: Catalog, raw: Any, base: { id: Id; sort: 
     case 'guidance':
       effect = { type: e.type }
       break
+    case 'deposit': {
+      const pct = Number(e.percent)
+      if (!(pct > 0 && pct <= 100)) return { error: 'A deposit needs a percentage between 1 and 100.' }
+      effect = { type: 'deposit', percent: pct, ...(posInt(e.dueDays) ? { dueDays: posInt(e.dueDays) } : {}), ...(posInt(e.balanceDaysBefore) ? { balanceDaysBefore: posInt(e.balanceDaysBefore) } : {}) }
+      break
+    }
     default:
       return { error: `Unknown rule type "${e.type}".` }
   }

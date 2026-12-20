@@ -427,7 +427,27 @@ export interface Policy {
   /** Sanitised HTML / markdown body. */
   body: Localized
   eventTypeIds: Id[]
+  /** Default deposit for offers under these terms (a deposit rule can override it). */
   depositPercent?: number
+  /** Days after acceptance the deposit is due; empty or 0 = on acceptance. */
+  depositDueDays?: number
+  /** The balance is due this many days before the event; empty = not stated. */
+  balanceDaysBefore?: number
+  /** Where the wording came from, shown to staff. */
+  source?: { kind: 'starter' | 'typed' | 'document'; name?: string; at?: string }
+}
+
+/** The deposit printed on an offer. */
+export interface DepositTerms {
+  percent: number
+  /** Gross amount due as deposit, in cents. */
+  amount: number
+  /** Gross balance, in cents. */
+  balance: number
+  dueDays?: number
+  balanceDaysBefore?: number
+  /** The rule that set it, when it isn't the default from the terms. */
+  ruleId?: Id
 }
 
 // ─────────────────────────────── Rules & memory ───────────────────────────────
@@ -485,6 +505,8 @@ export type RuleEffect =
   | { type: 'suggest'; extraIds: Id[]; menuIds: Id[]; packageIds: Id[] }
   // Text
   | { type: 'terms' }
+  /** A deposit that replaces the default from the terms when the scope matches. */
+  | { type: 'deposit'; percent: number; dueDays?: number; balanceDaysBefore?: number }
   | { type: 'guidance' }
 
 export type RuleKind = 'pricing' | 'availability' | 'requirement' | 'upsell' | 'terms' | 'guidance'

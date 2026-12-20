@@ -12,6 +12,8 @@ import { Chips, Drawer, Label, LField, NumberField, PageHead, PriceField } from 
 import { useCatalog, useSession } from './session'
 import { UPLOAD_ACCEPT, UPLOAD_LIMITS, UploadChips, useUploads } from './uploads'
 import { newId } from './Catalog'
+import { RuleBuilder } from './rule-builder'
+import { DepositFields } from '../ui/richtext'
 
 const n = (l?: Localized) => tx(l ?? {}, 'en')
 const g = (cents: number) => money(cents)
@@ -55,6 +57,8 @@ export function describeEffect(c: Catalog, e: RuleEffect, scope: RuleScope): str
       return `Client must choose from ${n(c.fnbCategories.find((x) => x.id === e.categoryId)?.name)}`
     case 'suggest':
       return `Recommends ${[...e.extraIds.map((id) => n(c.extras.find((x) => x.id === id)?.name)), ...e.menuIds.map((id) => n(c.presetMenus.find((x) => x.id === id)?.name)), ...e.packageIds.map((id) => n(c.packages.find((x) => x.id === id)?.name))].join(', ')}`
+    case 'deposit':
+      return `Deposit ${e.percent}%${e.dueDays ? ` within ${e.dueDays} days` : ' on acceptance'}${e.balanceDaysBefore ? `, balance ${e.balanceDaysBefore} days before` : ''}; replaces the default deposit`
     case 'terms':
       return 'Printed on the offer'
     case 'guidance':
@@ -137,11 +141,18 @@ export function Rules() {
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
-          <div className="flex flex-wrap gap-2 mt-3">
-            {EXAMPLES.map((x) => (
-              <button key={x} className="chip !text-xs" onClick={() => setText((t) => (t ? `${t}\n${x}` : x))}>{x}</button>
-            ))}
-          </div>
+          <details className="mt-3 group" open={!catalog.rules.length}>
+            <summary className="cursor-pointer text-sm text-accent-deep select-none">Not sure what to write? See the kinds of rules, with examples</summary>
+            <div className="mt-3">
+              <RuleBuilder
+                c={catalog}
+                text={text}
+                onAdd={(x) => setText((t) => (t ? `${t}\n${x}` : x))}
+                onManual={(type) => setEdit({ ...blankRule(catalog), effect: defaultEffect(type, catalog) })}
+                onFee={() => { location.href = '/app/catalog?tab=fees' }}
+              />
+            </div>
+          </details>
           <UploadChips items={up.items} onRemove={up.remove} />
           <div className="flex items-center justify-between mt-4 gap-3">
             <div className="text-sm text-soft">
@@ -242,7 +253,7 @@ export function Rules() {
   )
 }
 
-function blankRule(c: Catalog): Rule {
+export function blankRule(c: Catalog): Rule {
   return { id: newId('rule'), tenantId: c.tenant.id, title: {}, statement: {}, scope: emptyScope(), effect: { type: 'terms' }, status: 'draft', source: { kind: 'typed' }, sort: c.rules.length }
 }
 
@@ -280,11 +291,12 @@ const EFFECTS: { type: RuleEffect['type']; label: string }[] = [
   { type: 'require_extra', label: 'Add a required service' },
   { type: 'require_fnb', label: 'Client must choose food & drinks from…' },
   { type: 'suggest', label: 'Recommend to the client' },
+  { type: 'deposit', label: 'A different deposit' },
   { type: 'terms', label: 'Offer terms (text)' },
   { type: 'guidance', label: 'Guidance for the assistant (internal)' },
 ]
 
-function defaultEffect(type: RuleEffect['type'], c: Catalog): RuleEffect {
+export function defaultEffect(type: RuleEffect['type'], c: Catalog): RuleEffect {
   const zero = { amount: 0, vatRate: c.tenant.vat.standard, includesVat: true }
   switch (type) {
     case 'min_spend': return { type, target: 'fnb', amount: zero }
@@ -293,11 +305,12 @@ function defaultEffect(type: RuleEffect['type'], c: Catalog): RuleEffect {
     case 'require_extra': return { type, extraId: c.extras[0]?.id ?? '' }
     case 'require_fnb': return { type, categoryId: c.fnbCategories[0]?.id ?? '' }
     case 'suggest': return { type, extraIds: [], menuIds: [], packageIds: [] }
+    case 'deposit': return { type, percent: 30 }
     default: return { type } as RuleEffect
   }
 }
 
-function RuleEditor({ c, initial, onClose }: { c: Catalog; initial: Rule; onClose: (saved: boolean) => void }) {
+export function RuleEditor({ c, initial, onClose }: { c: Catalog; initial: Rule; onClose: (saved: boolean) => void }) {
   const [r, setR] = useState<Rule>(initial)
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -363,6 +376,10 @@ function RuleEditor({ c, initial, onClose }: { c: Catalog; initial: Rule; onClos
           <Chips label="Menus" options={c.presetMenus.map((x) => ({ id: x.id, name: n(x.name) }))} value={e.menuIds} onChange={(menuIds) => setEffect({ menuIds })} />
           {c.packages.length > 0 && <Chips label="Packages" options={c.packages.map((x) => ({ id: x.id, name: n(x.name) }))} value={e.packageIds} onChange={(packageIds) => setEffect({ packageIds })} />}
         </>
+      )}
+
+      {e.type === 'deposit' && (
+        <DepositFields title="Deposit" value={{ depositPercent: e.percent, depositDueDays: e.dueDays, balanceDaysBefore: e.balanceDaysBefore }} onChange={(v) => setR({ ...r, effect: { type: 'deposit', percent: v.depositPercent ?? 0, ...(v.depositDueDays ? { dueDays: v.depositDueDays } : {}), ...(v.balanceDaysBefore ? { balanceDaysBefore: v.balanceDaysBefore } : {}) } })} />
       )}
 
       <ScopeFields c={c} scope={r.scope} onChange={setScope} />
