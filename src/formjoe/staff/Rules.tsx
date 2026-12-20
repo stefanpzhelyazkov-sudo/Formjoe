@@ -10,7 +10,7 @@ import { money } from '../lib/format'
 import { table } from '../lib/supabase'
 import { Chips, Drawer, Label, LField, NumberField, PageHead, PriceField } from '../ui/fields'
 import { useCatalog, useSession } from './session'
-import { toAttachment, type Attachment } from './Setup'
+import { UPLOAD_ACCEPT, UPLOAD_LIMITS, UploadChips, useUploads } from './uploads'
 import { newId } from './Catalog'
 
 const n = (l?: Localized) => tx(l ?? {}, 'en')
@@ -67,7 +67,7 @@ export function Rules() {
   const role = tenant?.role
   const { catalog, reload } = useCatalog()
   const [text, setText] = useState('')
-  const [files, setFiles] = useState<Attachment[]>([])
+  const up = useUploads(tenant?.id)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [last, setLast] = useState<{ reply: string; questions: string[]; feeDrafts?: { id: string; name: Record<string, string> }[]; skipped: { text: string; reason: string }[]; fallback?: boolean } | null>(null)
@@ -94,10 +94,10 @@ export function Rules() {
     setBusy(true)
     setErr(null)
     try {
-      const r = await fn<{ reply: string; questions: string[]; feeDrafts?: { id: string; name: Record<string, string> }[]; skipped: { text: string; reason: string }[]; fallback?: boolean }>('staff', 'rules/parse', { body: { tenantId: tenant.id, text, attachments: files } })
+      const r = await fn<{ reply: string; questions: string[]; feeDrafts?: { id: string; name: Record<string, string> }[]; skipped: { text: string; reason: string }[]; fallback?: boolean }>('staff', 'rules/parse', { body: { tenantId: tenant.id, text, attachments: up.ready } })
       setLast(r)
       setText('')
-      setFiles([])
+      up.clear()
       await reload()
     } catch (e) {
       setErr((e as Error).message)
@@ -142,19 +142,13 @@ export function Rules() {
               <button key={x} className="chip !text-xs" onClick={() => setText((t) => (t ? `${t}\n${x}` : x))}>{x}</button>
             ))}
           </div>
-          {files.length > 0 && (
-            <div className="flex flex-wrap gap-2 mt-3 text-sm">
-              {files.map((f, i) => (
-                <span key={i} className="chip">{f.name ?? f.kind}<button className="ml-1 text-mute" onClick={() => setFiles(files.filter((_, j) => j !== i))}>✕</button></span>
-              ))}
-            </div>
-          )}
+          <UploadChips items={up.items} onRemove={up.remove} />
           <div className="flex items-center justify-between mt-4 gap-3">
             <div className="text-sm text-soft">
-              <button className="text-accent-deep" onClick={() => fileRef.current?.click()}>+ Upload a document</button> <span className="text-mute">contract, terms, price list or past offer (PDF, photo or text)</span>
-              <input ref={fileRef} type="file" multiple accept="image/*,application/pdf,.txt,.md,.csv" className="hidden" onChange={async (e) => { const fs = [...(e.target.files ?? [])]; setFiles([...files, ...(await Promise.all(fs.map(toAttachment)))]); e.target.value = '' }} />
+              <button className="text-accent-deep" onClick={() => fileRef.current?.click()}>+ Upload a document</button> <span className="text-mute">contract, terms, price list or past offer · {UPLOAD_LIMITS}</span>
+              <input ref={fileRef} type="file" multiple accept={UPLOAD_ACCEPT} className="hidden" onChange={(e) => { void up.add(e.target.files); e.target.value = '' }} />
             </div>
-            <button className="btn btn-primary" disabled={busy || (!text.trim() && !files.length)} onClick={parse}>{busy ? 'Reading…' : 'Turn into rules'}</button>
+            <button className="btn btn-primary" disabled={busy || up.reading || (!text.trim() && !up.ready.length)} onClick={parse}>{busy ? 'Reading…' : up.reading ? 'Opening files…' : 'Turn into rules'}</button>
           </div>
           {err && <p className="text-bad text-sm mt-3">{err}</p>}
           {last && (

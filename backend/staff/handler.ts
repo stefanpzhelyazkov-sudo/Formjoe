@@ -1,5 +1,6 @@
 /**
  * Staff actions that need the server (AI, email, multi-row writes). Auth: Supabase JWT.
+ *   POST /staff/setup/read            { tenantId, name, images[] } → { text } | { error } (one uploaded file, nothing saved)
  *   POST /staff/setup/turn            { tenantId, message, attachments[] } → proposed patch (saved, not applied)
  *   POST /staff/setup/apply           { tenantId, messageId }  → apply an approved patch
  *   POST /staff/setup/dismiss         { tenantId, messageId }
@@ -17,7 +18,7 @@
 import { applyPatch, type CatalogPatch } from '../_shared/domain/catalog-patch.ts'
 import { writeApplied } from '../_shared/catalog-writer.ts'
 import { body, HttpError, json, segments, wrap } from '../_shared/http.ts'
-import { setupTurn, venueFromWebsite, type SetupAttachment } from '../_shared/setup-brain.ts'
+import { readUpload, setupTurn, venueFromWebsite, type SetupAttachment } from '../_shared/setup-brain.ts'
 import { rulesTurn } from '../_shared/rules-brain.ts'
 import { ruleToRow, feeToRow } from '../_shared/domain/db.ts'
 import { activity, upsertContact } from '../_shared/crm-store.ts'
@@ -61,6 +62,15 @@ export const handler = wrap(async (req) => {
       if (error) throw new HttpError(500, error.message)
     }
     return json(turn)
+  }
+
+  // Reading one uploaded file is used by setup, onboarding and house rules, so any team member may do it.
+  if (a === 'setup' && b === 'read') {
+    const tenantId = String(input.tenantId)
+    await requireRole(userId, tenantId, ALL)
+    const images = (Array.isArray(input.images) ? input.images : []).filter((x: unknown): x is string => typeof x === 'string' && x.startsWith('data:image/')).slice(0, 4)
+    if (!images.length) throw new HttpError(400, 'No images to read.', 'no_images')
+    return json(await readUpload(String(input.name ?? 'file').slice(0, 200), images))
   }
 
   if (a === 'setup') {

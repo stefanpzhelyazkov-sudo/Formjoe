@@ -5,6 +5,7 @@ import { fn } from '../lib/api'
 import { supabase } from '../lib/supabase'
 import { PageHead } from '../ui/fields'
 import { JoeAvatar } from '../ui/brand'
+import { UPLOAD_ACCEPT, UploadChips, useUploads } from './uploads'
 import { useCatalog, useSession } from './session'
 
 export interface Attachment { kind: 'image' | 'pdf' | 'url' | 'text'; value: string; name?: string }
@@ -36,23 +37,13 @@ const STARTERS = [
   'Fill in every missing Bulgarian translation.',
 ]
 
-export async function toAttachment(file: File): Promise<Attachment> {
-  if (file.type.startsWith('text/') || /\.(csv|txt|md)$/i.test(file.name)) return { kind: 'text', value: await file.text(), name: file.name }
-  const data = await new Promise<string>((res, rej) => {
-    const r = new FileReader()
-    r.onload = () => res(r.result as string)
-    r.onerror = rej
-    r.readAsDataURL(file)
-  })
-  return { kind: file.type === 'application/pdf' ? 'pdf' : 'image', value: data, name: file.name }
-}
 
 export function Setup() {
   const { tenant } = useSession()
   const { catalog, reload } = useCatalog()
   const [msgs, setMsgs] = useState<Msg[]>([])
   const [text, setText] = useState('')
-  const [files, setFiles] = useState<Attachment[]>([])
+  const up = useUploads(tenant?.id)
   const [busy, setBusy] = useState(false)
   const [keep, setKeep] = useState<Record<number, Set<number>>>({})
   const fileRef = useRef<HTMLInputElement>(null)
@@ -67,12 +58,12 @@ export function Setup() {
   }, [msgs.length, busy])
 
   const send = async (message = text) => {
-    if (!tenant || (!message.trim() && !files.length)) return
+    if (!tenant || up.reading || (!message.trim() && !up.ready.length)) return
     const urls: Attachment[] = (message.match(/https?:\/\/\S+/g) ?? []).map((u) => ({ kind: 'url' as const, value: u }))
-    const attachments = [...files, ...urls]
+    const attachments = [...up.ready, ...urls]
     setMsgs((m) => [...m, { role: 'user', content: message, attachments: attachments.map((a) => ({ kind: a.kind, name: a.name ?? a.value })) }])
     setText('')
-    setFiles([])
+    up.clear()
     setBusy(true)
     try {
       const r = await fn<{ messageId: number; reply: string; questions: string[]; patch: CatalogPatch | null; preview: Msg['preview'] }>('staff', 'setup/turn', { body: { tenantId: tenant.id, message, attachments } })
@@ -159,12 +150,12 @@ export function Setup() {
             <div ref={end} />
           </div>
           <div className="border-t border-line bg-white p-3">
-            {files.length > 0 && <div className="flex flex-wrap gap-2 mb-2">{files.map((f, i) => <span key={i} className="chip">📎 {f.name} <button onClick={() => setFiles(files.filter((_, j) => j !== i))}>✕</button></span>)}</div>}
+            {up.items.length > 0 && <div className="mb-2"><UploadChips items={up.items} onRemove={up.remove} /></div>}
             <div className="flex items-end gap-2">
               <button className="btn btn-ghost !px-3 whitespace-nowrap" onClick={() => fileRef.current?.click()} aria-label="Attach a file">📎 <span className="hidden sm:inline">Upload</span></button>
-              <input ref={fileRef} type="file" multiple accept="image/*,application/pdf,.csv,.txt" className="hidden" onChange={async (e) => { const list = [...(e.target.files ?? [])].slice(0, 6); setFiles([...files, ...(await Promise.all(list.map(toAttachment)))]); e.target.value = '' }} />
+              <input ref={fileRef} type="file" multiple accept={UPLOAD_ACCEPT} className="hidden" onChange={(e) => { void up.add(e.target.files); e.target.value = '' }} />
               <textarea className="field min-h-11 max-h-40 text-[15px] !rounded-[22px] !px-4" rows={1} placeholder="Describe a change, paste a link, or attach a menu…" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }} />
-              <button className="btn btn-primary !rounded-full" disabled={busy} onClick={() => send()}>Send</button>
+              <button className="btn btn-primary !rounded-full" disabled={busy || up.reading} onClick={() => send()}>{up.reading ? 'Opening…' : 'Send'}</button>
             </div>
           </div>
         </div>

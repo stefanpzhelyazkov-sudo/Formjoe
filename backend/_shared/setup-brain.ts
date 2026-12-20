@@ -3,7 +3,7 @@
  * printed cards, a website link, pasted price lists) and proposes a CatalogPatch.
  * The patch is validated by domain/catalog-patch.ts and only applied after staff approve.
  */
-import { aiEnabled, chatJson, type ChatMessage } from './ai.ts'
+import { aiEnabled, chatJson, chatText, parseJsonLoose, type ChatMessage } from './ai.ts'
 import { applyPatch, type CatalogPatch, type PatchResult } from './domain/catalog-patch.ts'
 import { tx } from './domain/i18n.ts'
 import { readSite, siteDigest } from './site-reader.ts'
@@ -155,9 +155,31 @@ export async function setupTurn(c: Catalog, message: string, attachments: SetupA
     else if (a.kind === 'url') parts.push({ type: 'text', text: `Website ${a.value} (this page and related pages of the same site):\n${siteDigest(await readSite(a.value))}` })
   }
   const msgs: ChatMessage[] = [{ role: 'system', content: SYSTEM }, ...history.slice(-8).map((h) => ({ role: h.role, content: h.content }) as ChatMessage), { role: 'user', content: parts }]
-  const r = await chatJson<{ reply?: string; questions?: string[]; patch?: CatalogPatch | null }>(msgs, { timeoutMs: 90000, temperature: 0.1 })
-  if (!r) return { reply: "I couldn't read that. Try a clearer photo, a PDF, or paste the text.", questions: [], patch: null, preview: null }
+  const raw = await chatText(msgs, { timeoutMs: 90000, temperature: 0.1 })
+  if ('error' in raw) return { reply: `I couldn't work through that. ${raw.error}`, questions: [], patch: null, preview: null }
+  const r = parseJsonLoose<{ reply?: string; questions?: string[]; patch?: CatalogPatch | null }>(raw.text)
+  if (!r) return { reply: "I couldn't make sense of that. Try again, or upload fewer files at once.", questions: [], patch: null, preview: null }
   const patch = r.patch && Array.isArray(r.patch.ops) && r.patch.ops.length ? r.patch : null
   const preview = patch ? applyPatch(c, patch) : null
   return { reply: r.reply ?? '', questions: (r.questions ?? []).slice(0, 8), patch, preview: preview ? { applied: preview.applied, errors: preview.errors } : null }
+}
+
+const READER = `You read one document a hotel or event venue uploaded (a price list, past offer, brochure, menu or photo of a hall).
+Transcribe everything useful for building its event catalog as plain text: halls and spaces (names, sizes in m², capacities per setup, features, availability), prices and what they include and whether VAT is included, menus and dishes with prices, services and equipment, packages, room rates, fees and conditions, terms.
+Keep the original wording, numbers and language. Leave out client names, personal details and anything not about the venue's offer.
+Return JSON {"text": string}. If nothing useful is visible, return {"text": ""}.`
+
+/**
+ * Read one uploaded file (as up to 4 page images) into plain text. Files are read one at a
+ * time so a large upload never exceeds request limits, and each gets its own clear result.
+ */
+export async function readUpload(name: string, images: string[]): Promise<{ text: string } | { error: string }> {
+  if (!aiEnabled()) return { error: 'Reading photos and scans needs an AI key. Text PDFs still work.' }
+  const parts: Exclude<ChatMessage, { role: 'system' | 'assistant' }>['content'] = [{ type: 'text', text: `File: ${name}` }]
+  for (const url of images.slice(0, 4)) parts.push({ type: 'image_url', image_url: { url } })
+  const r = await chatText([{ role: 'system', content: READER }, { role: 'user', content: parts }], { timeoutMs: 60000, temperature: 0 })
+  if ('error' in r) return r
+  const j = parseJsonLoose<{ text?: string }>(r.text)
+  const text = (j?.text ?? '').trim()
+  return text ? { text: text.slice(0, 30000) } : { error: 'Nothing readable about your venue was found in this file.' }
 }

@@ -4,7 +4,7 @@
  * staff review every draft and approve it. The AI proposes; domain/rules.ts validates and
  * the pricing engine applies.
  */
-import { aiEnabled, chatJson, type ChatMessage } from './ai.ts'
+import { aiEnabled, chatText, parseJsonLoose, type ChatMessage } from './ai.ts'
 import { tx } from './domain/i18n.ts'
 import { checkRules, normalizeRule, type RuleProblem } from './domain/rules.ts'
 import type { Catalog, Fee, Rule } from './domain/types.ts'
@@ -83,11 +83,9 @@ export async function rulesTurn(c: Catalog, text: string, attachments: SetupAtta
     if (a.kind === 'image' || a.kind === 'pdf') parts.push({ type: 'image_url', image_url: { url: a.value } })
     else if (a.kind === 'text') parts.push({ type: 'text', text: `Attached ${a.name ?? 'text'}:\n${a.value.slice(0, 30000)}` })
   }
-  const r = await chatJson<{ reply?: string; rules?: unknown[]; skipped?: { text: string; reason: string }[]; questions?: string[] }>(
-    [{ role: 'system', content: SYSTEM }, { role: 'user', content: parts }],
-    { timeoutMs: 90000, temperature: 0.1 },
-  )
-  if (!r) return { reply: "I couldn't read that. Try a clearer photo, a PDF, or paste the text.", drafts: [], feeDrafts: [], skipped: [], questions: [], problems: [] }
+  const raw = await chatText([{ role: 'system', content: SYSTEM }, { role: 'user', content: parts }], { timeoutMs: 90000, temperature: 0.1 })
+  const r = 'text' in raw ? parseJsonLoose<{ reply?: string; rules?: unknown[]; skipped?: { text: string; reason: string }[]; questions?: string[] }>(raw.text) : null
+  if (!r) return { reply: 'error' in raw ? `I couldn't work through that. ${raw.error}` : "I couldn't make sense of that. Try again, or upload fewer files at once.", drafts: [], feeDrafts: [], skipped: [], questions: [], problems: [] }
   const drafts: Rule[] = []
   const feeDrafts: Fee[] = []
   const skipped = [...(r.skipped ?? [])].filter((x) => x && typeof x.text === 'string').slice(0, 30)
