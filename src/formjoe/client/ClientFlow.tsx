@@ -2,8 +2,9 @@ import { JoeAvatar, PoweredBy } from '../ui/brand'
 import { catalogAt, siteOfSpace } from '@domain/sites.ts'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { reduce, selectionOf, type FlowAction, type FlowState, type Step } from '@domain/flow.ts'
-import { priceSelection, type OfferLine, type Totals } from '@domain/pricing.ts'
+import { availableSteps, reduce, selectionOf, type FlowAction, type FlowState, type Step } from '@domain/flow.ts'
+import { durationHours, priceSelection, type OfferLine, type Totals } from '@domain/pricing.ts'
+import { split } from '@domain/money.ts'
 import type { Catalog, Locale, Localized } from '@domain/types.ts'
 import { tx } from '@domain/i18n.ts'
 import { fn } from '../lib/api'
@@ -104,6 +105,11 @@ export function ClientFlow() {
   const [error, setError] = useState<Localized | null>(null)
   const [locale, setLocale] = useState<Locale>('en')
   const bottom = useRef<HTMLDivElement>(null)
+  const seq = useRef(0)
+  const latest = useRef<Loaded | null>(null)
+  useEffect(() => {
+    latest.current = data
+  }, [data])
 
   useEffect(() => {
     fn<Loaded>('public', `inquiry/${token}`)
@@ -139,6 +145,8 @@ export function ClientFlow() {
 
   const send = useCallback(
     async (payload: { action?: FlowAction; message?: string }) => {
+      // Always start from the newest state, so several quick taps build on each other.
+      const data = latest.current
       if (!data) return
       setError(null)
       // Optimistic: run the same reducer + pricing locally so the UI responds instantly.
@@ -147,18 +155,27 @@ export function ClientFlow() {
         const r = reduce(here, data.flow, payload.action)
         if (r.error) return setError(r.error)
         const q = priceSelection(data.catalog, selectionOf(r.state))
-        setData({ ...data, flow: r.state, quote: { lines: q.lines, totals: q.totals, issues: q.issues } })
+        const next = { ...data, flow: r.state, quote: { lines: q.lines, totals: q.totals, issues: q.issues } }
+        latest.current = next
+        setData(next)
       } else if (payload.message) {
-        setData({ ...data, messages: [...data.messages, { role: 'client', content: payload.message }] })
+        const next = { ...data, messages: [...data.messages, { role: 'client' as const, content: payload.message }] }
+        latest.current = next
+        setData(next)
       }
       const stepChanges = !!payload.message || ['set_basics', 'choose_space', 'continue', 'goto', 'choose_setup'].includes(payload.action?.type ?? '')
       if (stepChanges) setBusy(true)
+      // Quick taps (e.g. + + + on rooms) send several requests; only the latest answer may set the state,
+      // otherwise an older reply arriving late would undo the newer taps.
+      const mine = ++seq.current
       try {
         const res = await fn<{ messages?: Msg[]; flow: FlowState; quote: Quote; status: string; error?: Localized }>('public', `inquiry/${token}/turn`, { body: payload })
         setData((d) => {
           if (!d) return d
           const base = payload.message ? d.messages.slice(0, -1) : d.messages
-          return { ...d, flow: res.flow, quote: res.quote, status: res.status, messages: [...base, ...(res.messages ?? [])] }
+          const messages = [...base, ...(res.messages ?? [])]
+          if (mine !== seq.current) return { ...d, messages }
+          return { ...d, flow: res.flow, quote: res.quote, status: res.status, messages }
         })
         if (res.error) setError(res.error)
       } catch {
@@ -167,7 +184,7 @@ export function ClientFlow() {
         setBusy(false)
       }
     },
-    [data, token],
+    [token],
   )
 
   const act = useCallback((a: FlowAction) => send({ action: a }), [send])
@@ -242,6 +259,7 @@ export function ClientFlow() {
                 {step === 'fnb' && <FnbPicker catalog={catalog} flow={flow} act={act} busy={busy} />}
                 {step === 'extras' && <ExtrasPicker catalog={catalog} flow={flow} act={act} busy={busy} />}
                 {step === 'rooms' && <RoomsPicker catalog={catalog} flow={flow} act={act} busy={busy} />}
+                {step === 'review' && <AnythingElse catalog={catalog} flow={flow} quote={quote} act={act} preview={data.preview} />}
                 {step === 'review' && <ReviewCard issues={quote.issues} busy={busy} preview={data.preview} onSubmit={submit} catalog={data.catalog} />}
               </div>
             )}
@@ -253,11 +271,11 @@ export function ClientFlow() {
           </section>
           <aside className={step === 'brief' ? 'hidden' : 'hidden lg:block pt-6'}>
             <div className="sticky top-20">
-              <Summary catalog={catalog} flow={flow} quote={quote} />
+              <Summary catalog={catalog} flow={flow} quote={quote} act={locked ? undefined : act} />
             </div>
           </aside>
         </main>
-        {!embed && step !== 'brief' && <MobileTotal catalog={catalog} flow={flow} quote={quote} />}
+        {!embed && step !== 'brief' && <MobileTotal catalog={catalog} flow={flow} quote={quote} act={locked ? undefined : act} />}
       </div>
     </LocaleCtx.Provider>
   )
@@ -326,7 +344,7 @@ const NAV: Step[] = ['basics', 'space', 'setup', 'fnb', 'extras', 'rooms', 'revi
 function StepNav({ flow, act, locked }: { flow: FlowState; act: (a: FlowAction) => void; locked: boolean }) {
   const { locale } = useT()
   const names: Record<string, [string, string]> = {
-    basics: ['Details', 'Детайли'], space: ['Space', 'Зала'], setup: ['Setup', 'Подредба'], fnb: ['Food & drinks', 'Храна'], extras: ['Extras', 'Екстри'], rooms: ['Rooms', 'Стаи'], review: ['Review', 'Преглед'],
+    basics: ['Details', 'Детайли'], space: ['Venue', 'Зала'], setup: ['Setup', 'Подредба'], fnb: ['Food & drinks', 'Храна'], extras: ['Services', 'Услуги'], rooms: ['Accommodation', 'Настаняване'], review: ['Review', 'Преглед'],
   }
   if (locked || flow.step === 'basics' || flow.step === 'brief') return null
   return (
@@ -340,40 +358,113 @@ function StepNav({ flow, act, locked }: { flow: FlowState; act: (a: FlowAction) 
   )
 }
 
-function Summary({ catalog, flow, quote }: { catalog: Catalog; flow: FlowState; quote: Quote }) {
+/** The offer so far, grouped like the offer document, with a way back to each part. */
+function Summary({ catalog, flow, quote, act }: { catalog: Catalog; flow: FlowState; quote: Quote; act?: (a: FlowAction) => void }) {
   const { t, l, locale } = useT()
   const s = flow.selection
-  const sections = useMemo(() => ['package', 'space', 'fnb', 'extras', 'rooms', 'fees'] as const, [])
+  const avail = availableSteps(catalog, flow)
   const space = catalog.spaces.find((x) => x.id === s.spaceId)
+  const setup = space?.setups.find((x) => x.setupStyleId === s.setupStyleId)
+  const setupName = catalog.setupStyles.find((x) => x.id === s.setupStyleId)?.name
+  const cur = catalog.tenant.currency
+  const go = (step: Step) => act && avail.includes(step) && flow.step !== step ? () => act({ type: 'goto', step }) : undefined
+  const Head = ({ label, step }: { label: string; step?: Step }) => {
+    const onClick = step ? go(step) : undefined
+    return (
+      <div className="flex items-center justify-between mb-1">
+        <span className="eyebrow !text-[11px] text-soft">{label}</span>
+        {onClick && <button className="text-[13px] underline text-soft hover:text-ink" onClick={onClick}>{t('edit')}</button>}
+      </div>
+    )
+  }
+  const lines = (sec: string) => quote.lines.filter((x) => x.section === sec)
+  const Lines = ({ sec }: { sec: string }) => (
+    <>
+      {lines(sec).map((x, i) => (
+        <div key={i} className="flex justify-between gap-3 py-0.5">
+          <span className="min-w-0">{x.qty > 1 ? `${x.qty}× ` : ''}{l(x.label)}</span>
+          <span className="tabular-nums shrink-0">{x.complimentary ? t('included') : money(x.gross, cur, locale)}</span>
+        </div>
+      ))}
+    </>
+  )
+  const Empty = ({ label, step }: { label: string; step: Step }) => {
+    const onClick = go(step)
+    return (
+      <div className="flex items-center justify-between gap-3 py-0.5 text-soft">
+        <span>{label}</span>
+        {onClick && <button className="pill !text-[13px] !py-0.5 !px-3" onClick={onClick}>+ {t('addSome')}</button>}
+      </div>
+    )
+  }
+  const hourly = space?.pricing.mode === 'hourly' ? space.pricing.hourly : undefined
+  const hours = s.startTime && s.endTime ? durationHours(s.startTime, s.endTime) : 0
   return (
     <div className="card p-5">
       <div className="eyebrow text-soft">{t('yourEvent')}</div>
-      <div className="font-display text-[22px] mt-1">{space ? l(space.name) : catalog.tenant.name}</div>
-      {s.date && <div className="text-sm text-soft mt-1">{dateLabel(s.date, locale)} · {s.startTime}–{s.endTime} · {s.guests} {t('guests').toLowerCase()}</div>}
-      <div className="mt-4 space-y-3 text-sm">
-        {sections.map((sec) => {
-          const ls = quote.lines.filter((x) => x.section === sec)
-          if (!ls.length) return null
-          return (
-            <div key={sec}>
-              <div className="eyebrow !text-[11px] text-soft mb-1">{t(`sections_${sec}` as const)}</div>
-              {ls.map((x, i) => (
-                <div key={i} className="flex justify-between gap-3 py-0.5">
-                  <span className="truncate">{x.qty > 1 ? `${x.qty}× ` : ''}{l(x.label)}</span>
-                  <span className="tabular-nums shrink-0">{x.complimentary ? t('included') : money(x.gross, catalog.tenant.currency, locale)}</span>
-                </div>
-              ))}
+      <div className="mt-3 space-y-4 text-sm">
+        <div>
+          <Head label={t('sections_details')} step="basics" />
+          {s.date ? (
+            <div>{dateLabel(s.date, locale)} · {s.startTime}–{s.endTime}<br />{s.guests} {t('guests').toLowerCase()}{setupName ? ` · ${l(setupName)}` : ''}</div>
+          ) : <div className="text-soft">—</div>}
+        </div>
+
+        <div>
+          <Head label={t('sections_space')} step="space" />
+          {space ? (
+            <div className="rounded-[10px] border border-line overflow-hidden">
+              {space.images[0] && <img src={space.images[0]} alt="" className="w-full aspect-[16/9] object-cover" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} />}
+              <div className="p-3 space-y-1">
+                <div className="font-display text-[18px] leading-tight">{l(space.name)}</div>
+                <div className="text-soft text-[13px]">{[space.areaSqm ? `${space.areaSqm} m²` : '', setup && setupName ? `${l(setupName)} ${t('upTo')} ${setup.capacity}` : `${t('upTo')} ${space.capacity}`].filter(Boolean).join(' · ')}</div>
+                {space.features.length > 0 && <div className="text-[13px] text-soft">{space.features.slice(0, 4).map((f) => l(f)).filter(Boolean).join(' · ')}</div>}
+                {hourly && hours > 0 && hourly.amount > 0 && <div className="text-[13px]">{t('hireWorkedOut')}: {money(split(hourly).gross, cur, locale)} × {hours} h</div>}
+                <div className="pt-1"><Lines sec="space" /></div>
+              </div>
             </div>
-          )
-        })}
+          ) : <div className="text-soft">—</div>}
+        </div>
+
+        {lines('package').length > 0 && (
+          <div>
+            <Head label={t('sections_package')} step="fnb" />
+            <Lines sec="package" />
+          </div>
+        )}
+
+        {avail.includes('fnb') && (
+          <div>
+            <Head label={t('sections_fnb')} step={lines('fnb').length ? 'fnb' : undefined} />
+            {lines('fnb').length ? <Lines sec="fnb" /> : <Empty label={t('notAddedFnb')} step="fnb" />}
+          </div>
+        )}
+        {avail.includes('extras') && (
+          <div>
+            <Head label={t('sections_extras')} step={lines('extras').length ? 'extras' : undefined} />
+            {lines('extras').length ? <Lines sec="extras" /> : <Empty label={t('notAddedExtras')} step="extras" />}
+          </div>
+        )}
+        {avail.includes('rooms') && (
+          <div>
+            <Head label={t('sections_rooms')} step={lines('rooms').length ? 'rooms' : undefined} />
+            {lines('rooms').length ? <Lines sec="rooms" /> : <Empty label={t('notAddedRooms')} step="rooms" />}
+          </div>
+        )}
+        {lines('fees').length > 0 && (
+          <div>
+            <Head label={t('sections_fees')} />
+            <Lines sec="fees" />
+          </div>
+        )}
       </div>
       <div className="border-t-2 border-ink mt-4 pt-3">
         {quote.totals.byVatRate.map((b) => (
-          <div key={b.rate} className="flex justify-between text-xs text-soft"><span>{t('vat')} {b.rate}%</span><span className="tabular-nums">{money(b.vat, catalog.tenant.currency, locale)}</span></div>
+          <div key={b.rate} className="flex justify-between text-xs text-soft"><span>{t('vat')} {b.rate}%</span><span className="tabular-nums">{money(b.vat, cur, locale)}</span></div>
         ))}
         <div className="flex justify-between items-baseline mt-2">
           <span className="text-sm">{t('total')}</span>
-          <span className="font-display text-[26px] tabular-nums whitespace-nowrap">{money(quote.totals.gross, catalog.tenant.currency, locale)}</span>
+          <span className="font-display text-[26px] tabular-nums whitespace-nowrap">{money(quote.totals.gross, cur, locale)}</span>
         </div>
         <div className="text-[13px] text-soft mt-1">{t('estimate')}</div>
       </div>
@@ -381,13 +472,36 @@ function Summary({ catalog, flow, quote }: { catalog: Catalog; flow: FlowState; 
   )
 }
 
-function MobileTotal({ catalog, flow, quote }: { catalog: Catalog; flow: FlowState; quote: Quote }) {
+/** Before sending: the parts the client hasn't used yet, one tap away. */
+function AnythingElse({ catalog, flow, quote, act, preview }: { catalog: Catalog; flow: FlowState; quote: Quote; act: (a: FlowAction) => void; preview?: boolean }) {
+  const { t } = useT()
+  const avail = availableSteps(catalog, flow)
+  const has = (sec: string) => quote.lines.some((x) => x.section === sec) || (sec === 'fnb' && quote.lines.some((x) => x.section === 'package'))
+  const open = (['fnb', 'extras', 'rooms'] as const).filter((st) => avail.includes(st) && !has(st))
+  const label: Record<string, string> = { fnb: t('sections_fnb'), extras: t('sections_extras'), rooms: t('sections_rooms') }
+  const noFood = preview && !avail.includes('fnb')
+  if (!open.length && !noFood) return null
+  return (
+    <div className="space-y-3 mb-3">
+      {open.length > 0 && (
+        <div className="rounded-[14px] border border-line bg-white p-4">
+          <div className="font-display text-lg">{t('anythingElse')}</div>
+          <p className="text-sm text-soft mb-3">{t('anythingElseHint')}</p>
+          <div className="flex flex-wrap gap-2">{open.map((st) => <button key={st} className="pill" onClick={() => act({ type: 'goto', step: st })}>+ {label[st]}</button>)}</div>
+        </div>
+      )}
+      {noFood && <p className="rounded-[10px] bg-warn-soft text-warn px-4 py-3 text-sm">{t('previewNoFnb')}</p>}
+    </div>
+  )
+}
+
+function MobileTotal({ catalog, flow, quote, act }: { catalog: Catalog; flow: FlowState; quote: Quote; act?: (a: FlowAction) => void }) {
   const { t, locale } = useT()
   const [open, setOpen] = useState(false)
   if (!quote.totals.gross) return null
   return (
     <div className="lg:hidden fixed inset-x-0 bottom-0 z-20 no-print">
-      {open && <div className="max-h-[70vh] overflow-auto px-3 pb-2"><Summary catalog={catalog} flow={flow} quote={quote} /></div>}
+      {open && <div className="max-h-[70vh] overflow-auto px-3 pb-2"><Summary catalog={catalog} flow={flow} quote={quote} act={act ? (a) => { setOpen(false); act(a) } : undefined} /></div>}
       <button onClick={() => setOpen(!open)} className="w-full bg-ink text-paper px-5 py-4 flex justify-between items-center">
         <span className="text-sm">{t('total')} {open ? '⌄' : '⌃'}</span>
         <span className="font-display text-xl tabular-nums">{money(quote.totals.gross, catalog.tenant.currency, locale)}</span>

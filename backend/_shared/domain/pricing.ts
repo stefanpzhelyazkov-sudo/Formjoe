@@ -20,6 +20,10 @@ import { feeQuantity, feesOn, type FeeChoice } from './fees.ts'
 
 // ─────────────────────────────── Input ───────────────────────────────
 
+
+/** A hall serves a food & drinks category unless the venue limited it to others (an empty list = all). */
+export const servesCategory = (space: { fnbCategoryIds: string[] }, categoryId: string) => !space.fnbCategoryIds.length || space.fnbCategoryIds.includes(categoryId)
+
 export interface Selection {
   date: string // YYYY-MM-DD, in the tenant timezone
   startTime: string // HH:MM
@@ -329,7 +333,7 @@ export function priceSelection(shared: Catalog, sel: Selection): PricedOffer {
     const cat = catOf.get(item.categoryId)
     if (cat?.minQtyPerItem && qty < cat.minQtyPerItem)
       issues.push({ code: 'below_min_qty', ref: itemId, message: `Minimum ${cat.minQtyPerItem} of ${item.name[L]}.` })
-    if (space && cat && !space.fnbCategoryIds.includes(cat.id))
+    if (space && cat && !servesCategory(space, cat.id))
       issues.push({ code: 'item_not_in_space', ref: itemId, message: `${cat.name[L]} is not served in ${space.name[L]}.` })
     const free = Math.min(qty, pkgItems.get(itemId) ?? 0)
     if (free > 0) lines.push(line('fnb', itemId, item.name, free, { ...item.price, amount: 0 }, { detail: INCLUDED, group: cat?.id, complimentary: true }))

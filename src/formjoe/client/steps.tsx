@@ -1,13 +1,15 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { FlowAction, FlowState, SpaceCandidate } from '@domain/flow.ts'
 import { extrasFor, packagesNow, selectionOf } from '@domain/flow.ts'
 import { requiredExtras, suggestionsFor } from '@domain/rules.ts'
 import type { Catalog, Extra, FnbCategory, Id, Package, PresetMenu } from '@domain/types.ts'
 import { split } from '@domain/money.ts'
+import { servesCategory } from '@domain/pricing.ts'
+import { extraSuggestions, fnbSuggestions, packageSaving, type Suggestion } from '@domain/upsell.ts'
 import { useT } from '../lib/i18n'
 import { money } from '../lib/format'
 
-type Act = (a: FlowAction) => void
+type Act = (a: FlowAction) => void | Promise<void>
 interface StepProps {
   catalog: Catalog
   flow: FlowState
@@ -416,6 +418,56 @@ function MenuCard({ menu, cat, flow, act, catalog }: { menu: PresetMenu; cat: Fn
   )
 }
 
+
+/** Upselling: what fits this event, with the price for the whole group and one tap to add. */
+function Suggested({ catalog, flow, act, busy, list: all }: StepProps & { list: Suggestion[] }) {
+  const { t, l, locale } = useT()
+  // The venue's own recommendations are shown just below; don't suggest the same thing twice.
+  const sel = selectionOf(flow)
+  const venueRecs = new Set(
+    suggestionsFor(catalog, { date: sel.date, startTime: sel.startTime, endTime: sel.endTime, guests: sel.guests, spaceId: sel.spaceId, eventTypeId: sel.eventTypeId, today: sel.today }, { extraIds: [], menuIds: [], packageId: sel.packageId }).flatMap((r) => [...r.extraIds, ...r.menuIds]),
+  )
+  const list = all.filter((x) => !venueRecs.has(x.id))
+  if (!list.length) return null
+  const info = (x: Suggestion) => {
+    if (x.kind === 'menu') {
+      const m = catalog.presetMenus.find((y) => y.id === x.id)!
+      return { name: l(m.name), total: gross(m.price) * x.qty, qtyLabel: `${x.qty} × ${money(gross(m.price), catalog.tenant.currency, locale)}`, add: () => act({ type: 'set_menu', menuId: m.id, qty: x.qty }) }
+    }
+    if (x.kind === 'item') {
+      const it = catalog.fnbItems.find((y) => y.id === x.id)!
+      return { name: l(it.name), total: gross(it.price) * x.qty, qtyLabel: `${x.qty} × ${money(gross(it.price), catalog.tenant.currency, locale)}`, add: () => act({ type: 'set_item', itemId: it.id, qty: x.qty }) }
+    }
+    const e = catalog.extras.find((y) => y.id === x.id)!
+    const p = e.options[0]?.price ?? e.price
+    return { name: l(e.name), total: gross(p), qtyLabel: '', add: () => act({ type: 'set_extra', extraId: e.id, qty: 1 }) }
+  }
+  const rows = list.map((x) => ({ x, ...info(x) }))
+  return (
+    <section className="rounded-[14px] border-2 border-ink bg-white p-5 space-y-3 fade-in">
+      <div className="flex items-center justify-between gap-3">
+        <div className="font-display text-lg">{t('suggestedForYou')}</div>
+        {rows.length > 1 && <button className="btn btn-ghost !min-h-[36px] !py-1 text-sm" disabled={busy} onClick={async () => { for (const r of rows) await r.add() }}>{t('addAll')}</button>}
+      </div>
+      <ul className="divide-y divide-line">
+        {rows.map((r) => (
+          <li key={r.x.id} className="py-3 flex items-center gap-3">
+            <div className="flex-1 min-w-0">
+              <div className="text-[15px] font-medium">{r.name}</div>
+              <div className="text-sm text-soft">{l(r.x.reason)}</div>
+            </div>
+            <div className="text-right shrink-0">
+              <div className="tabular-nums font-medium">{money(r.total, catalog.tenant.currency, locale)}</div>
+              {r.qtyLabel && <div className="text-xs text-soft tabular-nums">{r.qtyLabel}</div>}
+            </div>
+            <button className="btn !min-h-[40px] !py-1.5 bg-blush" disabled={busy} onClick={r.add}>+ {t('add')}</button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 export function FnbPicker({ catalog, flow, act, busy }: StepProps) {
   const { t, l, locale } = useT()
   const cats = (flow.fnbCategoryIds ?? []).map((id) => catalog.fnbCategories.find((c) => c.id === id)!).filter(Boolean)
@@ -428,6 +480,7 @@ export function FnbPicker({ catalog, flow, act, busy }: StepProps) {
   const pkgs = packagesNow(catalog, flow)
   return (
     <div className="space-y-3 fade-in">
+      <Suggested catalog={catalog} flow={flow} act={act} busy={busy} list={fnbSuggestions(catalog, flow)} />
       <Recommendations catalog={catalog} flow={flow} act={act} busy={busy} only="fnb" />
       {pkgs.length > 0 && <PackagePicker catalog={catalog} flow={flow} act={act} busy={busy} packages={pkgs} />}
       {cats.map((cat) => {
@@ -502,7 +555,7 @@ export function Recommendations({ catalog, flow, act, busy, only }: StepProps & 
           ? r.extraIds.filter((id) => allowed.has(id)).map((id) => { const x = catalog.extras.find((e) => e.id === id)!; return { key: id, name: l(x.name), price: money(gross(x.options[0]?.price ?? x.price), catalog.tenant.currency, locale), add: () => act({ type: 'set_extra', extraId: id, qty: 1 }) } })
           : [
               ...r.packageIds.filter((id) => packagesNow(catalog, flow).some((p) => p.id === id)).map((id) => { const p = catalog.packages.find((x) => x.id === id)!; return { key: id, name: l(p.name), price: money(gross(p.price), catalog.tenant.currency, locale), add: () => act({ type: 'set_package', packageId: id }) } }),
-              ...r.menuIds.filter((id) => !space || space.fnbCategoryIds.includes(catalog.presetMenus.find((m) => m.id === id)!.categoryId)).map((id) => { const m = catalog.presetMenus.find((x) => x.id === id)!; return { key: id, name: l(m.name), price: money(gross(m.price), catalog.tenant.currency, locale), add: () => act({ type: 'set_menu', menuId: id, qty: m.pricing === 'per_person' ? flow.selection.guests : 1 }) } }),
+              ...r.menuIds.filter((id) => !space || servesCategory(space, catalog.presetMenus.find((m) => m.id === id)!.categoryId)).map((id) => { const m = catalog.presetMenus.find((x) => x.id === id)!; return { key: id, name: l(m.name), price: money(gross(m.price), catalog.tenant.currency, locale), add: () => act({ type: 'set_menu', menuId: id, qty: m.pricing === 'per_person' ? flow.selection.guests : 1 }) } }),
             ],
     }))
     .filter((r) => r.items.length)
@@ -553,6 +606,7 @@ function PackagePicker({ catalog, flow, act, busy, packages }: StepProps & { pac
               </div>
               <div className="text-right shrink-0">
                 <div className="font-medium tabular-nums">{money(gross(p.price), catalog.tenant.currency, locale)}</div>
+                {(() => { const save = packageSaving(catalog, flow, p.id); return save > 0 ? <div className="chip chip-ok mt-1">{t('saves')} {money(save, catalog.tenant.currency, locale)}</div> : null })()}
                 <div className="text-xs text-soft">{p.pricing === 'per_person' ? t('perPerson') : t('perPkg')}</div>
                 {(p.minGuests || p.maxGuests) && <div className="text-xs text-mute mt-1">{p.maxGuests ? `${p.minGuests ?? 1}–${p.maxGuests}` : `${p.minGuests}+`} {t('forGuests')}</div>}
               </div>
@@ -621,6 +675,7 @@ export function ExtrasPicker({ catalog, flow, act, busy }: StepProps) {
   }
   return (
     <div className="fade-in space-y-3">
+      <Suggested catalog={catalog} flow={flow} act={act} busy={busy} list={extraSuggestions(catalog, flow)} />
       <Recommendations catalog={catalog} flow={flow} act={act} busy={busy} only="extras" />
       {groups.map((g, gi) => (
         <section key={gi} className="card overflow-hidden">
@@ -653,6 +708,14 @@ export function RoomsPicker({ catalog, flow, act, busy }: StepProps) {
   const rooms = flow.selection.rooms ?? []
   const nightsDefault = rooms[0]?.nights ?? 1
   const [nights, setNights] = useState(nightsDefault)
+  // Follow the saved number of nights (e.g. after the page reloads or the venue changes it).
+  useEffect(() => {
+    if (rooms[0]?.nights) setNights(rooms[0].nights)
+  }, [rooms[0]?.nights])
+  const checkIn = flow.selection.date
+  const checkOut = checkIn ? new Date(Date.parse(`${checkIn}T12:00:00Z`) + nights * 86400000).toISOString().slice(0, 10) : ''
+  const fmt = (d: string) => (d ? new Date(`${d}T12:00:00Z`).toLocaleDateString(locale === 'bg' ? 'bg-BG' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '')
+  const amenities = (r: (typeof catalog.roomTypes)[number]) => l(r.amenities).split(/\n|,|·|;/).map((x) => x.trim()).filter(Boolean)
   const get = (id: Id, occ: 'single' | 'double') => rooms.find((r) => r.roomTypeId === id && r.occupancy === occ)
   const setRoom = (id: Id, occ: 'single' | 'double', n: number, breakfast?: boolean) => {
     const rest = rooms.filter((r) => !(r.roomTypeId === id && r.occupancy === occ))
@@ -665,9 +728,12 @@ export function RoomsPicker({ catalog, flow, act, busy }: StepProps) {
   }
   return (
     <div className="fade-in space-y-3">
-      <div className="card px-5 py-3 flex items-center justify-between">
-        <span>{t('nights')}</span>
-        <Qty value={nights} onChange={(n) => setAllNights(Math.max(1, n))} />
+      <div className="card px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+        <span>
+          <span className="font-medium">{t('nights')}</span>
+          {checkIn && <span className="block text-sm text-soft">{t('checkIn')} {fmt(checkIn)} · {t('checkOut')} {fmt(checkOut)}</span>}
+        </span>
+        <Qty value={nights} min={1} onChange={(n) => setAllNights(Math.max(1, n))} />
       </div>
       {catalog.roomTypes.map((r) => (
         <div key={r.id} className="card overflow-hidden sm:flex">
@@ -675,9 +741,11 @@ export function RoomsPicker({ catalog, flow, act, busy }: StepProps) {
           <div className="p-4 flex-1 space-y-3">
             <div>
               <div className="font-display text-lg">{l(r.name)}</div>
-              <div className="text-sm text-soft line-clamp-2">{l(r.amenities)}</div>
+              {amenities(r).length > 0 && (
+                <ul className="flex flex-wrap gap-1.5 mt-2">{amenities(r).slice(0, 8).map((a) => <li key={a} className="chip !text-[12.5px]">{a}</li>)}</ul>
+              )}
             </div>
-            {(['single', 'double'] as const).map((occ) => {
+            {(['single', 'double'] as const).filter((occ) => (occ === 'single' ? r.priceSingle : r.priceDouble)?.amount > 0).map((occ) => {
               const cur = get(r.id, occ)
               const p = occ === 'single' ? r.priceSingle : r.priceDouble
               const rack = occ === 'single' ? r.rackSingle : r.rackDouble

@@ -15,6 +15,7 @@ import { aiEnabled, chatJson, stripMoney, type ChatMessage } from './ai.ts'
 import { extractBriefHeuristic, reduce, type Brief, type FlowAction, type FlowState, type Step } from './domain/flow.ts'
 import { L, tx } from './domain/i18n.ts'
 import { guidanceFor } from './domain/rules.ts'
+import { servesCategory } from './domain/pricing.ts'
 import type { Catalog, Locale, Localized } from './domain/types.ts'
 
 export interface TurnMessage {
@@ -43,10 +44,17 @@ const STEP_COPY: Record<Step, (c: Catalog, s: FlowState) => Localized> = {
       ? L(`Here are the spaces that suit ${s.selection.guests} guests on ${s.selection.date}. Choose the one you like.`, `Ето пространствата, подходящи за ${s.selection.guests} гости на ${s.selection.date}. Изберете това, което ви харесва.`)
       : L(`Nothing fits every detail exactly, so here are the closest options — you can adjust the time or guest count.`, `Нищо не отговаря точно на всички детайли, ето най-близките варианти — можете да промените часа или броя гости.`),
   setup: () => L('How would you like the room arranged?', 'Как да бъде подредена залата?'),
-  fnb: () => L("Now the food and drinks. I've pre-selected what you mentioned — adjust anything you like.", 'Сега храната и напитките. Предварително избрах споменатото от вас — променете каквото желаете.'),
-  extras: () => L('Anything else you need — equipment or services?', 'Нужно ли ви е още нещо — оборудване или услуги?'),
+  fnb: (c, s) => {
+    const picked = (s.selection.menus ?? []).map((m) => c.presetMenus.find((x) => x.id === m.menuId)).filter(Boolean)
+    if (picked.length) {
+      const names = picked.map((m) => tx(m!.name, s.locale)).join(', ')
+      return L(`You mentioned food and drinks, so I've added ${names} for ${s.selection.guests} guests. Change or remove anything below, and see what else fits your event.`, `Споменахте храна и напитки, затова добавих ${names} за ${s.selection.guests} гости. Променете или премахнете каквото желаете по-долу и вижте какво още подхожда на събитието.`)
+    }
+    return L(`Now the food and drinks. Here's what suits ${s.selection.guests} guests; add what you'd like, or skip if you don't need catering.`, `Сега храната и напитките. Ето какво подхожда за ${s.selection.guests} гости; добавете каквото желаете или пропуснете, ако нямате нужда.`)
+  },
+  extras: () => L('Do you need any equipment or services? Here is what other events like yours usually add.', 'Нужно ли ви е оборудване или услуги? Ето какво обикновено добавят събития като вашето.'),
   rooms: () => L('Will any of your guests stay overnight?', 'Ще има ли гости с нощувка?'),
-  review: () => L("Here's your complete offer. Check everything, add a note for the team, and send it when you're ready.", 'Ето пълната ви оферта. Проверете всичко, добавете бележка за екипа и я изпратете, когато сте готови.'),
+  review: () => L("Here's your offer so far. Is there anything else you'd like to add? When it looks right, add a note for the team and send it.", 'Ето офертата ви досега. Искате ли да добавите още нещо? Когато всичко е наред, добавете бележка за екипа и я изпратете.'),
   submitted: () => L("Sent. You'll receive the offer by email, and the team will be in touch shortly.", 'Изпратено. Ще получите офертата по имейл, а екипът ще се свърже с вас скоро.'),
 }
 
@@ -139,8 +147,8 @@ async function aiInterpret(c: Catalog, s: FlowState, message: string): Promise<{
       content: JSON.stringify({
         catalog: {
           ...catalogDigest(c, s.locale),
-          items: c.fnbItems.filter((i) => !space || space.fnbCategoryIds.includes(i.categoryId)).map((i) => ({ id: i.id, name: n(i.name), categoryId: i.categoryId })),
-          menus: c.presetMenus.filter((m) => !space || space.fnbCategoryIds.includes(m.categoryId)).map((m) => ({ id: m.id, name: n(m.name), categoryId: m.categoryId, dishes: m.courses.flatMap((co) => co.dishes.map((d) => ({ id: d.id, course: n(co.name), name: n(d.name) }))) })),
+          items: c.fnbItems.filter((i) => !space || servesCategory(space, i.categoryId)).map((i) => ({ id: i.id, name: n(i.name), categoryId: i.categoryId })),
+          menus: c.presetMenus.filter((m) => !space || servesCategory(space, m.categoryId)).map((m) => ({ id: m.id, name: n(m.name), categoryId: m.categoryId, dishes: m.courses.flatMap((co) => co.dishes.map((d) => ({ id: d.id, course: n(co.name), name: n(d.name) }))) })),
           extras: c.extras.filter((x) => !space || !x.spaceIds.length || x.spaceIds.includes(space.id)).map((x) => ({ id: x.id, name: n(x.name), options: x.options.map((o) => ({ id: o.id, name: n(o.name) })) })),
         },
         selection: s.selection,

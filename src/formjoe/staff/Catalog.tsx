@@ -373,7 +373,7 @@ export function Editor({ catalog, kind, initial, onClose, onSubmit }: { catalog:
           </div>
           <PriceField label="Minimum drink spend (optional, net)" value={v.minDrinkSpend} onChange={(p) => set('minDrinkSpend')(p.amount ? p : undefined)} vatRates={vats} />
           <Chips label="Event types" options={ets} value={v.eventTypeIds} onChange={set('eventTypeIds')} />
-          <Chips label="Food and drinks served here" options={cats} value={v.fnbCategoryIds} onChange={set('fnbCategoryIds')} />
+          <Chips label="Food and drinks served here (none ticked = all)" options={cats} value={v.fnbCategoryIds} onChange={set('fnbCategoryIds')} />
           <div>
             <Label>Use</Label>
             <select className="field" value={v.exclusivity} onChange={(e) => set('exclusivity')(e.target.value)}><option value="unspecified">Not specified</option><option value="exclusive">Exclusive to the group</option><option value="shared">Shared with other guests</option></select>

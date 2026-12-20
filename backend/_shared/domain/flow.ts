@@ -8,7 +8,7 @@
  */
 import { L, tx } from './i18n.ts'
 import { availabilityIssues } from './rules.ts'
-import { blackoutFor, durationHours, packagesFor, priceSelection, type Selection } from './pricing.ts'
+import { blackoutFor, durationHours, packagesFor, priceSelection, servesCategory, type Selection } from './pricing.ts'
 import type { Catalog, Cents, Id, Locale, Localized, Space } from './types.ts'
 
 /** The client describes the event first (in their own words), then confirms the details we read from it. */
@@ -241,7 +241,7 @@ export function matchSpaces(catalog: Catalog, sel: Selection, brief?: Brief): Sp
     }
 
     const wanted = brief?.fnbCategoryIds ?? []
-    const served = wanted.filter((id) => space.fnbCategoryIds.includes(id))
+    const served = wanted.filter((id) => servesCategory(space, id))
     if (wanted.length) {
       score += (served.length / wanted.length) * 10
       if (served.length) {
@@ -277,7 +277,7 @@ export function shortlist(cands: SpaceCandidate[], n = 3): SpaceCandidate[] {
 export function fnbCategoriesFor(catalog: Catalog, state: FlowState): Id[] {
   const space = catalog.spaces.find((s) => s.id === state.selection.spaceId)
   let ids = catalog.fnbCategories.map((c) => c.id)
-  if (space) ids = ids.filter((id) => space.fnbCategoryIds.includes(id))
+  if (space) ids = ids.filter((id) => servesCategory(space, id))
   const et = catalog.eventTypes.find((e) => e.id === state.brief?.eventTypeId)
   if (et?.fnbCategoryIds.length) {
     const narrowed = ids.filter((id) => et.fnbCategoryIds.includes(id))
@@ -331,6 +331,11 @@ function stepComplete(state: FlowState, step: Step): boolean {
     default:
       return true
   }
+}
+
+/** The steps this client can use right now (venue setup and link scope decide). */
+export function availableSteps(catalog: Catalog, state: FlowState): Step[] {
+  return STEPS.filter((x) => x !== 'submitted' && stepApplies(catalog, state, x))
 }
 
 /** The step after `from` that applies to this state. */
@@ -483,8 +488,8 @@ export function reduce(catalog: Catalog, state: FlowState, action: FlowAction): 
         space.setups.length === 1 ? space.setups[0].setupStyleId : (cand?.setupStyleId ?? (space.setups.some((s) => s.setupStyleId === state.brief?.setupStyleId) ? state.brief?.setupStyleId : undefined))
       // Drop anything not offered in the new space.
       const extras = (sel.extras ?? []).filter((x) => extrasFor(catalog, space.id).some((e) => e.id === x.extraId))
-      const items = (sel.items ?? []).filter((i) => space.fnbCategoryIds.includes(catalog.fnbItems.find((x) => x.id === i.itemId)?.categoryId ?? ''))
-      const menus = (sel.menus ?? []).filter((m) => space.fnbCategoryIds.includes(catalog.presetMenus.find((x) => x.id === m.menuId)?.categoryId ?? ''))
+      const items = (sel.items ?? []).filter((i) => servesCategory(space, catalog.fnbItems.find((x) => x.id === i.itemId)?.categoryId ?? ''))
+      const menus = (sel.menus ?? []).filter((m) => servesCategory(space, catalog.presetMenus.find((x) => x.id === m.menuId)?.categoryId ?? ''))
       const keepPkg = sel.packageId && packagesFor(catalog, space.id).some((p) => p.id === sel.packageId)
       const base: Selection = { ...sel, spaceId: space.id, setupStyleId, extras, items, menus, overtimeHours: 0 }
       const next: FlowState = { ...state, selection: keepPkg ? base : withoutPackage(catalog, base) }
