@@ -13,6 +13,7 @@ import { type Attachment, type Msg } from './Setup'
 import { Review } from './proposal'
 import { JoeAvatar } from '../ui/brand'
 import { forgetImported, rememberImported } from './imported'
+import { EmptyGuide, FirstTip, FNB_STARTERS, ModeChoice, SERVICE_STARTERS, SwitchToSelf, useSetupMode } from './guides'
 import { UPLOAD_ACCEPT, UPLOAD_LIMITS, UploadChips, useUploads } from './uploads'
 import { table } from '../lib/supabase'
 import { useCatalog, useSession } from './session'
@@ -764,6 +765,7 @@ function HallsStep({ catalog, reload, onNext, onBack, website }: { catalog: Cata
   const [edit, setEdit] = useState<unknown>(null)
   const [locEdit, setLocEdit] = useState<unknown>(null)
   const [multi, setMulti] = useState(catalog.locations.length > 0)
+  const [mode, setMode] = useSetupMode(catalog.tenant.id)
   const active = catalog.spaces.filter((s) => s.active).length
   const blank = () => ({
     id: newId('space'), tenantId: catalog.tenant.id, name: {}, description: {}, capacity: 0, images: [], setups: [], eventTypeIds: catalog.eventTypes.map((e) => e.id), fnbCategoryIds: catalog.fnbCategories.map((c) => c.id),
@@ -772,7 +774,9 @@ function HallsStep({ catalog, reload, onNext, onBack, website }: { catalog: Cata
   return (
     <div>
       <StepHead why="halls" title="Halls and spaces" sub="Add each space clients can book. For every hall: photos (the first three appear in the client carousel), the setups it offers with their capacity and a photo of each, its size, opening hours and pricing. A hall goes live once it has at least one setup." />
-      <ImportBox
+      <ModeChoice mode={mode} setMode={setMode} topic="halls" />
+      {mode === 'joe' && <SwitchToSelf setMode={setMode} />}
+      {mode === 'joe' && <ImportBox
         catalog={catalog}
         reload={reload}
         website={website}
@@ -784,7 +788,7 @@ function HallsStep({ catalog, reload, onNext, onBack, website }: { catalog: Cata
         focus="halls and event spaces: their names, descriptions, sizes in m², capacities per setup or layout, features and equipment included with the hall, hire prices and what they include, opening hours"
         guide="On this step we set up your halls: size, capacity per setup, hire price and features. Nothing is saved until you check and apply it. Afterwards you can open any hall to change or delete it, or add more by hand."
         instruction="Create or update our halls and event spaces from this. For each: name, description, size in m², capacity per setup (theatre, classroom, banquet, cocktail… as stated), features, and photos of that hall from the 'Images found' list. Use prices only if stated. Take only the halls and spaces from these sources; menus, services, room rates, fees and terms are handled in later steps. Ask about anything unclear."
-      />
+      />}
       <label className="flex items-center gap-2 text-sm mb-3">
         <input type="checkbox" checked={multi} onChange={(e) => setMulti(e.target.checked)} /> Our halls are at more than one location (several hotels or venues)
       </label>
@@ -799,7 +803,15 @@ function HallsStep({ catalog, reload, onNext, onBack, website }: { catalog: Cata
         </div>
       )}
       <h2 className="font-display text-xl mb-2">Halls</h2>
-      <List
+      {catalog.spaces.length === 0 ? (
+        <EmptyGuide
+          title="Your first hall"
+          text="A hall is any space clients can book. Each one has a name, photos, its size, the setups it offers (theatre, banquet, cocktail…) with a capacity for each, and a hire price. It goes live once it has at least one setup."
+          example="Garden Room · 120 m² · Theatre 80, Banquet 60 · €900 per day"
+          startLabel="+ Add your first hall"
+          onStart={() => setEdit(blank())}
+        />
+      ) : <List
         add={() => setEdit(blank())}
         rows={catalog.spaces.map((s) => ({
           key: s.id,
@@ -809,7 +821,8 @@ function HallsStep({ catalog, reload, onNext, onBack, website }: { catalog: Cata
           badge: s.active ? undefined : 'draft',
           onClick: () => setEdit(s),
         }))}
-      />
+      />}
+      <FirstTip tenantId={catalog.tenant.id} id="halls" show={catalog.spaces.length === 1}>Add a photo for each setup so clients can picture the room, and use + Add for your other halls. Open a hall anytime to change or delete it.</FirstTip>
       {edit !== null && <Editor catalog={catalog} kind="space" initial={edit} onClose={async () => { setEdit(null); await reload() }} />}
       <Nav onBack={onBack} onNext={onNext} disabled={!active} hint={active ? `${active} bookable` : 'Add at least one hall with a setup'} />
     </div>
@@ -821,10 +834,14 @@ function HallsStep({ catalog, reload, onNext, onBack, website }: { catalog: Cata
 function FnbStep({ catalog, reload, onNext, onBack, website }: { catalog: Catalog; reload: () => Promise<void>; onNext: () => void; onBack: () => void; website?: string }) {
   const [edit, setEdit] = useState<{ kind: string; value: unknown } | null>(null)
   const count = catalog.fnbItems.length + catalog.presetMenus.length
+  const [mode, setMode] = useSetupMode(catalog.tenant.id)
+  const newCategory = (name: Record<string, string | undefined>) => setEdit({ kind: 'category', value: { id: newId('cat'), tenantId: catalog.tenant.id, name, description: {}, presentation: 'per_item', countsTowardMinDrinkSpend: false, sort: catalog.fnbCategories.length } })
   return (
     <div>
       <StepHead why="fnb" title="Food and drinks" sub="Create the categories you offer (for example Coffee breaks, Lunch, Drinks) and add items or set menus to each. Upload your banquet menu or point us to the menu page and we fill it in for you to check." />
-      <ImportBox
+      <ModeChoice mode={mode} setMode={setMode} topic="food & drinks" />
+      {mode === 'joe' && <SwitchToSelf setMode={setMode} />}
+      {mode === 'joe' && <ImportBox
         catalog={catalog}
         reload={reload}
         website={website}
@@ -836,10 +853,19 @@ function FnbStep({ catalog, reload, onNext, onBack, website }: { catalog: Catalo
         focus="food and drinks: menus and set menus, coffee breaks, lunches and dinners, buffets, canapés, drinks and drink packages, with their prices, units, minimum numbers and what they include"
         guide="On this step we set up food and drinks: categories (coffee breaks, lunch, drinks…), items with prices and set menus. After you apply, you can edit or delete anything and add as many categories and items as you like."
         instruction="Add this menu to our catalog. Create categories as they appear on the menu, with every item and its price. Set menus per person become menus with their courses. Take only food and drinks (menus, coffee breaks, catering, drinks) from these sources; halls, services and terms are handled elsewhere. Ask about anything unclear."
-      />
-      <FnbTab catalog={catalog} onEdit={setEdit} />
+      />}
+      {catalog.fnbCategories.length === 0 ? (
+        <EmptyGuide
+          title="Start with a category"
+          text="Food and drinks are grouped in categories. Each category holds items, priced per piece, person or portion, and set menus, priced per person or per pack. Add as many categories as you like."
+          example="Coffee breaks → Croissant €3.50 per piece · Lunch → Business lunch menu €28 per person"
+          starters={FNB_STARTERS}
+          onStart={newCategory}
+        />
+      ) : <FnbTab catalog={catalog} onEdit={setEdit} />}
+      <FirstTip tenantId={catalog.tenant.id} id="fnb" show={count === 1}>Open an item to set its unit (piece, person, portion), whether the price includes VAT, and dietary labels. Use + Menu for set menus with courses.</FirstTip>
       {edit && <Editor catalog={catalog} kind={edit.kind} initial={edit.value} onClose={async () => { setEdit(null); await reload() }} />}
-      <Nav onBack={onBack} onNext={onNext} disabled={count === 0} hint={count ? `${count} items and menus` : 'Add at least one item or menu'} />
+      <Nav onBack={onBack} onNext={onNext} disabled={count === 0} hint={count ? `${count} ${count === 1 ? "item" : "items and menus"}` : 'Add at least one item or menu'} />
     </div>
   )
 }
@@ -851,10 +877,13 @@ function ExtrasStep({ catalog, reload, onNext, onBack, website }: { catalog: Cat
   const tid = catalog.tenant.id
   const vat = catalog.tenant.vat
   const n = (l: Record<string, string | undefined>) => tx(l, 'en')
+  const [mode, setMode] = useSetupMode(tid)
   return (
     <div>
       <StepHead why="extras" title="Services, packages and rooms" sub="Everything clients can add beyond the hall and catering: equipment, entertainment, decor, staff. Packages sell several things at one price. Room rates are for hotels. All optional; you can skip this step." />
-      <ImportBox
+      <ModeChoice mode={mode} setMode={setMode} topic="services & rooms" />
+      {mode === 'joe' && <SwitchToSelf setMode={setMode} />}
+      {mode === 'joe' && <ImportBox
         catalog={catalog}
         reload={reload}
         website={website}
@@ -866,9 +895,18 @@ function ExtrasStep({ catalog, reload, onNext, onBack, website }: { catalog: Cat
         focus="services and extras (technical equipment, decoration, entertainment, staff, transfers), packages and what they include, hotel room rates for groups, and any service charges or surcharges"
         guide="On this step we set up services and rooms: equipment, entertainment, packages, group room rates, and any service charges as fees (saved switched off until you turn them on). Everything stays editable afterwards."
         instruction="Add the services, equipment and packages this describes. Group services into service categories the way the venue presents them (e.g. AV & equipment, Entertainment, Decor). Packages: include what they contain, priced per person or per event as stated. Add group room rates if listed. Service charges or surcharges become fees, switched off. Take only services, equipment, packages, room rates and fees from these sources; halls, food and terms are handled elsewhere. Ask about anything unclear."
-      />
+      />}
       <h2 className="font-display text-xl mb-2">Services</h2>
-      <ServicesTab catalog={catalog} onEdit={setEdit} />
+      {catalog.serviceCategories.length === 0 && catalog.extras.length === 0 ? (
+        <EmptyGuide
+          title="Start with a service category"
+          text="Services are everything clients can add beyond the hall and catering. Group them in categories. Each service has a price per event, hour, person or unit, and can be limited to some halls or be free in a hall."
+          example="AV & equipment → Projector €50 per event, free in the Garden Room"
+          starters={SERVICE_STARTERS}
+          onStart={(name) => setEdit({ kind: 'service_category', value: { id: newId('svc'), tenantId: tid, name, description: {}, sort: 0 } })}
+        />
+      ) : <ServicesTab catalog={catalog} onEdit={setEdit} />}
+      <FirstTip tenantId={tid} id="extras" show={catalog.extras.length === 1}>In a service's editor you can limit it to some halls, make it free in a hall, or let clients pick a quantity.</FirstTip>
       <h2 className="font-display text-xl mt-8 mb-2">Packages</h2>
       <List
         add={() => setEdit({ kind: 'package', value: { id: newId('pkg'), tenantId: tid, name: {}, description: {}, pricing: 'per_person', price: { amount: 0, vatRate: vat.standard, includesVat: true }, spaceIds: [], includesSpaceRent: true, waivesMinDrinkSpend: false, menuIds: [], items: [], extraIds: [], sort: catalog.packages.length, active: true } })}
