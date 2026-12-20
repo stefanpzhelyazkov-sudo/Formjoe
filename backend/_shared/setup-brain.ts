@@ -4,7 +4,7 @@
  * The patch is validated by domain/catalog-patch.ts and only applied after staff approve.
  */
 import { aiEnabled, chatJson, chatText, parseJsonLoose, type ChatMessage } from './ai.ts'
-import { applyPatch, type CatalogPatch, type PatchResult } from './domain/catalog-patch.ts'
+import { applyPatch, scopePatch, type CatalogPatch, type PatchResult } from './domain/catalog-patch.ts'
 import { tx } from './domain/i18n.ts'
 import { readSite, siteDigest } from './site-reader.ts'
 import type { Catalog } from './domain/types.ts'
@@ -80,7 +80,8 @@ Rules:
 - If the user only asks a question, answer in "reply" and return "patch": null.
 - Photos from a website: put image URLs in a space's "images" (and a setup's "imageUrl") only when the page clearly shows that hall; use only URLs from the "Images found" list, never invent one.
 - From a website, take only what the site actually states (names, capacities, sizes, prices). Leave out anything you would have to guess, and list it in "questions".
-- Keep "reply" short, in the user's language.`
+- A new fee read from a document is saved switched off ("active": false) so the venue decides when it applies.
+- Keep "reply" short. Write "reply" and "questions" in the language of the user's own message, not the language of the documents.`
 
 /** What the venue step can prefill from a website. */
 export interface VenueFacts {
@@ -160,8 +161,9 @@ export async function setupTurn(c: Catalog, message: string, attachments: SetupA
   const r = parseJsonLoose<{ reply?: string; questions?: string[]; patch?: CatalogPatch | null }>(raw.text)
   if (!r) return { reply: "I couldn't make sense of that. Try again, or upload fewer files at once.", questions: [], patch: null, preview: null }
   const patch = r.patch && Array.isArray(r.patch.ops) && r.patch.ops.length ? r.patch : null
-  const preview = patch ? applyPatch(c, patch) : null
-  return { reply: r.reply ?? '', questions: (r.questions ?? []).slice(0, 8), patch, preview: preview ? { applied: preview.applied, errors: preview.errors } : null }
+  const scoped = patch ? scopePatch(c, patch) : null
+  const preview = scoped ? applyPatch(c, scoped) : null
+  return { reply: r.reply ?? '', questions: (r.questions ?? []).slice(0, 8), patch: scoped, preview: preview ? { applied: preview.applied, errors: preview.errors } : null }
 }
 
 const READER = `You read one document a hotel or event venue uploaded (a price list, past offer, brochure, menu or photo of a hall).

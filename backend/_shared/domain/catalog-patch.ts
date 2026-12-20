@@ -48,6 +48,16 @@ export type Entity =
 export interface CatalogPatch {
   summary?: Localized
   ops: PatchOp[]
+  /** Set once new ids have been made unique (see scopePatch), so every later preview and apply agree on ids. */
+  scoped?: boolean
+  /** Filled when applied: what it takes to put things back (see undoFor). */
+  undo?: UndoInfo
+}
+
+/** Per applied change: the entity as it was before (null when the import created it). */
+export interface UndoInfo {
+  items: { entity: Entity; id: Id; kind: AppliedOp['kind']; before: unknown | null }[]
+  undone?: boolean
 }
 
 export interface AppliedOp {
@@ -119,7 +129,7 @@ function scopeNewIds(c: Catalog, patch: CatalogPatch): CatalogPatch {
 
 export function applyPatch(input: Catalog, rawPatch: CatalogPatch): PatchResult {
   const c: Catalog = structuredClone(input)
-  const patch = scopeNewIds(c, rawPatch)
+  const patch = rawPatch.scoped ? rawPatch : scopeNewIds(c, rawPatch)
   const applied: AppliedOp[] = []
   const errors: PatchResult['errors'] = []
   const vat = c.tenant.vat.standard
@@ -526,4 +536,67 @@ export function setupProgress(c: Catalog) {
   }
   const done = Object.values(checks).filter(Boolean).length
   return { checks, percent: Math.round((done / Object.keys(checks).length) * 100), canGoLive: checks.spaces && checks.fnb }
+}
+
+/** Make the ids a proposal invents unique once, and remember that, so previews, edits and apply agree. */
+export function scopePatch(c: Catalog, patch: CatalogPatch): CatalogPatch {
+  return patch.scoped ? patch : { ...scopeNewIds(c, patch), scoped: true }
+}
+
+/** Where each kind of entity lives in a Catalog. */
+export const ENTITY_LIST: Record<Entity, keyof Catalog> = {
+  category: 'fnbCategories', item: 'fnbItems', menu: 'presetMenus', space: 'spaces', extra: 'extras', room: 'roomTypes',
+  event_type: 'eventTypes', setup_style: 'setupStyles', location: 'locations', service_category: 'serviceCategories',
+  package: 'packages', rate_season: 'rateSeasons', blackout: 'blackouts', fee: 'fees',
+}
+
+const listOf = (c: Catalog, e: Entity) => ((c as unknown as Record<string, { id: Id }[] | undefined>)[ENTITY_LIST[e]] ??= [])
+
+export function entityOf(c: Catalog, entity: Entity, id: Id): unknown | undefined {
+  return listOf(c, entity).find((x) => x.id === id)
+}
+
+/**
+ * Staff may correct a proposed item in the normal editor before it is saved. Those corrected entities
+ * replace what the proposal produced (same id, same tenant); anything else stays as proposed.
+ */
+export function withEdits(result: PatchResult, edits: { index: number; value: unknown }[]): PatchResult {
+  const c = structuredClone(result.catalog)
+  for (const e of edits) {
+    const a = result.applied.find((x) => x.index === e.index)
+    if (!a || a.kind === 'delete' || !e.value || typeof e.value !== 'object') continue
+    const list = listOf(c, a.entity)
+    const v = { ...(e.value as Record<string, unknown>), id: a.id }
+    if ('tenantId' in v) v.tenantId = c.tenant.id
+    const i = list.findIndex((x) => x.id === a.id)
+    if (i >= 0) list[i] = v as { id: Id }
+    else list.push(v as { id: Id })
+  }
+  return { ...result, catalog: c }
+}
+
+/** Remember, before applying, how every touched entity looked. */
+export function undoFor(before: Catalog, applied: AppliedOp[]): UndoInfo {
+  return { items: applied.map((a) => ({ entity: a.entity, id: a.id, kind: a.kind, before: a.kind === 'create' ? null : structuredClone(entityOf(before, a.entity, a.id) ?? null) })) }
+}
+
+/** Put back what an import changed: remove what it created, restore what it updated or deleted. */
+export function applyUndo(current: Catalog, undo: UndoInfo): { catalog: Catalog; applied: AppliedOp[] } {
+  const c = structuredClone(current)
+  const applied: AppliedOp[] = []
+  undo.items.forEach((u, index) => {
+    const list = listOf(c, u.entity)
+    const i = list.findIndex((x) => x.id === u.id)
+    if (u.kind === 'create') {
+      if (i >= 0) {
+        list.splice(i, 1)
+        applied.push({ index, entity: u.entity, id: u.id, kind: 'delete', label: u.id })
+      }
+    } else if (u.before) {
+      if (i >= 0) list[i] = u.before as { id: Id }
+      else list.push(u.before as { id: Id })
+      applied.push({ index, entity: u.entity, id: u.id, kind: i >= 0 ? 'update' : 'create', label: u.id })
+    }
+  })
+  return { catalog: c, applied }
 }

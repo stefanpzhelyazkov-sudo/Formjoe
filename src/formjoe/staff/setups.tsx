@@ -83,8 +83,8 @@ export function HallSetups({ catalog, value, onChange, defaultCapacity, uploadPh
               </label>
               {cur && (
                 <div className="mt-3 grid grid-cols-2 sm:grid-cols-[auto_auto_1fr] gap-3 items-end pl-7">
-                  <label className="block"><span className="text-xs text-soft">Up to (guests)</span><input className="field !w-24 !py-1.5 tabular-nums" inputMode="numeric" value={cur.capacity || ''} onChange={(e) => patch(st.id, { capacity: Number(e.target.value.replace(/\D/g, '')) || 0 })} /></label>
-                  <label className="block"><span className="text-xs text-soft">From (optional)</span><input className="field !w-24 !py-1.5 tabular-nums" inputMode="numeric" placeholder="–" value={cur.minGuests ?? ''} onChange={(e) => patch(st.id, { minGuests: Number(e.target.value.replace(/\D/g, '')) || undefined })} /></label>
+                  <label className="block"><span className="block text-xs text-soft">Up to (guests)</span><input className="field !w-24 !py-1.5 tabular-nums" inputMode="numeric" value={cur.capacity || ''} onChange={(e) => patch(st.id, { capacity: Number(e.target.value.replace(/\D/g, '')) || 0 })} /></label>
+                  <label className="block"><span className="block text-xs text-soft">From (optional)</span><input className="field !w-24 !py-1.5 tabular-nums" inputMode="numeric" placeholder="–" value={cur.minGuests ?? ''} onChange={(e) => patch(st.id, { minGuests: Number(e.target.value.replace(/\D/g, '')) || undefined })} /></label>
                   <div className="text-sm col-span-2 sm:col-span-1 flex items-center gap-3 pb-1.5">
                     <label className="text-accent-deep cursor-pointer">{cur.imageUrl ? 'Replace photo' : '+ Photo of this setup'}<input type="file" accept="image/*" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (f) patch(st.id, { imageUrl: await uploadPhoto(f) }); e.target.value = '' }} /></label>
                     {cur.imageUrl && <img src={cur.imageUrl} alt="" className="h-9 w-12 object-cover rounded" />}

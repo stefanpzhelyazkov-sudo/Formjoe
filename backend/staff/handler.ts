@@ -15,7 +15,7 @@
  *   POST /staff/import/venue          { url } → venue basics read from a website (before a venue exists)
  *   POST /staff/rules/parse           { tenantId, text, attachments[] } → rule drafts (saved as drafts, never active)
  */
-import { applyPatch, type CatalogPatch } from '../_shared/domain/catalog-patch.ts'
+import { applyPatch, applyUndo, undoFor, withEdits, type CatalogPatch } from '../_shared/domain/catalog-patch.ts'
 import { writeApplied } from '../_shared/catalog-writer.ts'
 import { body, HttpError, json, segments, wrap } from '../_shared/http.ts'
 import { readUpload, setupTurn, venueFromWebsite, type SetupAttachment } from '../_shared/setup-brain.ts'
@@ -102,10 +102,24 @@ export const handler = wrap(async (req) => {
       // Optionally apply only the ops staff kept ticked.
       const keep: number[] | undefined = input.keep
       const patch: CatalogPatch = keep ? { ...msg.patch, ops: (msg.patch as CatalogPatch).ops.filter((_, i) => keep.includes(i)) } : msg.patch
-      const result = applyPatch(catalog, patch)
+      // Items staff corrected in the editor before saving, by their index in the kept list.
+      const edits = (Array.isArray(input.edits) ? input.edits : []) as { index: number; value: unknown }[]
+      const result = withEdits(applyPatch(catalog, patch), edits)
+      const undo = undoFor(catalog, result.applied)
       await writeApplied(result.catalog, result.applied)
-      await db().from('setup_messages').update({ patch_status: 'applied' }).eq('id', msg.id)
-      return json({ applied: result.applied, errors: result.errors })
+      await db().from('setup_messages').update({ patch_status: 'applied', patch: { ...msg.patch, undo } }).eq('id', msg.id)
+      return json({ applied: result.applied, errors: result.errors, undo })
+    }
+
+    // Put back what one applied import changed.
+    if (b === 'undo') {
+      const { data: msg } = await db().from('setup_messages').select('*').eq('id', input.messageId).eq('tenant_id', tenantId).single()
+      const undo = (msg?.patch as CatalogPatch | null)?.undo
+      if (!msg || msg.patch_status !== 'applied' || !undo || undo.undone) throw new HttpError(409, 'Nothing to undo.', 'not_applied')
+      const r = applyUndo(catalog, undo)
+      await writeApplied(r.catalog, r.applied)
+      await db().from('setup_messages').update({ patch: { ...msg.patch, undo: { ...undo, undone: true } } }).eq('id', msg.id)
+      return json({ undone: r.applied.length })
     }
   }
 

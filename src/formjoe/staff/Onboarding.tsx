@@ -9,7 +9,9 @@ import { checkRules } from '@domain/rules.ts'
 import { Label, LField, NumberField } from '../ui/fields'
 import { Editor, FnbTab, List, newId, ServicesTab, upload } from './Catalog'
 import { RuleCard } from './Rules'
-import { Review, type Attachment, type Msg } from './Setup'
+import { type Attachment, type Msg } from './Setup'
+import { Review } from './proposal'
+import { forgetImported, rememberImported } from './imported'
 import { UPLOAD_ACCEPT, UPLOAD_LIMITS, UploadChips, useUploads } from './uploads'
 import { table } from '../lib/supabase'
 import { useCatalog, useSession } from './session'
@@ -230,23 +232,35 @@ function StepHead({ title, sub, why }: { title: string; sub: string; why?: StepK
 function ImportBox({ catalog, reload, what, instruction, website, filesHint }: { catalog: Catalog; reload: () => Promise<void>; what: string; instruction: string; website?: string; filesHint: string }) {
   const { tenant } = useSession()
   const [url, setUrl] = useState(website ?? '')
-  const up = useUploads(tenant?.id)
+  // Files are remembered for the whole onboarding: each step takes only its own part from them.
+  const up = useUploads(tenant?.id, { remember: 'onboarding' })
   const [reading, setReading] = useState<'site' | 'files' | null>(null)
+  const [source, setSource] = useState<'site' | 'files' | null>(null)
   const [proposal, setProposal] = useState<Msg | null>(null)
+  const [questions, setQuestions] = useState<string[]>([])
+  const [answer, setAnswer] = useState('')
   const [keep, setKeep] = useState<Set<number>>(new Set())
+  const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
-  void catalog
 
-  const read = async (source: 'site' | 'files') => {
-    const attachments: Attachment[] = source === 'site' ? (url.trim() ? [{ kind: 'url', value: url.trim() }] : []) : up.ready
+  // One blue action at a time: while a proposal waits, Apply is the main button.
+  const waiting = proposal?.patch_status === 'proposed'
+  const read = async (from: 'site' | 'files', answers?: string) => {
+    const attachments: Attachment[] = from === 'site' ? (url.trim() ? [{ kind: 'url', value: url.trim() }] : []) : up.ready
     if (!tenant || !attachments.length) return
     setErr(null)
+    // Answering replaces the open proposal with an updated one.
+    if (proposal?.id && proposal.patch_status === 'proposed') await fn('staff', 'setup/dismiss', { body: { tenantId: tenant.id, messageId: proposal.id } }).catch(() => undefined)
     setProposal(null)
-    setReading(source)
+    setReading(from)
+    setSource(from)
     try {
-      const r = await fn<{ messageId: number; reply: string; questions: string[]; patch: CatalogPatch | null; preview: Msg['preview'] }>('staff', 'setup/turn', { body: { tenantId: tenant.id, message: instruction, attachments } })
+      const message = answers ? `${instruction}\n\nMy answers to your questions: ${answers}` : instruction
+      const r = await fn<{ messageId: number; reply: string; questions: string[]; patch: CatalogPatch | null; preview: Msg['preview'] }>('staff', 'setup/turn', { body: { tenantId: tenant.id, message, attachments } })
       if (!r.patch) setErr(r.reply || `I couldn't find ${what} in that.`)
-      setProposal({ id: r.messageId, role: 'assistant', content: [r.reply, ...r.questions.map((q) => `• ${q}`)].join('\n'), patch: r.patch, patch_status: r.patch ? 'proposed' : null, preview: r.preview })
+      setQuestions(r.questions)
+      setAnswer('')
+      setProposal({ id: r.messageId, role: 'assistant', content: r.reply, patch: r.patch, patch_status: r.patch ? 'proposed' : null, preview: r.preview })
       if (r.patch) setKeep(new Set(r.patch.ops.map((_, i) => i).filter((i) => !r.preview?.errors.some((e) => e.index === i))))
     } catch (e) {
       setErr((e as Error).message)
@@ -254,12 +268,34 @@ function ImportBox({ catalog, reload, what, instruction, website, filesHint }: {
       setReading(null)
     }
   }
-  const decide = async (apply: boolean) => {
+  const decide = async (apply: boolean, edits: { index: number; value: unknown }[], kept: number[]) => {
     if (!tenant || !proposal?.id) return
-    await fn('staff', `setup/${apply ? 'apply' : 'dismiss'}`, { body: { tenantId: tenant.id, messageId: proposal.id, keep: apply ? [...keep] : undefined } })
-    setProposal({ ...proposal, patch_status: apply ? 'applied' : 'dismissed' })
-    if (apply) up.clear()
-    await reload()
+    setBusy(true)
+    try {
+      const r = await fn<{ undo?: NonNullable<CatalogPatch['undo']> }>('staff', `setup/${apply ? 'apply' : 'dismiss'}`, { body: { tenantId: tenant.id, messageId: proposal.id, keep: apply ? kept : undefined, edits: apply ? edits : undefined } })
+      if (r?.undo) rememberImported(r.undo.items.filter((x) => x.kind === 'create').map((x) => x.id))
+      setProposal({ ...proposal, patch_status: apply ? 'applied' : 'dismissed', patch: proposal.patch && r?.undo ? { ...proposal.patch, undo: r.undo } : proposal.patch })
+      setQuestions([])
+      await reload()
+    } catch (e) {
+      setErr((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const undo = async () => {
+    if (!tenant || !proposal?.id || !proposal.patch?.undo) return
+    setBusy(true)
+    try {
+      await fn('staff', 'setup/undo', { body: { tenantId: tenant.id, messageId: proposal.id } })
+      forgetImported(proposal.patch.undo.items.map((x) => x.id))
+      setProposal({ ...proposal, patch: { ...proposal.patch, undo: { ...proposal.patch.undo, undone: true } } })
+      await reload()
+    } catch (e) {
+      setErr((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -273,7 +309,7 @@ function ImportBox({ catalog, reload, what, instruction, website, filesHint }: {
             <p className="text-sm text-soft mb-3">The page that describes this, for example your events or meetings page.</p>
             <div className="flex flex-wrap gap-2">
               <input className="field flex-1 min-w-[200px]" type="url" inputMode="url" placeholder="https://your-venue.com/events" value={url} onChange={(e) => setUrl(e.target.value)} />
-              <button className={`btn ${up.ready.length ? 'btn-ghost' : 'btn-primary'}`} disabled={!!reading || !url.trim()} onClick={() => read('site')}>{reading === 'site' ? 'Reading…' : 'Read website'}</button>
+              <button className={`btn ${up.ready.length || waiting ? 'btn-ghost' : 'btn-primary'}`} disabled={!!reading || !url.trim()} onClick={() => read('site')}>{reading === 'site' ? 'Reading…' : 'Read website'}</button>
             </div>
           </div>
           <div className="rounded-[14px] border border-line bg-white p-4">
@@ -281,18 +317,30 @@ function ImportBox({ catalog, reload, what, instruction, website, filesHint }: {
             <p className="text-sm text-soft mb-3">{filesHint} <span className="text-mute">{UPLOAD_LIMITS}.</span></p>
             <div className="flex flex-wrap gap-2">
               <label className={`btn btn-ghost cursor-pointer ${up.full ? 'opacity-50 pointer-events-none' : ''}`}>+ Add files<input type="file" accept={UPLOAD_ACCEPT} multiple className="hidden" onChange={(e) => { void up.add(e.target.files); e.target.value = '' }} /></label>
-              <button className={`btn ${up.ready.length ? 'btn-primary' : 'btn-ghost'}`} disabled={!!reading || up.reading || !up.ready.length} onClick={() => read('files')}>{reading === 'files' ? 'Reading…' : up.reading ? 'Opening files…' : `Read ${up.ready.length || ''} file${up.ready.length === 1 ? '' : 's'}`.replace('  ', ' ')}</button>
+              <button className={`btn ${up.ready.length && !waiting ? 'btn-primary' : 'btn-ghost'}`} disabled={!!reading || up.reading || !up.ready.length} onClick={() => read('files')}>{reading === 'files' ? 'Reading…' : up.reading ? 'Opening files…' : `Read ${up.ready.length || ''} file${up.ready.length === 1 ? '' : 's'}`.replace('  ', ' ')}</button>
             </div>
             <UploadChips items={up.items} onRemove={up.remove} />
+            {up.items.length > 0 && <p className="text-xs text-soft mt-2">Your files stay here for the next steps, so you don't upload them again. Each step takes only its own part: here, {what}.</p>}
           </div>
         </div>
         {reading && <p className="text-sm text-soft mt-3">Joe is going through {reading === 'site' ? 'your website' : 'your files'}. This can take up to a minute.</p>}
       </div>
       {err && <p className="text-bad text-sm mt-3">{err}</p>}
       {proposal?.patch && (
-        <div className="mt-4 space-y-2">
-          <p className="font-display text-lg whitespace-pre-wrap">{proposal.content}</p>
-          {proposal.patch_status === 'proposed' ? <Review m={proposal} keep={keep} setKeep={setKeep} onDecide={decide} busy={!!reading} /> : <p className="text-sm text-soft">{proposal.patch_status === 'applied' ? 'Added. Check the list below and open any item to adjust it.' : 'Dismissed.'}</p>}
+        <div className="mt-4 space-y-3">
+          {proposal.content && <p className="text-[15px] whitespace-pre-wrap">{proposal.content}</p>}
+          <Review m={proposal} catalog={catalog} keep={keep} setKeep={setKeep} onDecide={decide} onUndo={undo} busy={busy || !!reading} />
+          {proposal.patch_status === 'applied' && !proposal.patch.undo?.undone && <p className="text-sm text-soft">Added below. Open any item to change or delete it.</p>}
+        </div>
+      )}
+      {proposal && questions.length > 0 && proposal.patch_status !== 'applied' && (
+        <div className="mt-4 rounded-[14px] border border-line bg-white p-4">
+          <div className="eyebrow mb-2">Joe asks</div>
+          <ul className="space-y-1 text-[15px] mb-3">{questions.map((q, i) => <li key={i}>• {q}</li>)}</ul>
+          <textarea className="field min-h-[72px]" placeholder="Answer in your own words, e.g. €800 is the full day; half day is €550." value={answer} onChange={(e) => setAnswer(e.target.value)} />
+          <div className="flex justify-end mt-2">
+            <button className="btn btn-ghost" disabled={!!reading || !answer.trim() || !source} onClick={() => source && read(source, answer.trim())}>{reading ? 'Updating…' : 'Send answers and update the proposal'}</button>
+          </div>
         </div>
       )}
     </div>
@@ -647,7 +695,7 @@ function HallsStep({ catalog, reload, onNext, onBack, website }: { catalog: Cata
         website={website}
         what="your halls, their capacities, sizes and photos"
         filesHint="Hall descriptions, floor plans, price lists or past offers."
-        instruction="Create or update our halls and event spaces from this. For each: name, description, size in m², capacity per setup (theatre, classroom, banquet, cocktail… as stated), features, and photos of that hall from the 'Images found' list. Use prices only if stated. Ask about anything unclear."
+        instruction="Create or update our halls and event spaces from this. For each: name, description, size in m², capacity per setup (theatre, classroom, banquet, cocktail… as stated), features, and photos of that hall from the 'Images found' list. Use prices only if stated. Take only the halls and spaces from these sources; menus, services, room rates, fees and terms are handled in later steps. Ask about anything unclear."
       />
       <label className="flex items-center gap-2 text-sm mb-3">
         <input type="checkbox" checked={multi} onChange={(e) => setMulti(e.target.checked)} /> Our halls are at more than one location (several hotels or venues)
@@ -694,7 +742,7 @@ function FnbStep({ catalog, reload, onNext, onBack, website }: { catalog: Catalo
         website={website}
         what="your menus, items and prices"
         filesHint="Banquet menus, catering price lists or photos of printed menus."
-        instruction="Add this menu to our catalog. Create categories as they appear on the menu, with every item and its price. Set menus per person become menus with their courses. Ask about anything unclear."
+        instruction="Add this menu to our catalog. Create categories as they appear on the menu, with every item and its price. Set menus per person become menus with their courses. Take only food and drinks (menus, coffee breaks, catering, drinks) from these sources; halls, services and terms are handled elsewhere. Ask about anything unclear."
       />
       <FnbTab catalog={catalog} onEdit={setEdit} />
       {edit && <Editor catalog={catalog} kind={edit.kind} initial={edit.value} onClose={async () => { setEdit(null); await reload() }} />}
@@ -719,7 +767,7 @@ function ExtrasStep({ catalog, reload, onNext, onBack, website }: { catalog: Cat
         website={website}
         what="your services, packages and room rates"
         filesHint="Price lists for equipment and services, package offers or room rates."
-        instruction="Add the services, equipment and packages this describes. Group services into service categories the way the venue presents them (e.g. AV & equipment, Entertainment, Decor). Packages: include what they contain, priced per person or per event as stated. Add group room rates if listed. Ask about anything unclear."
+        instruction="Add the services, equipment and packages this describes. Group services into service categories the way the venue presents them (e.g. AV & equipment, Entertainment, Decor). Packages: include what they contain, priced per person or per event as stated. Add group room rates if listed. Service charges or surcharges become fees, switched off. Take only services, equipment, packages, room rates and fees from these sources; halls, food and terms are handled elsewhere. Ask about anything unclear."
       />
       <h2 className="font-display text-xl mb-2">Services</h2>
       <ServicesTab catalog={catalog} onEdit={setEdit} />
@@ -798,7 +846,7 @@ const RULE_STARTERS = [
 function RulesStep({ catalog, reload, onNext, onBack }: { catalog: Catalog; reload: () => Promise<void>; onNext: () => void; onBack: () => void }) {
   const { tenant } = useSession()
   const [text, setText] = useState('')
-  const up = useUploads(tenant?.id)
+  const up = useUploads(tenant?.id, { remember: 'onboarding' })
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [last, setLast] = useState<{ reply: string; questions: string[]; skipped: { text: string; reason: string }[] } | null>(null)
@@ -814,7 +862,6 @@ function RulesStep({ catalog, reload, onNext, onBack }: { catalog: Catalog; relo
       const r = await fn<{ reply: string; questions: string[]; skipped: { text: string; reason: string }[] }>('staff', 'rules/parse', { body: { tenantId: tenant.id, text, attachments: up.ready } })
       setLast(r)
       setText('')
-      up.clear()
       await reload()
     } catch (e) {
       setErr((e as Error).message)
@@ -839,6 +886,7 @@ function RulesStep({ catalog, reload, onNext, onBack }: { catalog: Catalog; relo
           {RULE_STARTERS.map((x) => <button key={x} className="chip !text-xs" onClick={() => setText((t) => (t ? `${t}\n${x}` : x))}>{x}</button>)}
         </div>
         <UploadChips items={up.items} onRemove={up.remove} />
+        {up.items.length > 0 && <p className="text-xs text-soft mt-2">Files from the earlier steps are read too, for terms and conditions only. Remove any you don't want here.</p>}
         <div className="flex items-center justify-between mt-4 gap-3">
           <label className={`text-sm text-accent-deep cursor-pointer ${up.full ? 'opacity-50 pointer-events-none' : ''}`} title={UPLOAD_LIMITS}>+ Upload your T&amp;Cs or a past offer<input type="file" multiple accept={UPLOAD_ACCEPT} className="hidden" onChange={(e) => { void up.add(e.target.files); e.target.value = '' }} /></label>
           <button className="btn btn-primary" disabled={busy || up.reading || (!text.trim() && !up.ready.length)} onClick={parse}>{busy ? 'Reading…' : up.reading ? 'Opening files…' : 'Turn into rules'}</button>

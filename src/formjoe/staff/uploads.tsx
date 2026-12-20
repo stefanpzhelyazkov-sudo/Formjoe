@@ -8,7 +8,7 @@
  * Small requests stay well under hosting limits, and each file shows its own result,
  * so one unreadable file never sinks the others.
  */
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { fn } from '../lib/api'
 import type { Attachment } from './Setup'
 
@@ -130,9 +130,27 @@ export async function readUpload(tenantId: string, file: File): Promise<{ attach
 }
 
 /** Files picked in one place, each read as soon as it is added. */
-export function useUploads(tenantId: string | undefined) {
-  const [items, setItems] = useState<Upload[]>([])
-  const seq = useRef(0)
+export function useUploads(tenantId: string | undefined, opts: { remember?: string } = {}) {
+  // With `remember`, read files stay available on this device (e.g. across onboarding steps), so
+  // a price list added in one step can be used again in the next without uploading it twice.
+  const key = opts.remember && tenantId ? `formjoe:${tenantId}:files:${opts.remember}` : null
+  const [items, setItems] = useState<Upload[]>(() => {
+    if (!key) return []
+    try {
+      return (JSON.parse(localStorage.getItem(key) ?? '[]') as Upload[]).filter((x) => x.state === 'ok' && x.attachment)
+    } catch {
+      return []
+    }
+  })
+  const seq = useRef(items.reduce((m, x) => Math.max(m, x.id), 0))
+  useEffect(() => {
+    if (!key) return
+    try {
+      localStorage.setItem(key, JSON.stringify(items.filter((x) => x.state === 'ok')))
+    } catch {
+      /* storage full or blocked: files simply aren't remembered */
+    }
+  }, [key, items])
   const add = async (list: FileList | File[] | null) => {
     if (!tenantId || !list) return
     const room = MAX_FILES - items.length

@@ -10,6 +10,7 @@ import { useCatalog } from './session'
 import { SiteOverrides } from './SiteOverrides'
 import { FeesTab } from './Fees'
 import { HallSetups, SETUP_SUGGESTIONS } from './setups'
+import { forgetImported, isImported } from './imported'
 
 const TABS = ['Locations', 'Spaces', 'Food and drinks', 'Services', 'Fees', 'Packages', 'Price calendar', 'Rooms', 'Event types', 'Setups', 'Terms'] as const
 type Tab = (typeof TABS)[number]
@@ -164,7 +165,7 @@ export function List({ rows, add }: { rows: { key: string; title: string; sub?: 
       {rows.map((r) => (
         <button key={r.key} onClick={r.onClick} className="w-full text-left px-5 py-3 flex items-center gap-4 hover:bg-voice-soft">
           {r.img !== undefined && (r.img ? <img src={r.img} alt="" className="h-12 w-16 rounded-lg object-cover" /> : <div className="h-12 w-16 rounded-lg bg-cream" />)}
-          <div className="flex-1 min-w-0"><div className="font-medium truncate">{r.title || 'Untitled'} {r.badge && <span className="chip !bg-warn-soft !text-warn ml-1">{r.badge}</span>}</div>{r.sub && <div className="text-sm text-soft truncate">{r.sub}</div>}</div>
+          <div className="flex-1 min-w-0"><div className="font-medium truncate">{r.title || 'Untitled'} {r.badge && <span className="chip !bg-warn-soft !text-warn ml-1">{r.badge}</span>}{!r.badge && isImported(r.key) && <span className="chip chip-pending ml-1" title="Added from your files. Open and save it to confirm.">imported</span>}</div>{r.sub && <div className="text-sm text-soft truncate">{r.sub}</div>}</div>
           {r.right && <div className="text-sm tabular-nums text-soft">{r.right}</div>}
         </button>
       ))}
@@ -253,7 +254,11 @@ export function ServicesTab({ catalog, onEdit }: { catalog: Catalog; onEdit: (e:
 const TABLE: Record<string, string> = { category: 'fnb_categories', item: 'fnb_items', menu: 'preset_menus', space: 'spaces', extra: 'extras', room: 'room_types', event_type: 'event_types', setup_style: 'setup_styles', policy: 'policies', location: 'locations', service_category: 'service_categories', package: 'packages', rate_season: 'rate_seasons', blackout: 'blackouts' }
 const LABEL: Record<string, string> = { category: 'category', item: 'item', menu: 'menu', space: 'space', extra: 'service', room: 'room type', event_type: 'event type', setup_style: 'setup', policy: 'terms', location: 'location', service_category: 'service category', package: 'package', rate_season: 'price period', blackout: 'closed dates' }
 
-export function Editor({ catalog, kind, initial, onClose }: { catalog: Catalog; kind: string; initial: unknown; onClose: () => void }) {
+/**
+ * Edit one catalog item. With onSubmit, nothing is written: the corrected item is handed back
+ * (used to fix a proposed import before it is saved).
+ */
+export function Editor({ catalog, kind, initial, onClose, onSubmit }: { catalog: Catalog; kind: string; initial: unknown; onClose: () => void; onSubmit?: (value: unknown) => void }) {
   // deno-lint-ignore no-explicit-any
   const [v, setV] = useState<any>(structuredClone(initial))
   const [err, setErr] = useState<string | null>(null)
@@ -271,7 +276,12 @@ export function Editor({ catalog, kind, initial, onClose }: { catalog: Catalog; 
     setSaving(true)
     setErr(null)
     try {
-      if (kind === 'space') {
+      if (onSubmit) {
+        const out = kind === 'space' ? { ...(v as Space), capacity: Math.max((v as Space).capacity || 0, ...(v as Space).setups.map((s) => s.capacity)) } : v
+        const problem = kind === 'space' ? (n((v as Space).name) ? null : 'Give it a name.') : validate(kind, v)
+        if (problem) throw new Error(problem)
+        onSubmit(out)
+      } else if (kind === 'space') {
         const sp = { ...(v as Space), active: (v as Space).active && (v as Space).setups.length > 0, capacity: Math.max((v as Space).capacity || 0, ...(v as Space).setups.map((s) => s.capacity)) }
         const { space, setups } = spaceToRows(sp)
         await must(table('spaces').upsert(space))
@@ -285,6 +295,7 @@ export function Editor({ catalog, kind, initial, onClose }: { catalog: Catalog; 
           : kind === 'location' ? locationToRow(v) : kind === 'service_category' ? serviceCategoryToRow(v) : kind === 'package' ? packageToRow(v) : kind === 'rate_season' ? rateSeasonToRow(v) : kind === 'blackout' ? blackoutToRow({ ...v, reason: v.reason && Object.values(v.reason).some(Boolean) ? v.reason : undefined }) : policyToRow(v)
         await must(table(TABLE[kind]!).upsert(row))
       }
+      if (!onSubmit) forgetImported([v.id])
       onClose()
     } catch (e) {
       setErr((e as Error).message)
@@ -308,9 +319,9 @@ export function Editor({ catalog, kind, initial, onClose }: { catalog: Catalog; 
 
   return (
     <Drawer
-      title={`${exists ? 'Edit' : 'New'} ${LABEL[kind] ?? kind}`}
+      title={onSubmit ? `Check ${LABEL[kind] ?? kind} before saving` : `${exists ? 'Edit' : 'New'} ${LABEL[kind] ?? kind}`}
       onClose={onClose}
-      footer={<>{exists ? <button className="text-bad text-sm" onClick={remove}>Delete</button> : <span />}<span className="text-bad text-sm self-center">{err}</span><button className="btn btn-primary" disabled={saving} onClick={save}>Save</button></>}
+      footer={<>{exists && !onSubmit ? <button className="text-bad text-sm" onClick={remove}>Delete</button> : <span />}<span className="text-bad text-sm self-center">{err}</span><button className="btn btn-primary" disabled={saving} onClick={save}>{onSubmit ? 'Use these values' : 'Save'}</button></>}
     >
       {kind === 'blackout' ? null : kind !== 'policy' ? (
         <LField label="Name" value={v.name} onChange={set('name')} />

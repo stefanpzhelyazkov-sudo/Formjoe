@@ -112,6 +112,12 @@ scripts/                     legacy import, seed tools, dev stack, end-to-end ch
     - **Uploads** (`staff/uploads.tsx`) are read one file at a time in the browser: text PDFs locally
       (pdf.js), photos and scanned pages shrunk to JPEG and read by `POST staff/setup/read`. Only text
       reaches `setup/turn` and `rules/parse`, so requests stay small and each file reports its own result.
+    - **Import review** (`staff/proposal.tsx`): a proposal's new ids are fixed once (`scopePatch`), so the
+      browser previews exactly what the server will save. Each item shows its facts and destination;
+      staff untick, or correct an item in the normal editor (`Editor` with `onSubmit`) before applying
+      (`setup/apply` takes `keep` and `edits`). Applying stores `patch.undo` (state before);
+      `POST staff/setup/undo` puts it back. Onboarding files are remembered on the device across steps
+      (`useUploads(…, { remember })`) and each step's instruction takes only its own part.
 
 ## Pricing order (hall hire)
 

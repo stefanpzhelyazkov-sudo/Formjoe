@@ -26,7 +26,8 @@ const ORDER: AppliedOp['entity'][] = ['setup_style', 'location', 'category', 'se
 
 export async function writeApplied(c: Catalog, applied: AppliedOp[]) {
   const tid = c.tenant.id
-  const deletes = applied.filter((a) => a.kind === 'delete')
+  // Children before parents (items before their category, setups before their hall).
+  const deletes = applied.filter((a) => a.kind === 'delete').sort((a, b) => ORDER.indexOf(b.entity) - ORDER.indexOf(a.entity))
   const upserts = applied.filter((a) => a.kind !== 'delete').sort((a, b) => ORDER.indexOf(a.entity) - ORDER.indexOf(b.entity))
   for (const a of upserts) {
     let row: Record<string, unknown> | undefined

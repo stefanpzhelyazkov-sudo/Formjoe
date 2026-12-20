@@ -5,6 +5,8 @@ import { fn } from '../lib/api'
 import { supabase } from '../lib/supabase'
 import { PageHead } from '../ui/fields'
 import { JoeAvatar } from '../ui/brand'
+import { Review } from './proposal'
+import { forgetImported, rememberImported } from './imported'
 import { UPLOAD_ACCEPT, UploadChips, useUploads } from './uploads'
 import { useCatalog, useSession } from './session'
 
@@ -76,13 +78,27 @@ export function Setup() {
     }
   }
 
-  const decide = async (m: Msg, apply: boolean) => {
+  const decide = async (m: Msg, apply: boolean, edits: { index: number; value: unknown }[], kept: number[]) => {
     if (!tenant || !m.id) return
     setBusy(true)
     try {
-      await fn('staff', `setup/${apply ? 'apply' : 'dismiss'}`, { body: { tenantId: tenant.id, messageId: m.id, keep: apply ? [...(keep[m.id] ?? [])] : undefined } })
-      setMsgs((all) => all.map((x) => (x.id === m.id ? { ...x, patch_status: apply ? 'applied' : 'dismissed' } : x)))
+      const r = await fn<{ undo?: NonNullable<CatalogPatch['undo']> }>('staff', `setup/${apply ? 'apply' : 'dismiss'}`, { body: { tenantId: tenant.id, messageId: m.id, keep: apply ? kept : undefined, edits: apply ? edits : undefined } })
+      if (r?.undo) rememberImported(r.undo.items.filter((x) => x.kind === 'create').map((x) => x.id))
+      setMsgs((all) => all.map((x) => (x.id === m.id ? { ...x, patch_status: apply ? 'applied' : 'dismissed', patch: x.patch && r?.undo ? { ...x.patch, undo: r.undo } : x.patch } : x)))
       if (apply) await reload()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const undo = async (m: Msg) => {
+    if (!tenant || !m.id) return
+    setBusy(true)
+    try {
+      await fn('staff', 'setup/undo', { body: { tenantId: tenant.id, messageId: m.id } })
+      if (m.patch?.undo) forgetImported(m.patch.undo.items.map((x) => x.id))
+      setMsgs((all) => all.map((x) => (x.id === m.id && x.patch?.undo ? { ...x, patch: { ...x.patch, undo: { ...x.patch.undo, undone: true } } } : x)))
+      await reload()
     } finally {
       setBusy(false)
     }
@@ -141,7 +157,7 @@ export function Setup() {
                       <JoeAvatar />
                       <p className="rounded-[14px] rounded-tl-[4px] border border-line bg-white px-4 py-3 font-display font-normal text-[17px] leading-[26px] text-ink whitespace-pre-wrap">{m.content}</p>
                     </div>
-                    {m.patch && <Review m={m} keep={m.id ? keep[m.id] : undefined} setKeep={(s) => m.id && setKeep((k) => ({ ...k, [m.id!]: s }))} onDecide={(a) => decide(m, a)} busy={busy} />}
+                    {m.patch && catalog && <Review m={m} catalog={catalog} keep={m.id ? keep[m.id] : undefined} setKeep={(s) => m.id && setKeep((k) => ({ ...k, [m.id!]: s }))} onDecide={(a, edits, kept) => decide(m, a, edits, kept)} onUndo={() => undo(m)} busy={busy} />}
                   </div>
                 )}
               </div>
@@ -185,42 +201,3 @@ export function Setup() {
   )
 }
 
-export function Review({ m, keep, setKeep, onDecide, busy }: { m: Msg; keep?: Set<number>; setKeep: (s: Set<number>) => void; onDecide: (apply: boolean) => void; busy: boolean }) {
-  const ops = m.patch!.ops
-  const applied = m.preview?.applied ?? []
-  const errors = m.preview?.errors ?? []
-  const status = m.patch_status
-  return (
-    <div className="rounded-2xl border border-line overflow-hidden">
-      <div className="bg-cream/60 px-4 py-2.5 text-sm flex justify-between">
-        <span className="font-medium">{m.patch!.summary?.en ?? `${ops.length} changes`}</span>
-        {status !== 'proposed' && <span className={status === 'applied' ? 'text-ok' : 'text-soft'}>{status === 'applied' ? 'Applied' : 'Dismissed'}</span>}
-      </div>
-      <ul className="divide-y divide-line text-sm">
-        {ops.map((op, i) => {
-          const a = applied.find((x) => x.index === i)
-          const e = errors.find((x) => x.index === i)
-          const value = 'value' in op ? (op.value as Record<string, unknown>) : null
-          const price = value?.price as { eur?: number; amount?: number } | undefined
-          const priceText = price ? (price.eur != null ? `€${Number(price.eur).toFixed(2)}` : price.amount != null ? `€${(price.amount / 100).toFixed(2)}` : '') : ''
-          return (
-            <li key={i} className={`px-4 py-2 flex items-center gap-3 ${e ? 'bg-bad-soft/50' : ''}`}>
-              {status === 'proposed' && !e && (
-                <input type="checkbox" checked={keep?.has(i) ?? true} onChange={(ev) => { const s = new Set(keep); if (ev.target.checked) s.add(i); else s.delete(i); setKeep(s) }} />
-              )}
-              <span className={`chip !text-[11px] ${a?.kind === 'delete' ? '!bg-bad-soft !text-bad' : a?.kind === 'update' ? '!bg-accent-soft !text-accent-deep' : '!bg-ok-soft !text-ok'}`}>{e ? 'skip' : a?.kind ?? op.op}</span>
-              <span className="flex-1">{a?.label ?? (value?.name as { en?: string })?.en ?? ('id' in op ? op.id : '')}<span className="text-soft"> · {a?.entity.replace('_', ' ')}</span>{e && <span className="text-bad"> — {e.message}</span>}</span>
-              <span className="tabular-nums text-soft">{priceText}</span>
-            </li>
-          )
-        })}
-      </ul>
-      {status === 'proposed' && (
-        <div className="px-4 py-3 flex justify-end gap-2 border-t border-line">
-          <button className="btn btn-ghost !py-1.5" disabled={busy} onClick={() => onDecide(false)}>Dismiss</button>
-          <button className="btn btn-primary !py-1.5" disabled={busy || !keep?.size} onClick={() => onDecide(true)}>Apply {keep?.size ?? 0} changes</button>
-        </div>
-      )}
-    </div>
-  )
-}
