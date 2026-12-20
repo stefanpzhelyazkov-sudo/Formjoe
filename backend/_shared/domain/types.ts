@@ -75,12 +75,18 @@ export interface SetupStyle {
   id: Id
   key: string // stable slug: theater, cocktail, u_shape, cabaret...
   name: Localized
+  /** What the layout looks like, shown to clients: "Rows of chairs facing a stage". */
+  description?: Localized
 }
 
 export interface SpaceSetup {
   setupStyleId: Id
   capacity: number
   imageUrl?: string
+  /** Fewest guests this hall takes in this setup (e.g. a banquet from 40). */
+  minGuests?: number
+  /** Shown to the client and on the team sheets: "stage and two microphones included". */
+  note?: Localized
 }
 
 export interface TimeWindow {

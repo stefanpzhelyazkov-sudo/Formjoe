@@ -55,7 +55,7 @@ function catalogDigest(c: Catalog, locale: Locale) {
   return {
     venue: c.tenant.name,
     eventTypes: c.eventTypes.map((e) => ({ id: e.id, name: n(e.name) })),
-    setups: c.setupStyles.map((s) => ({ id: s.id, name: n(s.name) })),
+    setups: c.setupStyles.map((s) => ({ id: s.id, name: n(s.name), ...(s.description ? { description: n(s.description) } : {}) })),
     fnbCategories: c.fnbCategories.map((f) => ({ id: f.id, name: n(f.name) })),
     locations: c.locations.filter((l) => l.active).map((l) => ({ id: l.id, name: n(l.name), city: l.city })),
     spaces: c.spaces.filter((s) => s.active).map((s) => ({ id: s.id, name: n(s.name), capacity: s.capacity, locationId: s.locationId })),

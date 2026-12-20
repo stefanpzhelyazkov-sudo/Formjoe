@@ -193,13 +193,15 @@ describe('locations', () => {
     })
     expect(r.errors.map((e) => e.index)).toEqual([2, 5])
     const green = r.catalog.spaces.find((s) => s.id === GREEN)!
-    expect([green.locationId, green.areaSqm, green.features]).toEqual(['loc_a', 85, [{ en: 'Daylight' }]])
-    expect(r.catalog.extras.find((x) => x.id === FLIPCHART)!.categoryId).toBe('svc_av')
+    const locA = r.catalog.locations.find((l) => l.name.en === 'Main hotel')!.id
+    const svcAv = r.catalog.serviceCategories.find((x) => x.name.en === 'AV & equipment')!.id
+    expect([green.locationId, green.areaSqm, green.features]).toEqual([locA, 85, [{ en: 'Daylight' }]])
+    expect(r.catalog.extras.find((x) => x.id === FLIPCHART)!.categoryId).toBe(svcAv)
     expect(r.catalog.packages[0].menuIds).toEqual([COFFEE])
     expect(r.catalog.packages[0].price).toEqual({ amount: 3500, vatRate: 20, includesVat: true })
     expect(r.catalog.blackouts).toHaveLength(1)
 
-    const del = applyPatch(r.catalog, { ops: [{ op: 'delete', entity: 'location', id: 'loc_a' }, { op: 'delete', entity: 'service_category', id: 'svc_av' }] })
+    const del = applyPatch(r.catalog, { ops: [{ op: 'delete', entity: 'location', id: locA }, { op: 'delete', entity: 'service_category', id: svcAv }] })
     expect(del.catalog.spaces.find((s) => s.id === GREEN)!.locationId).toBeUndefined()
     expect(del.catalog.extras.find((x) => x.id === FLIPCHART)!.categoryId).toBeUndefined()
   })
@@ -235,8 +237,8 @@ describe('database round trip', () => {
     expect(back.packages).toEqual(r.packages)
     expect(back.rateSeasons).toEqual(r.rateSeasons)
     expect(back.blackouts).toEqual(r.blackouts)
-    expect(back.spaces[0].locationId).toBe('loc_a')
+    expect(back.spaces[0].locationId).toBe(r.locations[0].id)
     expect(back.spaces[0].areaSqm).toBe(85)
-    expect(back.extras[0].categoryId).toBe('svc_av')
+    expect(back.extras[0].categoryId).toBe(r.serviceCategories[0].id)
   })
 })

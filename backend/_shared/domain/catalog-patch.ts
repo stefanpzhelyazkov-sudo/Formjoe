@@ -95,8 +95,31 @@ const hasText = (l: Localized) => Object.values(l).some((x) => !!x)
 const isDate = (d: unknown): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)
 const label = (l: Localized | undefined) => l?.en ?? l?.bg ?? ''
 
-export function applyPatch(input: Catalog, patch: CatalogPatch): PatchResult {
+/**
+ * Ids are global across venues, so an id the assistant invents for a NEW entity (e.g. "cat_beer",
+ * "setup_theater") is replaced by a unique one, everywhere it is referenced in the patch.
+ * A new setup whose key the venue already has points to that existing setup instead.
+ */
+function scopeNewIds(c: Catalog, patch: CatalogPatch): CatalogPatch {
+  const known = new Set<string>()
+  for (const list of [c.fnbCategories, c.fnbItems, c.presetMenus, c.spaces, c.extras, c.roomTypes, c.eventTypes, c.setupStyles, c.locations, c.serviceCategories, c.packages, c.rateSeasons, c.blackouts, c.fees ?? []] as { id: Id }[][]) for (const x of list) known.add(x.id)
+  const map = new Map<string, string>()
+  for (const op of patch.ops) {
+    if (!op.op.startsWith('upsert_')) continue
+    const v = (op as { value?: Any }).value
+    const id = v?.id
+    if (typeof id !== 'string' || !id || known.has(id) || map.has(id)) continue
+    const sameKey = op.op === 'upsert_setup_style' && v.key ? c.setupStyles.find((x) => x.key === v.key) : undefined
+    map.set(id, sameKey ? sameKey.id : newId(id.replace(/[^\w-]+/g, '_').slice(0, 24) || 'id'))
+  }
+  if (!map.size) return patch
+  const swap = (x: unknown): unknown => (typeof x === 'string' ? (map.get(x) ?? x) : Array.isArray(x) ? x.map(swap) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, val]) => [k, swap(val)])) : x)
+  return { ...patch, ops: patch.ops.map((op) => swap(op) as PatchOp) }
+}
+
+export function applyPatch(input: Catalog, rawPatch: CatalogPatch): PatchResult {
   const c: Catalog = structuredClone(input)
+  const patch = scopeNewIds(c, rawPatch)
   const applied: AppliedOp[] = []
   const errors: PatchResult['errors'] = []
   const vat = c.tenant.vat.standard
@@ -200,7 +223,9 @@ export function applyPatch(input: Catalog, patch: CatalogPatch): PatchResult {
           const existing = v.id ? c.spaces.find((x) => x.id === v.id) : undefined
           const name = v.name ? localized(v.name) : existing?.name ?? {}
           if (!hasText(name)) return fail('Space needs a name.')
-          const setups = (v.setups ?? existing?.setups ?? []).filter((s) => c.setupStyles.some((x) => x.id === s.setupStyleId))
+          const setups = (v.setups ?? existing?.setups ?? [])
+            .filter((s) => c.setupStyles.some((x) => x.id === s.setupStyleId))
+            .map((s) => ({ ...s, minGuests: s.minGuests && s.minGuests > 0 ? Math.round(s.minGuests) : undefined, note: s.note && hasText(localized(s.note)) ? localized(s.note) : undefined }))
           let pricing = v.pricing ?? existing?.pricing
           if (pricing?.mode === 'flat') {
             const rent = normalizePrice((pricing as Any).rent, vat)
@@ -317,11 +342,12 @@ export function applyPatch(input: Catalog, patch: CatalogPatch): PatchResult {
         }
         case 'upsert_setup_style': {
           const v = op.value
-          const existing = v.id ? c.setupStyles.find((x) => x.id === v.id) : v.key ? c.setupStyles.find((x) => x.key === v.key) : undefined
+          const existing = (v.id ? c.setupStyles.find((x) => x.id === v.id) : undefined) ?? (v.key ? c.setupStyles.find((x) => x.key === v.key) : undefined)
           const name = v.name ? localized(v.name) : existing?.name ?? {}
           if (!hasText(name)) return fail('Setup needs a name.')
           const key = existing?.key ?? (v.key || label(name).toLowerCase().replace(/[^a-z0-9]+/g, '_')).slice(0, 40)
-          const st: SetupStyle = { id: existing?.id ?? v.id ?? `setup_${key}`, key, name }
+          const description = v.description ? localized(v.description) : existing?.description
+          const st: SetupStyle = { id: existing?.id ?? v.id ?? newId(`setup_${key}`.slice(0, 24)), key, name, ...(description && hasText(description) ? { description } : {}) }
           c.setupStyles = existing ? c.setupStyles.map((x) => (x.id === st.id ? st : x)) : [...c.setupStyles, st]
           applied.push({ index, entity: 'setup_style', id: st.id, kind: existing ? 'update' : 'create', label: label(st.name) })
           return

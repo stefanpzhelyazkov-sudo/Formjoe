@@ -288,17 +288,20 @@ export function SetupPicker({ catalog, flow, act, busy }: StepProps) {
           const st = catalog.setupStyles.find((s) => s.id === x.setupStyleId)
           const on = flow.selection.setupStyleId === x.setupStyleId
           const tooSmall = x.capacity < flow.selection.guests
+          const tooFew = !!x.minGuests && flow.selection.guests < x.minGuests
           return (
             <button
               key={x.setupStyleId}
               disabled={busy}
               onClick={() => act({ type: 'choose_setup', setupStyleId: x.setupStyleId })}
-              className={`card overflow-hidden text-left transition ${on ? 'outline outline-[3px] outline-accent' : 'hover:border-ink'} ${tooSmall ? 'opacity-60' : ''}`}
+              className={`card overflow-hidden text-left transition ${on ? 'outline outline-[3px] outline-accent' : 'hover:border-ink'} ${tooSmall || tooFew ? 'opacity-60' : ''}`}
             >
               {x.imageUrl ? <img src={x.imageUrl} alt="" className="aspect-[4/3] w-full object-cover bg-cream" loading="lazy" onError={(e) => (e.currentTarget.style.visibility = 'hidden')} /> : <div className="aspect-[4/3] bg-cream" />}
               <div className={`p-3 ${on ? 'bg-blush' : ''}`}>
                 <div className="font-bold">{l(st?.name)}</div>
-                <div className={`text-sm ${tooSmall ? 'text-bad' : 'text-soft'}`}>{t('upTo')} {x.capacity}</div>
+                <div className={`text-sm ${tooSmall || tooFew ? 'text-bad' : 'text-soft'}`}>{x.minGuests ? `${x.minGuests >= x.capacity ? x.capacity : `${x.minGuests}–${x.capacity}`} ${t('forGuests')}` : `${t('upTo')} ${x.capacity}`}</div>
+                {st?.description && l(st.description) && <div className="text-[13px] text-soft mt-1 leading-snug">{l(st.description)}</div>}
+                {x.note && l(x.note) && <div className="text-[13px] text-ink mt-1 leading-snug">{l(x.note)}</div>}
               </div>
             </button>
           )

@@ -178,7 +178,9 @@ export function matchSpaces(catalog: Catalog, sel: Selection, brief?: Brief): Sp
     const problems: Localized[] = []
 
     const preferred = brief?.setupStyleId ? space.setups.find((s) => s.setupStyleId === brief.setupStyleId) : undefined
-    const best = [...space.setups].sort((a, b) => b.capacity - a.capacity)[0]
+    // Prefer setups whose minimum the group meets; fall back to any setup.
+    const meetsMin = space.setups.filter((s) => !s.minGuests || sel.guests >= s.minGuests)
+    const best = [...(meetsMin.length ? meetsMin : space.setups)].sort((a, b) => b.capacity - a.capacity)[0]
     const setup = preferred ?? best
     const capacity = setup?.capacity ?? space.capacity
     const setupName = setup ? catalog.setupStyles.find((s) => s.id === setup.setupStyleId)?.name : undefined
@@ -193,6 +195,10 @@ export function matchSpaces(catalog: Catalog, sel: Selection, brief?: Brief): Sp
       score += 50 - Math.abs(0.75 - util) * 40 // prefer a room that feels full, not empty
     } else {
       problems.push(L(`Holds up to ${capacity} in this setup`, `Побира до ${capacity} при тази подредба`))
+    }
+    if (setup?.minGuests && sel.guests < setup.minGuests) {
+      problems.push(L(`Needs at least ${setup.minGuests} guests in this setup`, `Нужни са поне ${setup.minGuests} гости при тази подредба`))
+      score -= 20
     }
     if (brief?.setupStyleId && !preferred) {
       problems.push(L('Does not offer the setup you described', 'Не предлага описаната подредба'))

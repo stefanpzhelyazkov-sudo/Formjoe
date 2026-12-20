@@ -18,7 +18,11 @@ describe('catalog patches from the setup assistant', () => {
       ],
     })
     expect(r.errors).toEqual([])
-    const beers = r.catalog.fnbItems.filter((i) => i.categoryId === 'cat_beer')
+    // The invented id is replaced by a unique one, and the items follow it.
+    const beer = r.catalog.fnbCategories.find((x) => x.name.en === 'Beer')!
+    expect(beer.id).not.toBe('cat_beer')
+    expect(beer.id.startsWith('cat_beer_')).toBe(true)
+    const beers = r.catalog.fnbItems.filter((i) => i.categoryId === beer.id)
     expect(beers.map((b) => b.price)).toEqual([
       { amount: 420, vatRate: 20, includesVat: true },
       { amount: 370, vatRate: 20, includesVat: true },

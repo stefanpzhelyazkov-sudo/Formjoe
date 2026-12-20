@@ -182,7 +182,7 @@ async function rest(req: IncomingMessage, res: ServerResponse, url: URL) {
       const id = randomUUID()
       tbl('tenants').push({ id, slug: args.p_slug, name: args.p_name, currency: 'EUR', locales: ['en', 'bg'], default_locale: 'en', timezone: 'Europe/Sofia', vat: { standard: 20, accommodation: 9 }, branding: {}, embed_origins: [], notify_emails: [], kitchen_emails: [], ops_emails: [], legal: {}, billing: {}, onboarding: { step: 'venue' }, live: false })
       tbl('tenant_members').push({ tenant_id: id, user_id: sub, role: 'owner' })
-      for (const [k, en] of [['theater', 'Theatre'], ['boardroom', 'Boardroom'], ['banquet', 'Banquet'], ['cocktail', 'Cocktail']]) tbl('setup_styles').push({ id: `${id}_${k}`, tenant_id: id, key: k, name: { en } })
+      // Setups are not pre-made (they are one-tap suggestions in the hall editor).
       return send(res, 200, id)
     }
     if (fnName === 'create_api_key') {

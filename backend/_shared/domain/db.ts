@@ -82,7 +82,7 @@ export function catalogFromRows(tenantRow: Row, rows: Record<CatalogTable, Row[]
     images: s.images ?? [],
     setups: setups
       .filter((x) => x.space_id === s.id)
-      .map((x) => ({ setupStyleId: x.setup_style_id, capacity: x.capacity, imageUrl: u(x.image_url) })),
+      .map((x) => ({ setupStyleId: x.setup_style_id, capacity: x.capacity, imageUrl: u(x.image_url), minGuests: x.min_guests == null ? undefined : Number(x.min_guests), note: x.note && Object.values(x.note).some(Boolean) ? x.note : undefined })),
     eventTypeIds: s.event_type_ids ?? [],
     fnbCategoryIds: s.fnb_category_ids ?? [],
     availability: s.availability ?? [],
@@ -157,7 +157,7 @@ export function catalogFromRows(tenantRow: Row, rows: Record<CatalogTable, Row[]
     fees: rowsOf('fees').sort(bySort).map(feeFromRow),
     blackouts: rowsOf('blackouts').map((r): Blackout => ({ id: r.id, tenantId: r.tenant_id, from: r.date_from, to: r.date_to, spaceIds: r.space_ids ?? [], reason: u(r.reason) })),
     spaces: spaces.sort((a, b) => a.sort - b.sort),
-    setupStyles: rows.setup_styles.map((r): SetupStyle => ({ id: r.id, key: r.key, name: r.name })),
+    setupStyles: rows.setup_styles.map((r): SetupStyle => ({ id: r.id, key: r.key, name: r.name, description: r.description && Object.values(r.description).some(Boolean) ? r.description : undefined })),
     eventTypes: rows.event_types
       .sort((a, b) => a.sort - b.sort)
       .map((r): EventType => ({ id: r.id, tenantId: r.tenant_id, name: r.name, icon: u(r.icon), fnbCategoryIds: r.fnb_category_ids ?? [], policyId: u(r.policy_id) })),
@@ -285,6 +285,8 @@ export function spaceToRows(s: Space): { space: Row; setups: Row[] } {
       tenant_id: s.tenantId,
       capacity: x.capacity,
       image_url: x.imageUrl ?? null,
+      min_guests: x.minGuests && x.minGuests > 0 ? Math.round(x.minGuests) : null,
+      note: x.note ?? {},
     })),
   }
 }
@@ -384,7 +386,7 @@ export const policyToRow = (p: Policy): Row => ({
   deposit_percent: p.depositPercent ?? null,
 })
 
-export const setupStyleToRow = (s: SetupStyle, tenantId: string): Row => ({ id: s.id, tenant_id: tenantId, key: s.key, name: s.name })
+export const setupStyleToRow = (s: SetupStyle, tenantId: string): Row => ({ id: s.id, tenant_id: tenantId, key: s.key, name: s.name, description: s.description ?? {} })
 
 export const locationToRow = (l: Location): Row => ({
   id: l.id,

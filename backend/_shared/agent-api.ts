@@ -23,7 +23,7 @@ export function catalogSummary(c: Catalog, locale: Locale = c.tenant.defaultLoca
       areaSqm: s.areaSqm,
       features: s.features.map(n),
       maxCapacity: s.capacity,
-      setups: s.setups.map((x) => ({ setupStyleId: x.setupStyleId, name: n(c.setupStyles.find((y) => y.id === x.setupStyleId)?.name ?? {}), capacity: x.capacity })),
+      setups: s.setups.map((x) => { const st = c.setupStyles.find((y) => y.id === x.setupStyleId); return { setupStyleId: x.setupStyleId, name: n(st?.name ?? {}), ...(st?.description ? { description: n(st.description) } : {}), capacity: x.capacity, ...(x.minGuests ? { minGuests: x.minGuests } : {}), ...(x.note ? { note: n(x.note) } : {}) } }),
       availability: s.availability,
       images: s.images.slice(0, 3),
     })),

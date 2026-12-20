@@ -30,9 +30,9 @@ function digest(c: Catalog) {
     venue: c.tenant.name,
     currency: c.tenant.currency,
     vat: c.tenant.vat,
-    setupStyles: c.setupStyles.map((s) => ({ id: s.id, key: s.key, name: s.name })),
+    setupStyles: c.setupStyles.map((s) => ({ id: s.id, key: s.key, name: s.name, description: s.description })),
     eventTypes: c.eventTypes.map((e) => ({ id: e.id, name: e.name, fnbCategoryIds: e.fnbCategoryIds })),
-    spaces: c.spaces.map((s) => ({ id: s.id, name: s.name, active: s.active, capacity: s.capacity, setups: s.setups.map((x) => `${x.setupStyleId}:${x.capacity}`), pricing: s.pricing.mode, fnbCategoryIds: s.fnbCategoryIds, eventTypeIds: s.eventTypeIds })),
+    spaces: c.spaces.map((s) => ({ id: s.id, name: s.name, active: s.active, capacity: s.capacity, setups: s.setups.map((x) => `${x.setupStyleId}:${x.capacity}${x.minGuests ? ` min ${x.minGuests}` : ''}`), pricing: s.pricing.mode, fnbCategoryIds: s.fnbCategoryIds, eventTypeIds: s.eventTypeIds })),
     fnbCategories: c.fnbCategories.map((f) => ({
       id: f.id,
       name: f.name,
@@ -58,7 +58,7 @@ Op is one of:
  {"op":"upsert_category","value":{"id"?, "name":{"en","bg"}, "presentation":"per_item"|"preset_menu"|"build_your_own", "countsTowardMinDrinkSpend"?: bool, "minQtyPerItem"?: int}}
  {"op":"upsert_item","value":{"id"?, "categoryId", "name":{"en","bg"}, "description"?:{"en","bg"}, "price":{"eur":number,"vatIncluded":bool}, "unit":"piece"|"portion"|"person"|"bottle", "serving"?: "330ml", "dietary"?: ["vegetarian","vegan","gluten_free"]}}
  {"op":"upsert_menu","value":{"id"?, "categoryId", "name":{...}, "pricing":"per_person"|"per_pack", "price":{"eur":number,"vatIncluded":bool}, "minPeople"?: int, "courses"?: [{"name":{...},"dishes":[{"name":{...},"price"?:{"eur":..}}]}]}}
- {"op":"upsert_space","value":{"id"?, "locationId"?, "areaSqm"?: number, "features"?: [{"en","bg"}], "name":{...}, "description"?:{...}, "setups":[{"setupStyleId","capacity"}], "pricing":{"mode":"flat","rent":{"eur":..}} | {"mode":"hourly","hourly":{"eur":..},"minimumCharge"?:{"eur":..}}, "availability"?:[{"from":"HH:MM","to":"HH:MM"}], "fnbCategoryIds"?: [], "eventTypeIds"?: []}}
+ {"op":"upsert_space","value":{"id"?, "locationId"?, "areaSqm"?: number, "features"?: [{"en","bg"}], "name":{...}, "description"?:{...}, "setups":[{"setupStyleId","capacity","minGuests"?: int,"note"?:{"en","bg"}}], "pricing":{"mode":"flat","rent":{"eur":..}} | {"mode":"hourly","hourly":{"eur":..},"minimumCharge"?:{"eur":..}}, "availability"?:[{"from":"HH:MM","to":"HH:MM"}], "fnbCategoryIds"?: [], "eventTypeIds"?: []}}
  {"op":"upsert_extra","value":{"id"?, "categoryId"?, "name":{...}, "description"?:{...}, "price":{"eur":..}, "unit":"unit"|"event"|"hour"|"person", "maxQty": int, "spaceIds"?: [], "complimentaryInSpaceIds"?: []}}
    Extras are services the client chooses. A charge the venue decides on (service fee, late-night fee, surcharge) is NOT an extra; use upsert_fee.
  {"op":"upsert_fee","value":{"id"?, "name":{...}, "description"?:{...}, "charge": {"kind":"percent","value":n,"of":"fnb"|"space"|"extras"|"rooms"|"all"} | {"kind":"fixed","price":{"eur":n,"vatIncluded":bool},"per":"event"|"guest"|"hour"|"hour_after"}, "auto": bool (true = added automatically when "when" matches), "when"?: {"spaceIds"?, "locationIds"?, "eventTypeIds"?, "weekdays"?, "dateFrom"?, "dateTo"?, "minGuests"?, "maxGuests"?, "endsAfter"?, "startsBefore"?}}}
@@ -70,7 +70,7 @@ Op is one of:
  {"op":"upsert_blackout","value":{"id"?, "from":"YYYY-MM-DD", "to":"YYYY-MM-DD", "spaceIds"?: [], "reason"?:{...}}}   (closed dates; empty spaceIds = whole venue)
  {"op":"upsert_room","value":{"id"?, "name":{...}, "priceSingle":{"eur":..,"vatIncluded":bool}, "priceDouble":{...}, "breakfastPerPerson"?:{...}}}
  {"op":"upsert_event_type","value":{"id"?, "name":{...}, "fnbCategoryIds": []}}
- {"op":"upsert_setup_style","value":{"key", "name":{...}}}
+ {"op":"upsert_setup_style","value":{"id"?, "key", "name":{...}, "description"?:{...}}}   (a room layout: theatre, banquet, cocktail… or the venue's own; create it before a space uses it, with an explicit id such as "setup_theater")
  {"op":"delete","entity":"category"|"item"|"menu"|"space"|"extra"|"room"|"event_type"|"setup_style"|"location"|"service_category"|"package"|"rate_season"|"blackout","id"}
 Rules:
 - Nothing is a preset: categories, setups and event types are whatever the venue says. Reuse existing ids to update; omit id to create. A new item may reference a category created earlier in the same patch only if you give that category an explicit id (e.g. "cat_beer").

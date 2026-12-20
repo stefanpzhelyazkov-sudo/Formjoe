@@ -103,6 +103,15 @@ scripts/                     legacy import, seed tools, dev stack, end-to-end ch
       Migration `20261220000000_fees.sql` (schema only) creates `fees`; `20261221000000_drop_unused_columns.sql`
       drops extras.percent / extras.added_by / spaces.service_fee_percent after that code is live. `db/reset.sql` empties every table
       (kept schema) for a fresh start; it is run by hand, never as a migration.
+    - **Setups** are venue-wide layouts (`setup_styles`: name, description) switched on per hall
+      (`space_setups`: capacity, optional minimum guests, note, photo). Nothing is pre-made: the hall
+      editor offers one-tap suggestions (`staff/setups.tsx`) and "create your own". Under a setup's
+      minimum the price check raises `below_setup_min_guests`. Migration `20261222000000_setups.sql`
+      (additive) adds the columns and stops `create_tenant` from seeding setups. Ids the setup assistant
+      invents for new entities are replaced by unique ones in `applyPatch` (ids are global across venues).
+    - **Uploads** (`staff/uploads.tsx`) are read one file at a time in the browser: text PDFs locally
+      (pdf.js), photos and scanned pages shrunk to JPEG and read by `POST staff/setup/read`. Only text
+      reaches `setup/turn` and `rules/parse`, so requests stay small and each file reports its own result.
 
 ## Pricing order (hall hire)
 

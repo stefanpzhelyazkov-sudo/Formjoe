@@ -9,6 +9,7 @@ import { Chips, Drawer, Label, LField, NumberField, PageHead, PriceField, Toggle
 import { useCatalog } from './session'
 import { SiteOverrides } from './SiteOverrides'
 import { FeesTab } from './Fees'
+import { HallSetups, SETUP_SUGGESTIONS } from './setups'
 
 const TABS = ['Locations', 'Spaces', 'Food and drinks', 'Services', 'Fees', 'Packages', 'Price calendar', 'Rooms', 'Event types', 'Setups', 'Terms'] as const
 type Tab = (typeof TABS)[number]
@@ -127,10 +128,23 @@ export function CatalogEditor() {
         />
       )}
       {tab === 'Setups' && (
-        <List
-          add={() => setEdit({ kind: 'setup_style', value: { id: newId('setup'), key: '', name: {} } satisfies SetupStyle })}
-          rows={catalog.setupStyles.map((s) => ({ key: s.id, title: n(s.name), sub: s.key, onClick: () => setEdit({ kind: 'setup_style', value: s }) }))}
-        />
+        <>
+          <p className="text-sm text-soft mb-3">How your rooms can be arranged. Switch them on per hall in the hall editor, with that hall's capacity and minimum.</p>
+          <List
+            add={() => setEdit({ kind: 'setup_style', value: { id: newId('setup'), key: '', name: {}, description: {} } satisfies SetupStyle })}
+            rows={catalog.setupStyles.map((s) => ({ key: s.id, title: n(s.name), sub: [s.description ? n(s.description) : '', ((k) => `${k} hall${k === 1 ? '' : 's'}`)(catalog.spaces.filter((sp) => sp.setups.some((x) => x.setupStyleId === s.id)).length)].filter(Boolean).join(' · '), onClick: () => setEdit({ kind: 'setup_style', value: s }) }))}
+          />
+          {SETUP_SUGGESTIONS.some((x) => !catalog.setupStyles.some((s) => s.key === x.key)) && (
+            <div className="mt-4">
+              <div className="text-xs text-soft mb-1.5">Suggested, tap to add:</div>
+              <div className="flex flex-wrap gap-2">
+                {SETUP_SUGGESTIONS.filter((x) => !catalog.setupStyles.some((s) => s.key === x.key)).map((x) => (
+                  <button key={x.key} type="button" className="pill" title={x.description.en} onClick={() => setEdit({ kind: 'setup_style', value: { id: newId('setup'), key: x.key, name: x.name, description: x.description } satisfies SetupStyle })}>+ {x.name.en}</button>
+                ))}
+              </div>
+            </div>
+          )}
+        </>
       )}
       {tab === 'Terms' && (
         <List
@@ -267,7 +281,7 @@ export function Editor({ catalog, kind, initial, onClose }: { catalog: Catalog; 
         const problem = validate(kind, v)
         if (problem) throw new Error(problem)
         const row =
-          kind === 'category' ? categoryToRow(v) : kind === 'item' ? itemToRow(v, tid) : kind === 'menu' ? menuToRow(v, tid) : kind === 'extra' ? extraToRow(v) : kind === 'room' ? roomToRow(v) : kind === 'event_type' ? eventTypeToRow(v) : kind === 'setup_style' ? setupStyleToRow({ ...v, key: v.key || n(v.name).toLowerCase().replace(/[^a-z0-9]+/g, '_') }, tid)
+          kind === 'category' ? categoryToRow(v) : kind === 'item' ? itemToRow(v, tid) : kind === 'menu' ? menuToRow(v, tid) : kind === 'extra' ? extraToRow(v) : kind === 'room' ? roomToRow(v) : kind === 'event_type' ? eventTypeToRow(v) : kind === 'setup_style' ? setupStyleToRow({ ...v, key: setupKey(catalog, v) }, tid)
           : kind === 'location' ? locationToRow(v) : kind === 'service_category' ? serviceCategoryToRow(v) : kind === 'package' ? packageToRow(v) : kind === 'rate_season' ? rateSeasonToRow(v) : kind === 'blackout' ? blackoutToRow({ ...v, reason: v.reason && Object.values(v.reason).some(Boolean) ? v.reason : undefined }) : policyToRow(v)
         await must(table(TABLE[kind]!).upsert(row))
       }
@@ -327,23 +341,7 @@ export function Editor({ catalog, kind, initial, onClose }: { catalog: Catalog; 
               {v.floorPlanUrl && <button className="text-bad" onClick={() => set('floorPlanUrl')(undefined)}>Remove</button>}
             </div>
           </div>
-          <div>
-            <Label hint="capacity per setup; the client sees the photo">Setups</Label>
-            <div className="space-y-2">
-              {catalog.setupStyles.map((st) => {
-                const cur = (v as Space).setups.find((s) => s.setupStyleId === st.id)
-                return (
-                  <div key={st.id} className="flex items-center gap-3">
-                    <Toggle label={n(st.name)} checked={!!cur} onChange={(on) => set('setups')(on ? [...v.setups, { setupStyleId: st.id, capacity: v.capacity || 10 }] : v.setups.filter((s: { setupStyleId: string }) => s.setupStyleId !== st.id))} />
-                    {cur && <input className="field !w-24 !py-1.5 ml-auto" inputMode="numeric" value={cur.capacity} onChange={(e) => set('setups')(v.setups.map((s: { setupStyleId: string }) => (s.setupStyleId === st.id ? { ...s, capacity: Number(e.target.value) || 0 } : s)))} />}
-                    {cur && (
-                      <label className="text-xs text-accent-deep cursor-pointer">{cur.imageUrl ? 'photo ✓' : '+ photo'}<input type="file" accept="image/*" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; const url = await upload(tid, f); set('setups')(v.setups.map((s: { setupStyleId: string }) => (s.setupStyleId === st.id ? { ...s, imageUrl: url } : s))) }} /></label>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </div>
+          <HallSetups catalog={catalog} value={v.setups} onChange={set('setups')} defaultCapacity={v.capacity} uploadPhoto={(f) => upload(tid, f)} />
           <div className="grid grid-cols-2 gap-3">
             <label><Label>Available from</Label><input className="field" type="time" value={v.availability[0]?.from ?? ''} onChange={(e) => set('availability')([{ ...(v.availability[0] ?? {}), from: e.target.value }])} /></label>
             <label><Label>Until</Label><input className="field" type="time" value={v.availability[0]?.to ?? ''} onChange={(e) => set('availability')([{ ...(v.availability[0] ?? {}), to: e.target.value }])} /></label>
@@ -461,6 +459,9 @@ export function Editor({ catalog, kind, initial, onClose }: { catalog: Catalog; 
         </>
       )}
 
+      {kind === 'setup_style' && (
+        <LField label="What it looks like (shown to clients)" value={v.description ?? {}} onChange={set('description')} multiline />
+      )}
       {kind === 'event_type' && (
         <>
           <label className="block"><Label>Icon</Label><input className="field !w-24" value={v.icon ?? ''} onChange={(e) => set('icon')(e.target.value)} /></label>
@@ -582,9 +583,18 @@ export function Editor({ catalog, kind, initial, onClose }: { catalog: Catalog; 
   )
 }
 
+/** A setup's stable key, unique within the venue (a second "Banquet" becomes banquet_2). */
+function setupKey(catalog: Catalog, v: SetupStyle): string {
+  if (v.key) return v.key
+  const base = n(v.name).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 36) || `custom_${Date.now().toString(36)}`
+  let k = base
+  for (let i = 2; catalog.setupStyles.some((s) => s.key === k && s.id !== v.id); i++) k = `${base}_${i}`
+  return k
+}
+
 function validate(kind: string, v: Record<string, unknown>): string | null {
   const hasName = (x: unknown) => !!x && Object.values(x as Record<string, string>).some((s) => s?.trim())
-  if (['location', 'service_category', 'package', 'rate_season', 'extra'].includes(kind) && !hasName(v.name)) return 'Give it a name.'
+  if (['location', 'service_category', 'package', 'rate_season', 'extra', 'setup_style'].includes(kind) && !hasName(v.name)) return 'Give it a name.'
   if (kind === 'rate_season' || kind === 'blackout') {
     if (!v.from || !v.to) return 'Choose both dates.'
     if ((v.from as string) > (v.to as string)) return 'The end date is before the start date.'

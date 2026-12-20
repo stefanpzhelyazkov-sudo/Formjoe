@@ -76,6 +76,7 @@ export interface Issue {
     | 'space_not_found'
     | 'space_inactive'
     | 'over_capacity'
+    | 'below_setup_min_guests'
     | 'setup_not_offered'
     | 'outside_hours'
     | 'overtime_not_allowed'
@@ -245,6 +246,8 @@ export function priceSelection(shared: Catalog, sel: Selection): PricedOffer {
       if (!setup) issues.push({ code: 'setup_not_offered', ref: sel.setupStyleId, message: `${space.name[L]} does not offer this setup.` })
       else if (sel.guests > setup.capacity)
         issues.push({ code: 'over_capacity', ref: space.id, message: `${sel.guests} guests exceed the ${setup.capacity} capacity of this setup.` })
+      else if (setup.minGuests && sel.guests < setup.minGuests)
+        issues.push({ code: 'below_setup_min_guests', ref: sel.setupStyleId, message: `This setup needs at least ${setup.minGuests} guests.` })
     } else if (sel.guests > space.capacity) {
       issues.push({ code: 'over_capacity', ref: space.id, message: `${sel.guests} guests exceed the ${space.capacity} capacity.` })
     }

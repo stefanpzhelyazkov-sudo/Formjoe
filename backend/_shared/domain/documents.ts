@@ -79,6 +79,7 @@ function head(ctx: DocContext, title: Localized) {
   const l = (x: Localized) => tx(x, locale)
   const space = catalog.spaces.find((s) => s.id === inquiry.spaceId)
   const setup = catalog.setupStyles.find((s) => s.id === inquiry.setupStyleId)
+  const setupNote = space?.setups.find((s) => s.setupStyleId === inquiry.setupStyleId)?.note
   const et = catalog.eventTypes.find((e) => e.id === inquiry.eventTypeId)
   const who = [inquiry.company, [inquiry.firstName, inquiry.lastName].filter(Boolean).join(' ')].filter(Boolean).join(' · ')
   const row = (k: Localized, v: string) => (v ? `<tr><td style="padding:3px 12px 3px 0;color:#4a4f5c">${esc(l(k))}</td><td style="padding:3px 0">${esc(v)}</td></tr>` : '')
@@ -88,7 +89,7 @@ function head(ctx: DocContext, title: Localized) {
 <div style="color:#4a4f5c;font-size:12px;margin-bottom:16px">${esc(l(T.version))} ${ctx.version}</div>
 <table style="border-collapse:collapse;font-size:14px;margin-bottom:20px">
 ${row(T.client, who)}${row(T.date, inquiry.date)}${row(T.time, `${inquiry.startTime}–${inquiry.endTime}`)}${row(T.guests, String(inquiry.guests))}
-${row(T.space, space ? l(space.name) : '')}${row(T.setup, setup ? l(setup.name) : '')}
+${row(T.space, space ? l(space.name) : '')}${row(T.setup, setup ? [l(setup.name), setupNote ? l(setupNote) : ''].filter(Boolean).join(' · ') : '')}
 </table>`
 }
 
