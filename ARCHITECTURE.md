@@ -109,6 +109,12 @@ scripts/                     legacy import, seed tools, dev stack, end-to-end ch
       minimum the price check raises `below_setup_min_guests`. Migration `20261222000000_setups.sql`
       (additive) adds the columns and stops `create_tenant` from seeding setups. Ids the setup assistant
       invents for new entities are replaced by unique ones in `applyPatch` (ids are global across venues).
+    - **Client links with a purpose:** a link says what the client may choose (`link_options.purpose`:
+      hall, fnb, services, rooms → `scope`). Details the team filled in are not asked again
+      (`startAtTask`), and the client is greeted by the sender (`linkGreeting`). A link can add to an
+      existing event (`link_options.parentInquiryId`): on submit the chosen parts replace those parts of
+      that event (`mergeIntoEvent`), it gets a new offer version, and the link is archived. Links live
+      in Clients (tab "All links"); `/app/links` redirects there.
     - **Uploads** (`staff/uploads.tsx`) are read one file at a time in the browser: text PDFs locally
       (pdf.js), photos and scanned pages shrunk to JPEG and read by `POST staff/setup/read`. Only text
       reaches `setup/turn` and `rules/parse`, so requests stay small and each file reports its own result.

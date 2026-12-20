@@ -58,8 +58,19 @@ export interface FlowState {
   fnbCategoryIds?: Id[]
   /** Steps this link may show (staff-scoped links, e.g. F&B only). Undefined = all. */
   scope?: Step[]
-  /** What the staff member set on this client's link: halls to offer and a package to start from. */
-  linkOptions?: { spaceIds?: Id[]; packageId?: Id }
+  /** What the staff member set on this client's link. */
+  linkOptions?: {
+    spaceIds?: Id[]
+    packageId?: Id
+    /** What the client may choose: hall, fnb, services, rooms (undefined = the whole event). */
+    purpose?: string[]
+    /** First name of the team member who sent the link. */
+    invitedBy?: string
+    /** Accommodation: nights of the stay, starting on the event date. */
+    nights?: number
+    /** The event this link adds to (choices land on that request). */
+    parentInquiryId?: Id
+  }
 }
 
 export type FlowAction =
@@ -588,4 +599,71 @@ export function canSubmit(catalog: Catalog, state: FlowState): { ok: boolean; re
   for (const i of q.blocking) reasons.push(`${i.code}:${i.ref ?? ''}`)
   if (q.lines.length === 0) reasons.push('empty')
   return { ok: reasons.length === 0, reasons }
+}
+
+// ─────────────────────────────── Client links ───────────────────────────────
+
+const day = (d: string, locale: Locale) => {
+  const t = Date.parse(`${d}T12:00:00Z`)
+  return Number.isFinite(t) ? new Date(t).toLocaleDateString(locale === 'bg' ? 'bg-BG' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'long', timeZone: 'UTC' }) : d
+}
+
+/**
+ * The opening line of a link the team sent: who invited the client, to do what, for which event.
+ * Undefined for the venue's public page and for links that plan the whole event without a sender.
+ */
+export function linkGreeting(catalog: Catalog, state: FlowState): Localized | undefined {
+  const o = state.linkOptions
+  if (!o?.invitedBy && !o?.purpose?.length && !o?.parentInquiryId) return undefined
+  const venue = catalog.tenant.name
+  const who = { en: o.invitedBy ? `${o.invitedBy} from ${venue}` : venue, bg: o.invitedBy ? `${o.invitedBy} от ${venue}` : venue }
+  const tasks: Record<string, [string, string]> = {
+    hall: ['choose the hall and its setup', 'изберете залата и подредбата'],
+    fnb: ['choose the food and drinks', 'изберете храната и напитките'],
+    services: ['choose services and equipment', 'изберете услуги и техника'],
+    rooms: ['pick rooms', 'изберете стаи'],
+  }
+  const parts = (o.purpose?.length ? o.purpose : []).filter((p) => p in tasks)
+  const join = (xs: string[], and: string) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} ${and} ${xs[xs.length - 1]}` : xs[0])
+  const task = parts.length ? { en: join(parts.map((p) => tasks[p][0]), 'and'), bg: join(parts.map((p) => tasks[p][1]), 'и') } : { en: 'plan your event', bg: 'планирате събитието си' }
+  const sel = state.selection
+  const space = catalog.spaces.find((s) => s.id === sel.spaceId)
+  const roomsOnly = parts.length === 1 && parts[0] === 'rooms'
+  const facts = (l: Locale) => {
+    const bits: string[] = []
+    if (sel.date) bits.push(roomsOnly && o.nights ? `${l === 'bg' ? 'от' : 'from'} ${day(sel.date, l)}, ${o.nights} ${l === 'bg' ? (o.nights === 1 ? 'нощувка' : 'нощувки') : o.nights === 1 ? 'night' : 'nights'}` : `${l === 'bg' ? 'на' : 'on'} ${day(sel.date, l)}`)
+    if (sel.guests && !roomsOnly) bits.push(`${sel.guests} ${l === 'bg' ? 'гости' : 'guests'}`)
+    if (space && !parts.includes('hall') && !roomsOnly) bits.push(tx(space.name, l))
+    if (roomsOnly) return ` ${l === 'bg' ? 'за престоя ви' : 'for your stay'}${bits.length ? ` ${bits.join(', ')}` : ''}`
+    return bits.length ? ` ${l === 'bg' ? 'за събитието ви' : 'for your event'} ${bits.join(', ')}` : ''
+  }
+  return {
+    en: `${who.en} invited you to ${task.en}${facts('en')}.`,
+    bg: `${who.bg} ви кани да ${task.bg}${facts('bg')}.`,
+  }
+}
+
+/**
+ * A team link whose details (name, email, date, guests) are already filled in skips the details
+ * form and starts at the first thing the client actually chooses.
+ */
+export function startAtTask(catalog: Catalog, state: FlowState): FlowState {
+  if (!state.scope || state.step !== 'basics' || !stepComplete(state, 'basics')) return state
+  const to = nextStep(catalog, state, 'basics')
+  const r = reduce(catalog, state, { type: 'goto', step: to })
+  return r.error ? state : r.state
+}
+
+/**
+ * A link that adds to an existing event: the parts the client chose replace those parts of that
+ * event's selection; everything else (hall, date, other choices) stays as it was.
+ */
+export function mergeIntoEvent(parent: FlowState['selection'], child: FlowState['selection'], purpose?: string[]): FlowState['selection'] {
+  if (!purpose?.length) return { ...parent, ...child }
+  const out = { ...parent }
+  if (purpose.includes('hall')) Object.assign(out, { spaceId: child.spaceId, setupStyleId: child.setupStyleId })
+  if (purpose.includes('fnb')) Object.assign(out, { items: child.items, menus: child.menus, packageId: child.packageId })
+  if (purpose.includes('services')) Object.assign(out, { extras: child.extras, overtimeHours: child.overtimeHours })
+  if (purpose.includes('rooms')) Object.assign(out, { rooms: child.rooms })
+  return out
 }

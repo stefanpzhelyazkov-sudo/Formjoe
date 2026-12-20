@@ -9,7 +9,6 @@ const NAV = [
   { to: '/app', label: 'Inquiries', end: true },
   { to: '/app/pipeline', label: 'Pipeline' },
   { to: '/app/clients', label: 'Clients' },
-  { to: '/app/links', label: 'Client links' },
   { to: '/app/setup', label: 'Setup assistant' },
   { to: '/app/catalog', label: 'Catalog' },
   { to: '/app/rules', label: 'Rules & memory' },

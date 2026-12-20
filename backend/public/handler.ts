@@ -13,7 +13,8 @@
  * A staff link can expire, be revoked or archived: opening it then answers 410 with the reason.
  */
 import { runTurn } from '../_shared/concierge.ts'
-import { initialState, quote, type FlowAction, type FlowState, type Step } from '../_shared/domain/flow.ts'
+import { initialState, linkGreeting, quote, startAtTask, type FlowAction, type FlowState, type Step } from '../_shared/domain/flow.ts'
+import { tx } from '../_shared/domain/i18n.ts'
 import { renderOffer } from '../_shared/domain/documents.ts'
 import type { Catalog, Locale } from '../_shared/domain/types.ts'
 import { body, HttpError, json, segments, wrap } from '../_shared/http.ts'
@@ -61,19 +62,24 @@ async function ensureFlow(c: Catalog, inq: Row): Promise<{ inq: Row; flow: FlowS
   if (inq.flow?.step) return { inq, flow: inq.flow as FlowState }
   // Staff-created link: prefill what the staff entered.
   const scope = (inq.scope as Step[] | null) ?? undefined
-  const opts = (inq.link_options ?? {}) as { spaceIds?: string[]; packageId?: string }
+  const opts = (inq.link_options ?? {}) as NonNullable<FlowState['linkOptions']>
   let flow = initialState(asLocale(inq.locale, c), {
     date: inq.event_date ?? '',
     startTime: inq.start_time ?? '',
     endTime: inq.end_time ?? '',
     guests: inq.guests ?? 0,
     spaceId: inq.selection?.spaceId,
+    setupStyleId: inq.selection?.setupStyleId,
   }, scope)
-  if (opts.spaceIds?.length || opts.packageId) flow = { ...flow, linkOptions: { spaceIds: opts.spaceIds?.length ? opts.spaceIds : undefined, packageId: opts.packageId || undefined } }
+  const linkOptions = Object.fromEntries(Object.entries({ spaceIds: opts.spaceIds?.length ? opts.spaceIds : undefined, packageId: opts.packageId, purpose: opts.purpose?.length ? opts.purpose : undefined, invitedBy: opts.invitedBy, nights: opts.nights, parentInquiryId: opts.parentInquiryId }).filter(([, v]) => v !== undefined && v !== ''))
+  if (Object.keys(linkOptions).length) flow = { ...flow, linkOptions }
   if (inq.first_name && inq.email) flow = { ...flow, contact: { firstName: inq.first_name, lastName: inq.last_name ?? '', email: inq.email, phone: inq.phone ?? undefined, company: inq.company ?? undefined } }
+  // Details the team already filled in are not asked again.
+  flow = startAtTask(c, flow)
   const first = await runTurn(c, flow, {})
   const saved = await saveFlow(inq, first.state)
-  await addMessages(saved, first.messages)
+  const hello = linkGreeting(c, first.state)
+  await addMessages(saved, [...(hello ? [{ role: 'assistant' as const, content: tx(hello, first.state.locale) }] : []), ...first.messages])
   return { inq: saved, flow: first.state }
 }
 

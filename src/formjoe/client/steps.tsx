@@ -706,7 +706,7 @@ export function ExtrasPicker({ catalog, flow, act, busy }: StepProps) {
 export function RoomsPicker({ catalog, flow, act, busy }: StepProps) {
   const { t, l, locale } = useT()
   const rooms = flow.selection.rooms ?? []
-  const nightsDefault = rooms[0]?.nights ?? 1
+  const nightsDefault = rooms[0]?.nights ?? flow.linkOptions?.nights ?? 1
   const [nights, setNights] = useState(nightsDefault)
   // Follow the saved number of nights (e.g. after the page reloads or the venue changes it).
   useEffect(() => {

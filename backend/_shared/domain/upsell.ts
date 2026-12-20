@@ -44,7 +44,7 @@ export function fnbSuggestions(catalog: Catalog, state: FlowState): Suggestion[]
   const hours = Number.isFinite(start) && Number.isFinite(end) ? (end > start ? end - start : end + 1440 - start) / 60 : 0
   const words = eventWords(catalog, state)
   const want = new Set<string>()
-  if (hours >= 3 && !PARTY.test(words)) want.add('coffee')
+  if (hours >= 3 && start < 17 * 60 && !PARTY.test(words)) want.add('coffee')
   if (start <= 11 * 60 + 30 && end >= 14 * 60) want.add('lunch')
   if (end >= 19 * 60 + 30 || end < start || /dinner|вечеря|gala|гала|wedding|сватб/.test(words)) want.add('dinner')
   if (PARTY.test(words)) {
@@ -69,12 +69,12 @@ export function fnbSuggestions(catalog: Catalog, state: FlowState): Suggestion[]
         : kind === 'drinks' ? L('Most celebrations add drinks', 'Повечето празненства добавят напитки')
         : L('Easy to share while guests mingle', 'Удобни, докато гостите се смесват')
     // Prefer a menu whose own name says what it is (a "Classic coffee break" over a breakfast in the same category).
-    const fits = catalog.presetMenus.filter((m) => m.categoryId === catId && m.pricing === 'per_person' && (!m.minPeople || guests >= m.minPeople)).sort((a, b) => a.sort - b.sort)
+    const fits = catalog.presetMenus.filter((m) => m.categoryId === catId && m.pricing === 'per_person' && m.price.amount > 0 && (!m.minPeople || guests >= m.minPeople)).sort((a, b) => a.sort - b.sort)
     const menu = fits.find((m) => KIND[kind].test(names(m.name)) && !(kind === 'coffee' && /breakfast|закуск/.test(names(m.name)))) ?? fits[0]
     if (menu) out.push({ kind: 'menu', id: menu.id, qty: guests * (twoBreaks ? 2 : 1), reason })
     else if (kind !== 'lunch' && kind !== 'dinner') {
       // A meal is only suggested as a set menu; a single dish would be a guess.
-      const item = catalog.fnbItems.filter((i) => i.categoryId === catId).sort((a, b) => a.sort - b.sort)[0]
+      const item = catalog.fnbItems.filter((i) => i.categoryId === catId && i.price.amount > 0).sort((a, b) => a.sort - b.sort)[0]
       if (item) out.push({ kind: 'item', id: item.id, qty: guests * (twoBreaks ? 2 : 1), reason })
     }
   }

@@ -13,7 +13,6 @@ import { SessionProvider } from './staff/session'
 import { Settings } from './staff/Settings'
 import { Setup } from './staff/Setup'
 import { Rules } from './staff/Rules'
-import { Links } from './staff/Links'
 import { ClientDetail, Clients } from './staff/Clients'
 import { Pipeline } from './staff/Pipeline'
 import { Billing } from './staff/Billing'
@@ -48,7 +47,7 @@ function StaffRoutes() {
         <Route path="setup" element={<Setup />} />
         <Route path="catalog" element={<CatalogEditor />} />
         <Route path="rules" element={<Rules />} />
-        <Route path="links" element={<Links />} />
+        <Route path="links" element={<Navigate to="/app/clients?tab=links" replace />} />
         <Route path="clients" element={<Clients />} />
         <Route path="clients/:id" element={<ClientDetail />} />
         <Route path="pipeline" element={<Pipeline />} />

@@ -42,7 +42,8 @@ export const ago = (iso?: string | null) => {
   return `${Math.round(m / 1440)} d ago`
 }
 
-export function Links() {
+/** All client links. Shown as a tab inside Clients (every link belongs to a client). */
+export function Links({ embedded = false }: { embedded?: boolean } = {}) {
   const { tenant } = useSession()
   const [rows, setRows] = useState<Row[]>([])
   const [filter, setFilter] = useState('active')
@@ -92,11 +93,13 @@ export function Links() {
 
   return (
     <div>
-      <PageHead
-        eyebrow="Client book" title="Client links"
-        sub="Personal links you send to clients. Each link is one request: send a client two links to compare options. Links expire, can be revoked, and show whether the client opened them."
-        actions={<button className="btn btn-primary" onClick={() => setCreating(true)}>New client link</button>}
-      />
+      {!embedded && (
+        <PageHead
+          eyebrow="Client book" title="Client links"
+          sub="Personal links you send to clients. Each link is one request: send a client two links to compare options. Links expire, can be revoked, and show whether the client opened them."
+          actions={<button className="btn btn-primary" onClick={() => setCreating(true)}>New client link</button>}
+        />
+      )}
       <div className="flex flex-wrap items-center gap-2 mb-4">
         {FILTERS.map((f) => (
           <button key={f.key} onClick={() => setFilter(f.key)} className={`tab ${filter === f.key ? 'tab-on' : ''}`}>
@@ -180,8 +183,20 @@ export function NewLinkDrawer({ onClose, contact }: { onClose: () => void; conta
   const [picked, setPicked] = useState<ContactHit | null>(contact ?? null)
   const [search, setSearch] = useState('')
   const [hits, setHits] = useState<ContactHit[]>([])
-  const [f, setF] = useState({ firstName: '', lastName: '', email: '', company: '', label: '', expires: 'default', date: '', startTime: '', endTime: '', guests: '', locale: 'en', note: '', packageId: '', fnbOnly: false, send: true })
+  const [f, setF] = useState({ firstName: '', lastName: '', email: '', company: '', label: '', expires: 'default', date: '', startTime: '', endTime: '', guests: '', locale: 'en', note: '', packageId: '', send: true })
   const [spaceIds, setSpaceIds] = useState<string[]>([])
+  // What the client may choose on this link; all four = the whole event.
+  const [parts, setParts] = useState<string[]>(['hall', 'fnb', 'services', 'rooms'])
+  const [hallId, setHallId] = useState('')
+  const [parentId, setParentId] = useState('')
+  const [departure, setDeparture] = useState('')
+  const [events, setEvents] = useState<Row[]>([])
+  useEffect(() => {
+    setParentId('')
+    if (!tenant || !picked?.id) return setEvents([])
+    table('inquiries').select('id,label,event_date,guests,status,selection,archived_at').eq('tenant_id', tenant.id).eq('contact_id', picked.id).eq('is_preview', false).not('event_date', 'is', null).is('archived_at', null).order('event_date', { ascending: false }).limit(20)
+      .then(({ data }: { data: Row[] | null }) => setEvents((data ?? []).filter((r) => !['declined', 'expired'].includes(r.status))))
+  }, [tenant, picked?.id])
   const [result, setResult] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -196,6 +211,8 @@ export function NewLinkDrawer({ onClose, contact }: { onClose: () => void; conta
   const create = async () => {
     setErr(null)
     if (!picked && (!f.firstName.trim() || !f.email.trim())) return setErr('Pick a client or enter a name and email.')
+    if (!parts.length) return setErr('Tick at least one thing the client can choose.')
+    if (roomsOnly && f.date && departure && departure <= f.date) return setErr('Departure must be after arrival.')
     setBusy(true)
     try {
       const r = await fn<{ url: string }>('staff', 'links', {
@@ -208,8 +225,11 @@ export function NewLinkDrawer({ onClose, contact }: { onClose: () => void; conta
           date: f.date || undefined, startTime: f.startTime || undefined, endTime: f.endTime || undefined,
           guests: Number(f.guests) || undefined,
           locale: f.locale,
-          scope: f.fnbOnly ? ['basics', 'fnb'] : undefined,
-          options: { note: f.note.trim() || undefined, spaceIds, packageId: f.packageId || undefined },
+          purpose: parts.length === 4 ? undefined : parts,
+          parentInquiryId: parentId || undefined,
+          spaceId: !parentId && !parts.includes('hall') ? hallId || undefined : undefined,
+          nights: roomsOnly && f.date && departure ? Math.round((Date.parse(departure) - Date.parse(f.date)) / 86400000) : undefined,
+          options: { note: f.note.trim() || undefined, spaceIds: parts.includes('hall') ? spaceIds : [], packageId: parts.includes('fnb') ? f.packageId || undefined : undefined },
           send: f.send,
         },
       })
@@ -222,6 +242,14 @@ export function NewLinkDrawer({ onClose, contact }: { onClose: () => void; conta
   }
   const n = (l?: Record<string, string | undefined>) => tx(l ?? {}, 'en')
   const spaces = catalog?.spaces.filter((s) => s.active) ?? []
+  const roomsOnly = parts.length === 1 && parts[0] === 'rooms'
+  const PART_LABEL: [string, string, string][] = [
+    ['hall', 'Hall & setup', 'Which hall and how it is arranged'],
+    ['fnb', 'Food & drinks', 'Menus, coffee breaks, drinks'],
+    ['services', 'Services', 'Equipment, decoration, entertainment'],
+    ['rooms', 'Accommodation', 'Hotel rooms for their stay'],
+  ]
+  const eventLabel = (r: Row) => [fmtDate(r.event_date), n(catalog?.spaces.find((x) => x.id === r.selection?.spaceId)?.name) || null, r.guests ? `${r.guests} guests` : null, r.label].filter(Boolean).join(' · ')
   const packages = catalog?.packages.filter((p) => p.active && (!spaceIds.length || !p.spaceIds.length || p.spaceIds.some((id) => spaceIds.includes(id)))) ?? []
 
   return (
@@ -278,19 +306,69 @@ export function NewLinkDrawer({ onClose, contact }: { onClose: () => void; conta
 
           <LFieldNote value={f.note} onChange={(v) => setF({ ...f, note: v })} />
 
-          <section className="space-y-3 border-t border-line pt-4">
-            <div className="font-display text-lg">What the client starts with <span className="text-sm text-soft font-sans">(optional)</span></div>
-            <Chips label="Halls to offer (none = all that fit)" options={spaces.map((s) => ({ id: s.id, name: n(s.name) }))} value={spaceIds} onChange={setSpaceIds} />
-            {packages.length > 0 && (
-              <label className="block"><Label>Start from a package</Label><select className="field" value={f.packageId} onChange={set('packageId')}><option value="">No package</option>{packages.map((p) => <option key={p.id} value={p.id}>{n(p.name)}</option>)}</select></label>
-            )}
-            <div className="grid grid-cols-2 gap-3">
-              <label><Label>Date</Label><input className="field" type="date" value={f.date} onChange={set('date')} /></label>
-              <label><Label>Guests</Label><input className="field" inputMode="numeric" value={f.guests} onChange={set('guests')} /></label>
-              <label><Label>From</Label><input className="field" type="time" value={f.startTime} onChange={set('startTime')} /></label>
-              <label><Label>To</Label><input className="field" type="time" value={f.endTime} onChange={set('endTime')} /></label>
+          <section className="space-y-4 border-t border-line pt-4">
+            <div>
+              <div className="font-display text-lg">What can the client choose?</div>
+              <p className="text-sm text-soft">Tick everything for a whole event, or only what this client still needs to pick, e.g. just food & drinks for an event that's already booked.</p>
             </div>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.fnbOnly} onChange={set('fnbOnly')} /> Food and drinks only (the hall is already agreed)</label>
+            <div className="grid sm:grid-cols-2 gap-2">
+              {PART_LABEL.map(([key, label, hint]) => {
+                const on = parts.includes(key)
+                return (
+                  <label key={key} className={`flex items-start gap-3 rounded-[10px] border-2 p-3 cursor-pointer ${on ? 'border-ink bg-white' : 'border-line'}`}>
+                    <input type="checkbox" className="mt-1 h-4 w-4 accent-[var(--color-ink)]" checked={on} onChange={(e) => setParts(e.target.checked ? [...parts, key] : parts.filter((x) => x !== key))} />
+                    <span><span className="font-bold block">{label}</span><span className="text-sm text-soft">{hint}</span></span>
+                  </label>
+                )
+              })}
+            </div>
+            <p className="text-sm">{parts.length === 4 ? 'The client plans the whole event with Joe.' : parts.length ? `The client only sees: ${PART_LABEL.filter(([k]) => parts.includes(k)).map(([, l]) => l.toLowerCase()).join(', ')}. Joe skips everything else.` : 'Tick at least one.'}</p>
+
+            {events.length > 0 && (
+              <label className="block">
+                <Label hint="their choices are added to that event as a new offer version">Add to an event they already have?</Label>
+                <select className="field" value={parentId} onChange={(e) => setParentId(e.target.value)}>
+                  <option value="">No, this is a new event</option>
+                  {events.map((r) => <option key={r.id} value={r.id}>{eventLabel(r)}</option>)}
+                </select>
+              </label>
+            )}
+
+            {!parentId && (
+              <>
+                {!parts.includes('hall') && !roomsOnly && (
+                  <label className="block">
+                    <Label hint="so food, services and prices match it">Their hall (already agreed)</Label>
+                    <select className="field" value={hallId} onChange={(e) => setHallId(e.target.value)}>
+                      <option value="">Not decided</option>
+                      {spaces.map((sp) => <option key={sp.id} value={sp.id}>{n(sp.name)}</option>)}
+                    </select>
+                  </label>
+                )}
+                {parts.includes('hall') && parts.length < 4 && (
+                  <Chips label="Only offer these halls (optional; none = every hall that fits)" options={spaces.map((sp) => ({ id: sp.id, name: n(sp.name) }))} value={spaceIds} onChange={setSpaceIds} />
+                )}
+                {roomsOnly ? (
+                  <div className="grid grid-cols-2 gap-3">
+                    <label><Label>Arrival</Label><input className="field" type="date" value={f.date} onChange={set('date')} /></label>
+                    <label><Label>Departure</Label><input className="field" type="date" value={departure} min={f.date || undefined} onChange={(e) => setDeparture(e.target.value)} /></label>
+                    <label className="col-span-2"><Label hint="optional">Guests</Label><input className="field" inputMode="numeric" value={f.guests} onChange={set('guests')} /></label>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-3">
+                    <label><Label>Event date</Label><input className="field" type="date" value={f.date} onChange={set('date')} /></label>
+                    <label><Label>Guests</Label><input className="field" inputMode="numeric" value={f.guests} onChange={set('guests')} /></label>
+                    <label><Label>From</Label><input className="field" type="time" value={f.startTime} onChange={set('startTime')} /></label>
+                    <label><Label>To</Label><input className="field" type="time" value={f.endTime} onChange={set('endTime')} /></label>
+                  </div>
+                )}
+                <p className="text-xs text-soft">Anything you fill in here is not asked again. Leave it empty and Joe asks the client.</p>
+              </>
+            )}
+
+            {parts.includes('fnb') && packages.length > 0 && (
+              <label className="block"><Label hint="optional">Start from a package</Label><select className="field" value={f.packageId} onChange={set('packageId')}><option value="">No package</option>{packages.map((p) => <option key={p.id} value={p.id}>{n(p.name)}</option>)}</select></label>
+            )}
           </section>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.send} onChange={set('send')} disabled={!picked?.email && !f.email} /> Email the link to the client</label>
         </>

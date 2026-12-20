@@ -53,7 +53,10 @@ const STEP_COPY: Record<Step, (c: Catalog, s: FlowState) => Localized> = {
     return L(`Now the food and drinks. Here's what suits ${s.selection.guests} guests; add what you'd like, or skip if you don't need catering.`, `Сега храната и напитките. Ето какво подхожда за ${s.selection.guests} гости; добавете каквото желаете или пропуснете, ако нямате нужда.`)
   },
   extras: () => L('Do you need any equipment or services? Here is what other events like yours usually add.', 'Нужно ли ви е оборудване или услуги? Ето какво обикновено добавят събития като вашето.'),
-  rooms: () => L('Will any of your guests stay overnight?', 'Ще има ли гости с нощувка?'),
+  rooms: (_c, s) =>
+    s.linkOptions?.purpose?.length === 1 && s.linkOptions.purpose[0] === 'rooms'
+      ? L('Choose your rooms below: how many of each, single or double use, and the number of nights.', 'Изберете стаите по-долу: колко от всеки вид, единично или двойно настаняване и броя нощувки.')
+      : L('Will any of your guests stay overnight?', 'Ще има ли гости с нощувка?'),
   review: () => L("Here's your offer so far. Is there anything else you'd like to add? When it looks right, add a note for the team and send it.", 'Ето офертата ви досега. Искате ли да добавите още нещо? Когато всичко е наред, добавете бележка за екипа и я изпратете.'),
   submitted: () => L("Sent. You'll receive the offer by email, and the team will be in touch shortly.", 'Изпратено. Ще получите офертата по имейл, а екипът ще се свърже с вас скоро.'),
 }

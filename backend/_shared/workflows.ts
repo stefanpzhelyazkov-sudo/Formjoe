@@ -9,7 +9,7 @@
  *    marked as an update.
  */
 import { feeMatches } from './domain/fees.ts'
-import { canSubmit, selectionOf, type FlowState } from './domain/flow.ts'
+import { canSubmit, mergeIntoEvent, selectionOf, type FlowState } from './domain/flow.ts'
 import { renderKitchenSheet, renderOffer, renderOpsSheet, type DocContext } from './domain/documents.ts'
 import { tx } from './domain/i18n.ts'
 import { priceSelection, type OfferLine, type Totals } from './domain/pricing.ts'
@@ -62,6 +62,11 @@ export async function submitInquiry(catalog: Catalog, inq: Row, clientNote?: str
   if (inq.status === 'submitted' || inq.status === 'confirmed') throw new HttpError(409, 'Already submitted.', 'already_submitted')
   const check = canSubmit(catalog, flow)
   if (!check.ok) throw new HttpError(422, `Cannot submit yet: ${check.reasons.join(', ')}`, 'not_ready')
+  const parentId = flow.linkOptions?.parentInquiryId
+  if (parentId && !inq.is_preview) {
+    const merged = await addToEvent(catalog, inq, flow, parentId, clientNote)
+    if (merged) return merged
+  }
   const offer = priceSelection(catalog, selectionOf(flow))
   const next: FlowState = { ...flow, step: 'submitted', brief: flow.brief && clientNote ? { ...flow.brief, notes: [flow.brief.notes, clientNote].filter(Boolean).join('\n') } : flow.brief }
   // The client becomes a contact (and their company a company) in the venue's client book.
@@ -81,6 +86,28 @@ export async function submitInquiry(catalog: Catalog, inq: Row, clientNote?: str
   await addMessages(saved, [{ role: 'system', content: `offer v${row.version} submitted` }])
   await activity({ tenantId: saved.tenant_id, inquiryId: saved.id, contactId: saved.contact_id, kind: 'submitted', body: `Request submitted · offer v${row.version}` })
   if (!saved.is_preview) await emailOffer(catalog, saved, row)
+  return { inquiry: saved, offer: row }
+}
+
+/**
+ * A link sent to add to an existing event: the client's choices land on that event as a new offer
+ * version (one event, one offer), and the link itself is closed and archived.
+ */
+async function addToEvent(catalog: Catalog, child: Row, flow: FlowState, parentId: string, clientNote?: string) {
+  const { data: parent } = await db().from('inquiries').select('*').eq('id', parentId).eq('tenant_id', child.tenant_id).maybeSingle()
+  const pflow = parent?.flow as FlowState | undefined
+  if (!parent || !pflow?.selection) return null
+  const purpose = flow.linkOptions?.purpose
+  const selection = mergeIntoEvent(pflow.selection, flow.selection, purpose)
+  const pnext: FlowState = { ...pflow, selection, brief: pflow.brief && clientNote ? { ...pflow.brief, notes: [pflow.brief.notes, clientNote].filter(Boolean).join('\n') } : pflow.brief }
+  const offer = priceSelection(catalog, selectionOf(pnext))
+  const now = new Date().toISOString()
+  const saved = await saveFlow(parent, pnext, ['draft', 'in_progress'].includes(parent.status) ? { status: 'submitted', submitted_at: now } : {})
+  const row = await insertOffer(saved, offer, catalog)
+  const what = (purpose ?? []).map((p) => ({ hall: 'hall', fnb: 'food & drinks', services: 'services', rooms: 'accommodation' })[p as 'hall']).filter(Boolean).join(', ') || 'choices'
+  await activity({ tenantId: saved.tenant_id, inquiryId: saved.id, contactId: saved.contact_id, kind: 'submitted', body: `Client added ${what} through a link · offer v${row.version}${clientNote ? ` · "${clientNote.slice(0, 200)}"` : ''}` })
+  await saveFlow(child, { ...flow, step: 'submitted' }, { status: 'submitted', submitted_at: now, archived_at: now, link_options: { ...(child.link_options ?? {}), mergedInto: parent.id } })
+  await emailOffer(catalog, saved, row)
   return { inquiry: saved, offer: row }
 }
 

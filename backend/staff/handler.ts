@@ -160,6 +160,29 @@ export const handler = wrap(async (req) => {
     const crm = contact ? { contactId: contact.id, companyId: contact.company_id } : email ? await upsertContact(tenantId, { firstName: first, lastName: last, email, phone: input.phone, company, ownerId: userId }) : { contactId: null, companyId: null }
     const days = input.expiresInDays === 0 ? null : Number(input.expiresInDays ?? t?.link_validity_days ?? 30)
     const opts = input.options ?? {}
+    // What the client may choose on this link. Everything ticked (or nothing said) = the whole event.
+    const PARTS: Record<string, string[]> = { hall: ['space', 'setup'], fnb: ['fnb'], services: ['extras'], rooms: ['rooms'] }
+    const purpose = (Array.isArray(input.purpose) ? input.purpose : []).filter((p: string) => p in PARTS) as string[]
+    const whole = !purpose.length || Object.keys(PARTS).every((p) => purpose.includes(p))
+    const scope = whole ? (input.scope?.length ? input.scope : null) : ['basics', ...purpose.flatMap((p) => PARTS[p]), 'review']
+    // Adding to an event the client already has: start from that event's details.
+    let parent: Row | null = null
+    if (input.parentInquiryId) {
+      const { data } = await db().from('inquiries').select('*').eq('id', input.parentInquiryId).eq('tenant_id', tenantId).maybeSingle()
+      parent = data
+      if (!parent) throw new HttpError(404, 'That event was not found.', 'not_found')
+    }
+    // The staff member's first name, for the client's greeting ("Maria from Kitchen59 invited you…").
+    let invitedBy = ''
+    try {
+      const { data: who } = await db().auth.admin.getUserById(userId)
+      const meta = (who?.user?.user_metadata ?? {}) as Record<string, string>
+      const raw = meta.full_name || meta.name || meta.first_name || ''
+      invitedBy = raw.split(' ')[0] || ''
+    } catch {
+      /* no name: the greeting names the venue only */
+    }
+    const spaceId = parent?.selection?.spaceId ?? input.spaceId ?? (opts.spaceIds?.length === 1 ? opts.spaceIds[0] : undefined)
     const { data: inq, error } = await db()
       .from('inquiries')
       .insert({
@@ -175,14 +198,22 @@ export const handler = wrap(async (req) => {
         contact_id: crm.contactId,
         company_id: crm.companyId,
         label: input.label?.slice(0, 120) || null,
-        event_date: input.date || null,
-        start_time: input.startTime || null,
-        end_time: input.endTime || null,
-        guests: input.guests || null,
-        locale: input.locale ?? catalog.tenant.defaultLocale,
-        scope: input.scope?.length ? input.scope : null,
-        selection: opts.spaceIds?.length === 1 ? { spaceId: opts.spaceIds[0] } : input.spaceId ? { spaceId: input.spaceId } : {},
-        link_options: { note: opts.note?.slice(0, 1000) || undefined, spaceIds: opts.spaceIds?.length ? opts.spaceIds : undefined, packageId: opts.packageId || undefined },
+        event_date: input.date || parent?.event_date || null,
+        start_time: input.startTime || parent?.start_time || null,
+        end_time: input.endTime || parent?.end_time || null,
+        guests: input.guests || parent?.guests || null,
+        locale: input.locale ?? parent?.locale ?? catalog.tenant.defaultLocale,
+        scope,
+        selection: spaceId ? { spaceId, ...(parent?.selection?.setupStyleId ? { setupStyleId: parent.selection.setupStyleId } : {}) } : {},
+        link_options: {
+          note: opts.note?.slice(0, 1000) || undefined,
+          spaceIds: opts.spaceIds?.length ? opts.spaceIds : undefined,
+          packageId: opts.packageId || undefined,
+          purpose: whole ? undefined : purpose,
+          parentInquiryId: parent?.id,
+          invitedBy: invitedBy || undefined,
+          nights: Number(input.nights) > 0 ? Math.min(60, Math.round(Number(input.nights))) : undefined,
+        },
         expires_at: days ? new Date(Date.now() + days * 86_400_000).toISOString() : null,
       })
       .select('*')
