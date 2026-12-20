@@ -4,6 +4,7 @@ import { money } from '../lib/format'
 import { supabase } from '../lib/supabase'
 import { PageHead, STATUS_STYLE } from '../ui/fields'
 import { useSession } from './session'
+import { HandledBy, matchesPerson, PersonFilterSelect, useTeam, type PersonFilter } from './people'
 import { NewLinkDrawer } from './Links'
 
 interface Row {
@@ -18,6 +19,7 @@ interface Row {
   source: string
   created_at: string
   current_offer_version: number | null
+  assigned_to: string | null
   is_preview: boolean
   offers: { totals: { gross: number } ; version: number }[]
 }
@@ -35,10 +37,12 @@ export function Inquiries() {
   const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>('open')
   const [creating, setCreating] = useState(false)
   const [showPreviews, setShowPreviews] = useState(false)
+  const [who, setWho] = useState<PersonFilter>('everyone')
+  const { me } = useTeam()
 
   const load = useCallback(async () => {
     if (!tenant) return
-    let q = supabase.from('inquiries').select('id,status,first_name,last_name,company,email,event_date,guests,source,created_at,current_offer_version,is_preview,offers(totals,version)').eq('tenant_id', tenant.id).order('created_at', { ascending: false }).limit(200)
+    let q = supabase.from('inquiries').select('id,status,first_name,last_name,company,email,event_date,guests,source,created_at,current_offer_version,is_preview,assigned_to,offers(totals,version)').eq('tenant_id', tenant.id).order('created_at', { ascending: false }).limit(200)
     const f = FILTERS.find((x) => x[0] === filter)![2]
     if (f) q = q.in('status', f)
     if (!showPreviews) q = q.eq('is_preview', false)
@@ -54,15 +58,17 @@ export function Inquiries() {
         {FILTERS.map(([k, label]) => (
           <button key={k} onClick={() => setFilter(k)} className={`tab ${filter === k ? 'tab-on' : ''}`}>{label}</button>
         ))}
-        <label className="ml-auto text-sm text-soft flex items-center gap-2"><input type="checkbox" checked={showPreviews} onChange={(e) => setShowPreviews(e.target.checked)} /> Show test runs</label>
+        <span className="ml-auto" />
+        <PersonFilterSelect value={who} onChange={setWho} />
+        <label className="text-sm text-soft flex items-center gap-2"><input type="checkbox" checked={showPreviews} onChange={(e) => setShowPreviews(e.target.checked)} /> Show test runs</label>
       </div>
       <div className="card overflow-hidden">
         <table className="w-full text-[14.5px]">
           <thead className="text-left text-soft bg-voice-soft text-[12.5px] uppercase tracking-[0.1em]">
-            <tr><th className="px-4 py-3 font-bold">Client</th><th className="px-4 py-3 font-bold">Event</th><th className="px-4 py-3 font-bold hidden md:table-cell">Source</th><th className="px-4 py-3 font-bold text-right">Offer</th><th className="px-4 py-3 font-bold">Status</th></tr>
+            <tr><th className="px-4 py-3 font-bold">Client</th><th className="px-4 py-3 font-bold">Event</th><th className="px-4 py-3 font-bold hidden md:table-cell">Source</th><th className="px-4 py-3 font-bold text-right">Offer</th><th className="px-4 py-3 font-bold">Status</th><th className="px-4 py-3 font-bold hidden lg:table-cell">Handled by</th></tr>
           </thead>
           <tbody className="divide-y divide-[#e3e6ec]">
-            {rows.map((r) => {
+            {rows.filter((r) => matchesPerson(r.assigned_to, who, me)).map((r) => {
               const latest = [...(r.offers ?? [])].sort((a, b) => b.version - a.version)[0]
               return (
                 <tr key={r.id} className="hover:bg-voice-soft">
@@ -71,10 +77,11 @@ export function Inquiries() {
                   <td className="px-4 py-3 hidden md:table-cell text-soft">{r.is_preview ? 'test' : r.source}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{latest ? <>{money(latest.totals.gross)}<div className="text-soft">v{latest.version}</div></> : '—'}</td>
                   <td className="px-4 py-3"><span className={`chip ${STATUS_STYLE[r.status]}`}>{r.status.replace('_', ' ')}</span></td>
+                  <td className="px-4 py-3 hidden lg:table-cell"><HandledBy userId={r.assigned_to} /></td>
                 </tr>
               )
             })}
-            {!rows.length && <tr><td colSpan={5} className="px-4 py-12 text-center text-soft">No inquiries here yet. Share your public link or create a client link.</td></tr>}
+            {!rows.filter((r) => matchesPerson(r.assigned_to, who, me)).length && <tr><td colSpan={6} className="px-4 py-12 text-center text-soft">No inquiries here yet. Share your public link or create a client link.</td></tr>}
           </tbody>
         </table>
       </div>

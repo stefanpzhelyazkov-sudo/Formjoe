@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { HandledBy, useTeam } from './people'
 import { Link, useParams } from 'react-router-dom'
 import type { FlowState } from '@domain/flow.ts'
 import { tx } from '@domain/i18n.ts'
@@ -96,6 +97,7 @@ export function InquiryDetail() {
         )
       })()}
 
+      <Handler inq={inq} onChange={load} />
       <StatusBar status={inq.status} accepted={!!inq.accepted_at} />
 
       <div className="flex flex-wrap gap-2">
@@ -197,7 +199,7 @@ function EventFees({ catalog, flow, inquiryId, hasOffer, onChanged }: { catalog:
   const [busy, setBusy] = useState<string | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
   const fees = (catalog.fees ?? []).filter((f) => f.active)
-  if (!fees.length || !flow) return null
+  if (!fees.length || !flow?.selection) return null
   const sel = flow.selection
   const ctx = { date: sel.date, startTime: sel.startTime, endTime: sel.endTime, guests: sel.guests, spaceId: sel.spaceId, eventTypeId: sel.eventTypeId }
   const on = new Set(feesOn(catalog, ctx, sel.fees).map((f) => f.id))
@@ -263,6 +265,37 @@ function StatusBar({ status, accepted }: { status: string; accepted: boolean }) 
         ))}
       </ol>
       <span className="text-[13px] text-soft">{next}</span>
+    </div>
+  )
+}
+
+/** Who handles this request, with Take over and Hand to… (logged on the timeline). */
+function Handler({ inq, onChange }: { inq: Row; onChange: () => void }) {
+  const { team, me } = useTeam()
+  const [busy, setBusy] = useState(false)
+  const assign = async (userId?: string | null) => {
+    setBusy(true)
+    try {
+      await fn('staff', `inquiries/${inq.id}/assign`, { body: { userId } })
+      onChange()
+    } finally {
+      setBusy(false)
+    }
+  }
+  const others = (team?.members ?? []).filter((m) => m.userId !== inq.assigned_to)
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-[14px] border border-line bg-white px-4 py-3">
+      <span className="eyebrow text-soft">Handled by</span>
+      <HandledBy userId={inq.assigned_to} />
+      <span className="flex-1" />
+      {inq.assigned_to !== me && <button className="btn btn-ghost !min-h-[36px] !py-1" disabled={busy} onClick={() => assign(undefined)}>Take over</button>}
+      {others.length > 0 && (
+        <select className="field !w-auto !py-1.5 text-sm" value="" disabled={busy} onChange={(e) => e.target.value && assign(e.target.value === 'none' ? null : e.target.value)} aria-label="Hand to">
+          <option value="">Hand to…</option>
+          {others.filter((m) => m.userId !== me).map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}
+          {inq.assigned_to && <option value="none">Nobody (unassigned)</option>}
+        </select>
+      )}
     </div>
   )
 }

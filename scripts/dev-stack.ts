@@ -65,7 +65,13 @@ if (process.env.DEMO_PHASE7 !== '0') {
   tbl('blackouts').push({ id: 'closed_nye', tenant_id: tid, date_from: '2026-12-31', date_to: '2026-12-31', space_ids: [], reason: { en: "Closed for New Year's Eve", bg: 'Затворено за Нова година' } })
 }
 const DEV_USER = '11111111-1111-1111-1111-111111111111'
-tbl('tenant_members').push({ tenant_id: tid, user_id: DEV_USER, role: 'owner' })
+tbl('tenant_members').push({ tenant_id: tid, user_id: DEV_USER, role: 'owner', created_at: '2026-11-02T09:00:00Z' })
+tbl('tenant_members').push({ tenant_id: tid, user_id: '22222222-2222-2222-2222-222222222222', role: 'manager', created_at: '2026-12-01T09:00:00Z' })
+// Stub sign-in accounts for the team page (auth admin).
+const DEV_USERS: Record<string, Row> = {
+  [DEV_USER]: { email: 'dev@formjoe.test', user_metadata: { first_name: 'Dev', last_name: 'Owner' }, last_sign_in_at: new Date().toISOString() },
+  '22222222-2222-2222-2222-222222222222': { email: 'maria@formjoe.test', user_metadata: { full_name: 'Maria Petrova' }, last_sign_in_at: new Date(Date.now() - 3 * 3_600_000).toISOString() },
+}
 
 const now = () => new Date().toISOString()
 let seq = 1
@@ -73,6 +79,7 @@ const DEFAULTS: Record<string, () => Row> = {
   inquiries: () => ({ id: randomUUID(), token: randomBytes(18).toString('hex'), status: 'draft', source: 'link', locale: 'en', flow: {}, selection: {}, is_preview: false, open_count: 0, link_options: {}, created_at: now(), updated_at: now() }),
   offers: () => ({ id: randomUUID(), created_at: now(), created_by: 'engine', status: 'sent' }),
   contacts: () => ({ id: randomUUID(), tags: [], created_at: now(), updated_at: now() }),
+  tenant_invites: () => ({ id: randomUUID(), token: randomBytes(18).toString('hex'), role: 'manager', created_at: now(), expires_at: new Date(Date.now() + 14 * 86_400_000).toISOString() }),
   companies: () => ({ id: randomUUID(), invoicing: {}, created_at: now(), updated_at: now() }),
   activities: () => ({ id: seq++, body: '', created_at: now() }),
   rules: () => ({ id: randomUUID(), status: 'draft', sort: 0, created_at: now() }),
@@ -246,6 +253,11 @@ createServer(async (req, res) => {
   try {
     if (req.method === 'OPTIONS') return send(res, 204, undefined)
     if (url.pathname.startsWith('/rest/v1/')) return await rest(req, res, url)
+    const admin = url.pathname.match(/^\/auth\/v1\/admin\/users\/([\w-]+)$/)
+    if (admin) {
+      const u = DEV_USERS[admin[1]]
+      return u ? send(res, 200, { id: admin[1], aud: 'authenticated', ...u }) : send(res, 404, { message: 'User not found' })
+    }
     if (url.pathname === '/auth/v1/user') {
       const jwt = String(req.headers.authorization ?? '').split('.')[1]
       try {

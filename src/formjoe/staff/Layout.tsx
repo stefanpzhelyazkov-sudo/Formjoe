@@ -48,7 +48,7 @@ export function StaffLayout() {
         )}
         </div>
         <nav className="flex lg:flex-col gap-1 overflow-x-auto">
-          {NAV.filter((n) => tenant?.role !== 'sales' || ['/app', '/app/team'].includes(n.to)).map((n) => (
+          {NAV.map((n) => (
             <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => `whitespace-nowrap rounded-[10px] px-3 py-2 text-[15px] border-2 ${isActive ? 'bg-white border-ink font-bold' : 'border-transparent text-ink hover:bg-white/60'}`}>
               {n.label}
             </NavLink>
@@ -62,7 +62,7 @@ export function StaffLayout() {
               <span className="h-8 w-8 shrink-0 rounded-full border-2 border-ink bg-blush grid place-items-center text-[12px] font-bold">{initials(me.name || me.email)}</span>
               <span className="min-w-0">
                 <span className="block truncate text-[14px] font-semibold">{me.name || me.email}</span>
-                {tenant?.role && <span className="block text-[13px] text-soft capitalize">{tenant.role}</span>}
+                {tenant?.role && <span className="block text-[13px] text-soft">{tenant.role === 'owner' ? 'Account owner' : 'Team'}</span>}
               </span>
             </div>
           )}

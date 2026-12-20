@@ -6,6 +6,7 @@ import { fn } from '../lib/api'
 import { table } from '../lib/supabase'
 import { Chips, Drawer, Label, PageHead } from '../ui/fields'
 import { useCatalog, useSession } from './session'
+import { HandledBy, matchesPerson, PersonFilterSelect, useTeam, type PersonFilter } from './people'
 
 // deno-lint-ignore no-explicit-any
 type Row = Record<string, any>
@@ -48,13 +49,15 @@ export function Links({ embedded = false }: { embedded?: boolean } = {}) {
   const [rows, setRows] = useState<Row[]>([])
   const [filter, setFilter] = useState('active')
   const [q, setQ] = useState('')
+  const [who, setWho] = useState<PersonFilter>('everyone')
+  const { me, byId } = useTeam()
   const [creating, setCreating] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     if (!tenant) return
     const { data } = await table('inquiries')
-      .select('id,token,label,status,first_name,last_name,email,company,event_date,guests,created_at,expires_at,revoked_at,archived_at,opened_at,last_opened_at,open_count,accepted_at,submitted_at,contact_id,value_gross,link_options')
+      .select('id,token,label,status,first_name,last_name,email,company,event_date,guests,created_at,expires_at,revoked_at,archived_at,opened_at,last_opened_at,open_count,accepted_at,submitted_at,contact_id,value_gross,link_options,created_by,assigned_to')
       .eq('tenant_id', tenant.id)
       .eq('source', 'link')
       .eq('is_preview', false)
@@ -68,8 +71,8 @@ export function Links({ embedded = false }: { embedded?: boolean } = {}) {
   const shown = useMemo(() => {
     const f = FILTERS.find((x) => x.key === filter)!
     const needle = q.trim().toLowerCase()
-    return rows.filter((r) => (!f.states || f.states.includes(linkState(r as never, now))) && (!needle || [r.first_name, r.last_name, r.email, r.company, r.label].some((x) => x?.toLowerCase().includes(needle))))
-  }, [rows, filter, q, now])
+    return rows.filter((r) => matchesPerson(r.assigned_to, who, me) && (!f.states || f.states.includes(linkState(r as never, now))) && (!needle || [r.first_name, r.last_name, r.email, r.company, r.label].some((x) => x?.toLowerCase().includes(needle))))
+  }, [rows, filter, q, now, who, me])
 
   const act = async (r: Row, action: string, body: Row = {}) => {
     setMsg(null)
@@ -107,7 +110,9 @@ export function Links({ embedded = false }: { embedded?: boolean } = {}) {
             {f.states && <span className="ml-1 opacity-60">{rows.filter((r) => f.states!.includes(linkState(r as never, now))).length}</span>}
           </button>
         ))}
-        <input className="field !w-56 ml-auto !py-1.5" placeholder="Search client or label" value={q} onChange={(e) => setQ(e.target.value)} />
+        <span className="ml-auto" />
+        <PersonFilterSelect value={who} onChange={setWho} />
+        <input className="field !w-56 !py-1.5" placeholder="Search client or label" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       {msg && <p className="text-sm text-soft mb-3">{msg}</p>}
       <div className="card overflow-hidden">
@@ -118,6 +123,7 @@ export function Links({ embedded = false }: { embedded?: boolean } = {}) {
               <th className="px-4 py-3 font-bold hidden md:table-cell">Opened</th>
               <th className="px-4 py-3 font-bold hidden md:table-cell">Expires</th>
               <th className="px-4 py-3 font-bold">Status</th>
+              <th className="px-4 py-3 font-bold hidden lg:table-cell">Handled by</th>
               <th className="px-4 py-3" />
             </tr>
           </thead>
@@ -131,17 +137,19 @@ export function Links({ embedded = false }: { embedded?: boolean } = {}) {
                     <Link to={`/app/inquiries/${r.id}`} className="font-medium hover:underline">{fullName(r)}</Link>
                     {r.company && <span className="text-soft"> · {r.company}</span>}
                     <div className="text-soft">{r.label || 'Untitled link'}{r.event_date ? ` · ${r.event_date}` : ''}{r.guests ? ` · ${r.guests} guests` : ''}</div>
+                    {r.created_by && <div className="text-xs text-mute mt-0.5">Created by {r.created_by === me ? 'you' : byId(r.created_by)?.name ?? 'a former colleague'} · {ago(r.created_at)}</div>}
                   </td>
                   <td className="px-4 py-3 hidden md:table-cell text-soft">{r.opened_at ? <>{r.open_count}× · last {ago(r.last_opened_at)}</> : 'Not yet'}</td>
                   <td className={`px-4 py-3 hidden md:table-cell ${soon ? 'text-warn' : 'text-soft'}`}>{r.expires_at ? fmtDate(r.expires_at) : 'Never'}</td>
                   <td className="px-4 py-3"><span className={`chip ${LINK_STATE[st].cls}`}>{LINK_STATE[st].label}</span></td>
+                  <td className="px-4 py-3 hidden lg:table-cell"><HandledBy userId={r.assigned_to} /></td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">
                     <LinkActions r={r} st={st} onCopy={() => copy(r)} onAct={(a, b) => act(r, a, b)} />
                   </td>
                 </tr>
               )
             })}
-            {!shown.length && <tr><td colSpan={5} className="px-4 py-12 text-center text-soft">No links here. Create one for a client, or send two to let them compare options.</td></tr>}
+            {!shown.length && <tr><td colSpan={6} className="px-4 py-12 text-center text-soft">No links here. Create one for a client, or send two to let them compare options.</td></tr>}
           </tbody>
         </table>
       </div>

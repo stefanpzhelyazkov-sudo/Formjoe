@@ -7,6 +7,7 @@ import { PageHead } from '../ui/fields'
 import { STAGE_STYLE } from './Clients'
 import { ago, fmtDate } from './Links'
 import { useSession } from './session'
+import { Avatar, matchesPerson, PersonFilterSelect, useTeam, type PersonFilter } from './people'
 
 // deno-lint-ignore no-explicit-any
 type Row = Record<string, any>
@@ -25,7 +26,7 @@ export function Pipeline() {
   const { tenant, session } = useSession()
   const [rows, setRows] = useState<Row[]>([])
   const [tasks, setTasks] = useState<Row[]>([])
-  const [mine, setMine] = useState(false)
+  const [who, setWho] = useState<PersonFilter>('everyone')
   const [period, setPeriod] = useState<'all' | '90'>('90')
 
   const load = useCallback(async () => {
@@ -50,14 +51,15 @@ export function Pipeline() {
 
   const now = new Date().toISOString()
   const me = session?.user?.id
+  const { byId } = useTeam()
   const items = useMemo(
-    () => rows.filter((r) => !mine || r.assigned_to === me).map((r) => ({ r, stage: stageOf(r as never, [...(r.offers ?? [])].sort((a: Row, b: Row) => b.version - a.version)[0] as never, now), valueGross: r.value_gross ?? 0 })),
-    [rows, mine, me, now],
+    () => rows.filter((r) => matchesPerson(r.assigned_to, who, me)).map((r) => ({ r, stage: stageOf(r as never, [...(r.offers ?? [])].sort((a: Row, b: Row) => b.version - a.version)[0] as never, now), valueGross: r.value_gross ?? 0 })),
+    [rows, who, me, now],
   )
   const totals = pipelineTotals(items)
   const rate = winRate(totals)
   const openValue = totals.offer_sent.value + totals.changes.value + totals.accepted.value
-  const myTasks = tasks.filter((t) => !mine || t.assigned_to === me)
+  const myTasks = tasks.filter((t) => matchesPerson(t.assigned_to, who, me))
 
   const done = async (id: number) => {
     await table('activities').update({ done_at: new Date().toISOString() }).eq('id', id)
@@ -70,7 +72,7 @@ export function Pipeline() {
       <div className="flex flex-wrap items-center gap-2 mb-4 text-sm">
         <button onClick={() => setPeriod('90')} className={`tab ${period === '90' ? 'tab-on' : ''}`}>Last 90 days</button>
         <button onClick={() => setPeriod('all')} className={`tab ${period === 'all' ? 'tab-on' : ''}`}>All time</button>
-        <label className="flex items-center gap-2 ml-3"><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> Only mine</label>
+        <span className="ml-auto" /><PersonFilterSelect value={who} onChange={setWho} />
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
         <div className="card p-4">
@@ -108,7 +110,7 @@ export function Pipeline() {
                     {r.value_gross ? <span className="tabular-nums">{money(r.value_gross)}</span> : null}
                   </div>
                   {s === 'lost' && r.lost_reason && <div className="text-xs text-bad mt-1">{r.lost_reason}</div>}
-                  <div className="text-[11px] text-mute mt-1">updated {ago(r.updated_at)}</div>
+                  <div className="flex items-center justify-between mt-1"><span className="text-[11px] text-mute">updated {ago(r.updated_at)}</span><Avatar m={byId(r.assigned_to)} size={22} /></div>
                 </Link>
               ))}
             </div>

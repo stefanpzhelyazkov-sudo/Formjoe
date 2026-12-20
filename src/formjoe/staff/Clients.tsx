@@ -6,6 +6,7 @@ import { table } from '../lib/supabase'
 import { Drawer, Label, PageHead } from '../ui/fields'
 import { ago, fmtDate, LINK_STATE, Links, NewLinkDrawer } from './Links'
 import { useSession } from './session'
+import { HandledBy, matchesPerson, PersonFilterSelect, useTeam, type PersonFilter } from './people'
 import { Timeline } from './Timeline'
 
 // deno-lint-ignore no-explicit-any
@@ -34,6 +35,8 @@ export function Clients() {
   const [companies, setCompanies] = useState<Row[]>([])
   const [inqs, setInqs] = useState<Row[]>([])
   const [q, setQ] = useState('')
+  const [who, setWho] = useState<PersonFilter>('everyone')
+  const { me } = useTeam()
   const [edit, setEdit] = useState<Row | null>(null)
 
   const load = useCallback(async () => {
@@ -41,7 +44,7 @@ export function Clients() {
     const [c, co, i] = await Promise.all([
       table('contacts').select('*, companies(name)').eq('tenant_id', tenant.id).order('created_at', { ascending: false }).limit(1000),
       table('companies').select('*').eq('tenant_id', tenant.id).order('name').limit(1000),
-      table('inquiries').select('id,contact_id,company_id,status,source,accepted_at,value_gross,updated_at,created_at,expires_at,revoked_at,archived_at,opened_at,submitted_at,offers(status,expires_at,version)').eq('tenant_id', tenant.id).eq('is_preview', false).limit(2000),
+      table('inquiries').select('id,contact_id,company_id,status,source,assigned_to,accepted_at,value_gross,updated_at,created_at,expires_at,revoked_at,archived_at,opened_at,submitted_at,offers(status,expires_at,version)').eq('tenant_id', tenant.id).eq('is_preview', false).limit(2000),
     ])
     setContacts(c.data ?? [])
     setCompanies(co.data ?? [])
@@ -70,7 +73,9 @@ export function Clients() {
   }, [inqs, now])
 
   const needle = q.trim().toLowerCase()
-  const people = contacts.filter((c) => !needle || [c.first_name, c.last_name, c.email, c.companies?.name, ...(c.tags ?? [])].some((x) => x?.toLowerCase().includes(needle)))
+  // Who handles a client: whoever handles their latest request, else whoever owns the client.
+  const handlerOf = (c: Row) => inqs.filter((r) => r.contact_id === c.id).sort((a, b) => (a.created_at < b.created_at ? 1 : -1))[0]?.assigned_to ?? c.owner_id ?? null
+  const people = contacts.filter((c) => matchesPerson(handlerOf(c), who, me)).filter((c) => !needle || [c.first_name, c.last_name, c.email, c.companies?.name, ...(c.tags ?? [])].some((x) => x?.toLowerCase().includes(needle)))
   const orgs = companies.filter((c) => !needle || c.name.toLowerCase().includes(needle))
 
   return (
@@ -84,7 +89,8 @@ export function Clients() {
         <button onClick={() => setTab('people')} className={`tab ${tab === 'people' ? 'tab-on' : ''}`}>People {contacts.length}</button>
         <button onClick={() => setTab('companies')} className={`tab ${tab === 'companies' ? 'tab-on' : ''}`}>Companies {companies.length}</button>
         <button onClick={() => setTab('links')} className={`tab ${tab === 'links' ? 'tab-on' : ''}`}>All links {inqs.filter((r) => r.source === 'link').length}</button>
-        {tab !== 'links' && <input className="field !w-64 ml-auto !py-1.5 !rounded-full" placeholder="Search name, email, company or tag" value={q} onChange={(e) => setQ(e.target.value)} />}
+        {tab === 'people' && <><span className="ml-auto" /><PersonFilterSelect value={who} onChange={setWho} /></>}
+        {tab !== 'links' && <input className={`field !w-64 !py-1.5 !rounded-full ${tab === 'companies' ? 'ml-auto' : ''}`} placeholder="Search name, email, company or tag" value={q} onChange={(e) => setQ(e.target.value)} />}
       </div>
       {justAdded && (
         <div className="rounded-[14px] bg-accent-soft px-4 py-3 mb-4 flex flex-wrap items-center gap-3">
@@ -103,6 +109,7 @@ export function Clients() {
               <th className="px-4 py-3 font-bold text-right hidden md:table-cell">Open offers</th>
               <th className="px-4 py-3 font-bold text-right hidden md:table-cell">Confirmed</th>
               <th className="px-4 py-3 font-bold hidden md:table-cell">Last activity</th>
+              {tab === 'people' && <th className="px-4 py-3 font-bold hidden lg:table-cell">Handled by</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-[#e3e6ec]">
@@ -129,6 +136,7 @@ export function Clients() {
                       <td className="px-4 py-3 text-right tabular-nums hidden md:table-cell">{s?.open ? money(s.open) : '—'}</td>
                       <td className="px-4 py-3 text-right tabular-nums hidden md:table-cell">{s?.won ? money(s.won) : '—'}</td>
                       <td className="px-4 py-3 text-soft hidden md:table-cell">{s?.last ? ago(s.last) : ago(c.created_at)}</td>
+                      <td className="px-4 py-3 hidden lg:table-cell"><HandledBy userId={handlerOf(c)} /></td>
                     </tr>
                   )
                 })

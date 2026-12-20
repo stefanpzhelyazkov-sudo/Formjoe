@@ -38,7 +38,7 @@ export function Settings() {
     setSaved(true)
     setTimeout(() => setSaved(false), 2000)
   }
-  const disabled = tenant.role === 'sales'
+  const disabled = false
   return (
     <div className="max-w-2xl">
       <PageHead title="Settings" actions={<button className="btn btn-primary" disabled={disabled} onClick={save}>{saved ? 'Saved ✓' : 'Save'}</button>} />

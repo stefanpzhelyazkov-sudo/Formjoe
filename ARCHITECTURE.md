@@ -148,3 +148,6 @@ catalog used for pricing is `catalogAt(catalog, site of the hall)`: site price c
 Nothing in the catalog is a preset. F&B categories, setups, event types, extras and rooms are all
 tenant data — created, renamed, reordered and deleted by the venue. Code never branches on a
 category's name or id; behaviour comes from `presentation` and explicit flags only.
+
+## Team (no hierarchy)
+Everyone on a venue's team sees and does everything. The only role that matters is the **account owner** (`tenant_members.role = 'owner'`): billing, removing people and handing the account over (`staff/team/transfer`). Everyone else is stored as `manager`; `sales` is legacy and converted by `20261223000000_flat_team.sql`. Names and emails come from sign-in accounts through `staff/team` (auth admin); the UI reads them via `useTeam()` in `staff/people.tsx`. Each request has one handler (`inquiries.assigned_to`): staff links start with their creator, public requests start unassigned, and Take over / Hand to (`staff/inquiries/:id/assign`) is logged on the timeline.

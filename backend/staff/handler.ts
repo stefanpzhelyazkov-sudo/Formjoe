@@ -29,7 +29,9 @@ import { appUrl, db, loadCatalog, requireRole, requireUser } from '../_shared/st
 type Row = Record<string, any>
 import { reissueConfirmed, setEventFee, sendClientLink, setStatus } from '../_shared/workflows.ts'
 
-const MANAGERS = ['owner', 'manager']
+// Everyone on the team can do everything day to day; only the account owner manages the team itself.
+const MANAGERS = ['owner', 'manager', 'sales']
+const OWNER = ['owner']
 const ALL = ['owner', 'manager', 'sales']
 
 export const handler = wrap(async (req) => {
@@ -228,7 +230,6 @@ export const handler = wrap(async (req) => {
     const { data: inq } = await db().from('inquiries').select('*').eq('id', b).single()
     if (!inq) throw new HttpError(404, 'Not found.')
     const role = await requireRole(userId, inq.tenant_id, ALL)
-    if (role === 'sales' && inq.assigned_to !== userId && inq.created_by !== userId) throw new HttpError(403, 'Not your client.', 'forbidden')
     const now = new Date().toISOString()
     const catalog = await loadCatalog({ id: inq.tenant_id })
     const url = (row: Row) => appUrl(`/${catalog.tenant.slug}/i/${row.token}`)
@@ -266,11 +267,58 @@ export const handler = wrap(async (req) => {
     }
   }
 
+  // ── Team: real names and emails (from sign-in accounts), invites, and the account owner ──
+  if (a === 'team') {
+    const tenantId = String(input.tenantId)
+    const myRole = await requireRole(userId, tenantId, ALL)
+    if (!b) {
+      const { data: m } = await db().from('tenant_members').select('user_id, role, created_at').eq('tenant_id', tenantId)
+      const people = await Promise.all((m ?? []).map(async (r: Row) => ({ userId: r.user_id, owner: r.role === 'owner', joinedAt: r.created_at, ...(await person(r.user_id)) })))
+      const { data: inv } = await db().from('tenant_invites').select('id, email, token, created_at, expires_at').eq('tenant_id', tenantId).is('accepted_at', null)
+      return json({ me: userId, iAmOwner: myRole === 'owner', members: people, invites: inv ?? [] })
+    }
+    if (b === 'invite') {
+      const email = String(input.email ?? '').trim().toLowerCase()
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new HttpError(400, 'Enter a valid email.', 'bad_email')
+      const { data, error } = await db().from('tenant_invites').insert({ tenant_id: tenantId, email, role: 'manager', invited_by: userId }).select('id, email, token').single()
+      if (error) throw new HttpError(400, error.message, 'bad_input')
+      return json(data, 201)
+    }
+    if (b === 'cancel-invite') {
+      await db().from('tenant_invites').delete().eq('id', input.inviteId).eq('tenant_id', tenantId).is('accepted_at', null)
+      return json({ ok: true })
+    }
+    // Only the account owner removes people or hands the account over.
+    if (myRole !== 'owner') throw new HttpError(403, 'Only the account owner can do that.', 'owner_only')
+    if (b === 'remove') {
+      if (input.userId === userId) throw new HttpError(400, 'Hand the account to someone else before leaving.', 'owner_leaving')
+      await db().from('tenant_members').delete().eq('tenant_id', tenantId).eq('user_id', input.userId)
+      await db().from('inquiries').update({ assigned_to: null }).eq('tenant_id', tenantId).eq('assigned_to', input.userId)
+      return json({ ok: true })
+    }
+    if (b === 'transfer') {
+      await requireRole(String(input.userId), tenantId, ALL)
+      await db().from('tenant_members').update({ role: 'owner' }).eq('tenant_id', tenantId).eq('user_id', input.userId)
+      await db().from('tenant_members').update({ role: 'manager' }).eq('tenant_id', tenantId).eq('user_id', userId)
+      return json({ ok: true })
+    }
+  }
+
   if (a === 'inquiries' && b) {
     const { data: inq } = await db().from('inquiries').select('*').eq('id', b).single()
     if (!inq) throw new HttpError(404, 'Not found.')
-    const role = await requireRole(userId, inq.tenant_id, ALL)
-    if (role === 'sales' && inq.assigned_to !== userId && inq.created_by !== userId) throw new HttpError(403, 'Not your client.', 'forbidden')
+    await requireRole(userId, inq.tenant_id, ALL)
+    // Take over (no userId = me) or hand to a colleague; logged on the timeline.
+    if (c === 'assign') {
+      const to = input.userId === null ? null : String(input.userId ?? userId)
+      if (to) await requireRole(to, inq.tenant_id, ALL).catch(() => { throw new HttpError(400, 'That person is not on the team.', 'not_member') })
+      const names = await teamNames(inq.tenant_id)
+      await db().from('inquiries').update({ assigned_to: to }).eq('id', inq.id)
+      const by = names.get(userId) ?? 'Someone'
+      const body = !to ? `${by} unassigned this request` : to === userId ? `${by} took this over` : `${by} handed this to ${names.get(to) ?? 'a colleague'}`
+      await activity({ tenantId: inq.tenant_id, inquiryId: inq.id, contactId: inq.contact_id, kind: 'note', body, createdBy: userId })
+      return json({ assignedTo: to })
+    }
     if (c === 'status') return json({ inquiry: await setStatus(inq.id, input.action, { lostReason: input.lostReason, by: userId }) })
     if (c === 'send-link') return json({ url: await sendClientLink(inq, await loadCatalog({ id: inq.tenant_id })) })
     if (c === 'reissue') return json({ offer: await reissueConfirmed(await loadCatalog({ id: inq.tenant_id }), inq) })
@@ -279,3 +327,24 @@ export const handler = wrap(async (req) => {
 
   throw new HttpError(404, 'Not found.', 'not_found')
 })
+
+/** Name and email of a team member, from their sign-in account. */
+async function person(id: string): Promise<{ name: string; email: string; lastActiveAt: string | null }> {
+  try {
+    const { data } = await db().auth.admin.getUserById(id)
+    const u = data?.user
+    const meta = (u?.user_metadata ?? {}) as Record<string, string>
+    const email = u?.email ?? ''
+    const name = meta.full_name || meta.name || [meta.first_name, meta.last_name].filter(Boolean).join(' ') || email.split('@')[0] || 'Team member'
+    return { name, email, lastActiveAt: u?.last_sign_in_at ?? null }
+  } catch {
+    return { name: 'Team member', email: '', lastActiveAt: null }
+  }
+}
+
+async function teamNames(tenantId: string): Promise<Map<string, string>> {
+  const { data } = await db().from('tenant_members').select('user_id').eq('tenant_id', tenantId)
+  const out = new Map<string, string>()
+  for (const r of data ?? []) out.set(r.user_id, (await person(r.user_id)).name.split(' ')[0])
+  return out
+}
