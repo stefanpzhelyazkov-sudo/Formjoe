@@ -1,5 +1,6 @@
 /**
  * Staff actions that need the server (AI, email, multi-row writes). Auth: Supabase JWT.
+ *   POST /staff/setup/extract         { tenantId, name, text, focus } → { text } | { error } (one file, only one step's part)
  *   POST /staff/setup/read            { tenantId, name, images[] } → { text } | { error } (one uploaded file, nothing saved)
  *   POST /staff/setup/turn            { tenantId, message, attachments[] } → proposed patch (saved, not applied)
  *   POST /staff/setup/apply           { tenantId, messageId }  → apply an approved patch
@@ -18,7 +19,7 @@
 import { applyPatch, applyUndo, undoFor, withEdits, type CatalogPatch } from '../_shared/domain/catalog-patch.ts'
 import { writeApplied } from '../_shared/catalog-writer.ts'
 import { body, HttpError, json, segments, wrap } from '../_shared/http.ts'
-import { readUpload, setupTurn, venueFromWebsite, type SetupAttachment } from '../_shared/setup-brain.ts'
+import { extractFor, readUpload, setupTurn, venueFromWebsite, type SetupAttachment } from '../_shared/setup-brain.ts'
 import { rulesTurn } from '../_shared/rules-brain.ts'
 import { ruleToRow, feeToRow } from '../_shared/domain/db.ts'
 import { activity, upsertContact } from '../_shared/crm-store.ts'
@@ -65,6 +66,15 @@ export const handler = wrap(async (req) => {
   }
 
   // Reading one uploaded file is used by setup, onboarding and house rules, so any team member may do it.
+  // Pick out of one file only what an onboarding step needs (nothing saved).
+  if (a === 'setup' && b === 'extract') {
+    const tenantId = String(input.tenantId)
+    await requireRole(userId, tenantId, ALL)
+    const text = String(input.text ?? '').slice(0, 200000)
+    if (!text.trim()) throw new HttpError(400, 'Nothing to read.', 'no_text')
+    return json(await extractFor(String(input.name ?? 'file').slice(0, 200), text, String(input.focus ?? 'the venue offer').slice(0, 400)))
+  }
+
   if (a === 'setup' && b === 'read') {
     const tenantId = String(input.tenantId)
     await requireRole(userId, tenantId, ALL)

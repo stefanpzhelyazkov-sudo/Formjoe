@@ -19,6 +19,8 @@ export interface Upload {
   /** Shown next to the name: "3 pages", or why it could not be read. */
   note: string
   attachment?: Attachment
+  /** What each onboarding step picked out of this file, by step (so re-reading is instant). */
+  extracts?: Record<string, string>
 }
 
 const MAX_MB = 25
@@ -169,14 +171,17 @@ export function useUploads(tenantId: string | undefined, opts: { remember?: stri
     }
   }
   const remove = (id: number) => setItems((cur) => cur.filter((x) => x.id !== id))
+  const setExtract = (id: number, key: string, text: string) => setItems((cur) => cur.map((x) => (x.id === id ? { ...x, extracts: { ...x.extracts, [key]: text } } : x)))
   const clear = () => setItems([])
   return {
     items,
     add,
     remove,
     clear,
+    setExtract,
     reading: items.some((x) => x.state === 'reading'),
     ready: items.filter((x) => x.state === 'ok' && x.attachment).map((x) => x.attachment!),
+    readyItems: items.filter((x) => x.state === 'ok' && x.attachment),
     full: items.length >= MAX_FILES,
   }
 }

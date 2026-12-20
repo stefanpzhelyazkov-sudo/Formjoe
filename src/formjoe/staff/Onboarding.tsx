@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { setupProgress, type CatalogPatch } from '@domain/catalog-patch.ts'
 import { tx } from '@domain/i18n.ts'
@@ -11,6 +11,7 @@ import { Editor, FnbTab, List, newId, ServicesTab, upload } from './Catalog'
 import { RuleCard } from './Rules'
 import { type Attachment, type Msg } from './Setup'
 import { Review } from './proposal'
+import { JoeAvatar } from '../ui/brand'
 import { forgetImported, rememberImported } from './imported'
 import { UPLOAD_ACCEPT, UPLOAD_LIMITS, UploadChips, useUploads } from './uploads'
 import { table } from '../lib/supabase'
@@ -229,7 +230,24 @@ function StepHead({ title, sub, why }: { title: string; sub: string; why?: StepK
  * The two sources are separate: each button reads only its own source. The setup assistant
  * proposes changes; staff tick what to keep and approve. Nothing is saved before that.
  */
-function ImportBox({ catalog, reload, what, instruction, website, filesHint }: { catalog: Catalog; reload: () => Promise<void>; what: string; instruction: string; website?: string; filesHint: string }) {
+function ImportBox({ catalog, reload, what, instruction, website, filesHint, stepKey, topic, focus, guide, entities }: {
+  catalog: Catalog
+  reload: () => Promise<void>
+  what: string
+  instruction: string
+  website?: string
+  filesHint: string
+  /** Which step this is (caches what was picked out of each file for it). */
+  stepKey: string
+  /** Short name for the buttons: "halls", "food & drinks". */
+  topic: string
+  /** What to pick out of each file for this step. */
+  focus: string
+  /** What happens on this step, and what can be changed later. */
+  guide: string
+  /** Kinds of items this step saves; anything else Joe proposes starts unticked. */
+  entities: string[]
+}) {
   const { tenant } = useSession()
   const [url, setUrl] = useState(website ?? '')
   // Files are remembered for the whole onboarding: each step takes only its own part from them.
@@ -242,30 +260,84 @@ function ImportBox({ catalog, reload, what, instruction, website, filesHint }: {
   const [keep, setKeep] = useState<Set<number>>(new Set())
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
+  const [phase, setPhase] = useState('')
+  const [started, setStarted] = useState(0)
+  const [now, setNow] = useState(0)
+  const run = useRef(0)
+  useEffect(() => {
+    if (!reading) return
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [reading])
+  const seconds = reading && started ? Math.max(0, Math.round((now - started) / 1000)) : 0
+  const cancel = () => {
+    run.current++
+    setReading(null)
+    setPhase('')
+  }
 
   // One blue action at a time: while a proposal waits, Apply is the main button.
   const waiting = proposal?.patch_status === 'proposed'
+  /** Pick this step's part out of each file (cached per file), so the proposal works from short text. */
+  const pickOut = async (id: number): Promise<Attachment[]> => {
+    const out: Attachment[] = []
+    const files = up.readyItems
+    for (const [i, f] of files.entries()) {
+      if (run.current !== id) return []
+      const cached = f.extracts?.[stepKey]
+      if (cached !== undefined) {
+        if (cached) out.push({ kind: 'text', name: f.name, value: cached })
+        continue
+      }
+      setPhase(`Looking for ${topic} in ${f.name} (file ${i + 1} of ${files.length})`)
+      const r = await fn<{ text: string } | { error: string }>('staff', 'setup/extract', { body: { tenantId: tenant!.id, name: f.name, text: f.attachment!.value, focus } })
+      if ('error' in r) throw new Error(`${f.name}: ${r.error}`)
+      up.setExtract(f.id, stepKey, r.text)
+      if (r.text) out.push({ kind: 'text', name: f.name, value: r.text })
+    }
+    return out
+  }
+
   const read = async (from: 'site' | 'files', answers?: string) => {
-    const attachments: Attachment[] = from === 'site' ? (url.trim() ? [{ kind: 'url', value: url.trim() }] : []) : up.ready
-    if (!tenant || !attachments.length) return
+    if (!tenant) return
+    if (from === 'site' ? !url.trim() : !up.ready.length) return
+    const id = ++run.current
     setErr(null)
     // Answering replaces the open proposal with an updated one.
     if (proposal?.id && proposal.patch_status === 'proposed') await fn('staff', 'setup/dismiss', { body: { tenantId: tenant.id, messageId: proposal.id } }).catch(() => undefined)
     setProposal(null)
     setReading(from)
     setSource(from)
+    setStarted(Date.now())
+    setNow(Date.now())
     try {
+      let attachments: Attachment[]
+      if (from === 'site') attachments = [{ kind: 'url', value: url.trim() }]
+      else {
+        attachments = await pickOut(id)
+        if (run.current !== id) return
+        if (!attachments.length) {
+          setErr(`Joe found no ${topic} in your files. Add a file that has them, or fill this in by hand below.`)
+          return
+        }
+      }
+      setPhase(from === 'site' ? `Reading your website and looking for ${topic}` : `Building the proposal from what Joe found`)
       const message = answers ? `${instruction}\n\nMy answers to your questions: ${answers}` : instruction
       const r = await fn<{ messageId: number; reply: string; questions: string[]; patch: CatalogPatch | null; preview: Msg['preview'] }>('staff', 'setup/turn', { body: { tenantId: tenant.id, message, attachments } })
+      if (run.current !== id) return
       if (!r.patch) setErr(r.reply || `I couldn't find ${what} in that.`)
       setQuestions(r.questions)
       setAnswer('')
       setProposal({ id: r.messageId, role: 'assistant', content: r.reply, patch: r.patch, patch_status: r.patch ? 'proposed' : null, preview: r.preview })
-      if (r.patch) setKeep(new Set(r.patch.ops.map((_, i) => i).filter((i) => !r.preview?.errors.some((e) => e.index === i))))
+      // Items that belong to another step start unticked, so this step only saves its own part.
+      if (r.patch) setKeep(new Set(r.patch.ops.map((_, i) => i).filter((i) => !r.preview?.errors.some((e) => e.index === i) && entities.includes(r.preview?.applied.find((a) => a.index === i)?.entity ?? ''))))
     } catch (e) {
-      setErr((e as Error).message)
+      if (run.current === id) setErr((e as Error).message)
     } finally {
-      setReading(null)
+      if (run.current === id) {
+        setReading(null)
+        setPhase('')
+      }
     }
   }
   const decide = async (apply: boolean, edits: { index: number; value: unknown }[], kept: number[]) => {
@@ -301,15 +373,20 @@ function ImportBox({ catalog, reload, what, instruction, website, filesHint }: {
   return (
     <div className="mb-6">
       <div className="card p-5 bg-cream/40">
-        <div className="font-medium">Fill this in for me</div>
-        <p className="text-sm text-soft mb-4">Joe reads {what} and suggests them for you to check. Nothing is saved until you approve it.</p>
+        <div className="flex items-start gap-3 mb-4">
+          <JoeAvatar />
+          <div className="rounded-[14px] rounded-tl-[4px] border border-line bg-white px-4 py-3 text-[15px] leading-[22px] text-ink">
+            {up.readyItems.length > 0 && !proposal ? <>Your {up.readyItems.length === 1 ? 'file is' : `${up.readyItems.length} files are`} ready. Press <b>Fill in {topic}</b> and I'll pick out only the {topic}. </> : null}
+            {guide}
+          </div>
+        </div>
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="rounded-[14px] border border-line bg-white p-4">
             <div className="eyebrow mb-1">From your website</div>
             <p className="text-sm text-soft mb-3">The page that describes this, for example your events or meetings page.</p>
             <div className="flex flex-wrap gap-2">
               <input className="field flex-1 min-w-[200px]" type="url" inputMode="url" placeholder="https://your-venue.com/events" value={url} onChange={(e) => setUrl(e.target.value)} />
-              <button className={`btn ${up.ready.length || waiting ? 'btn-ghost' : 'btn-primary'}`} disabled={!!reading || !url.trim()} onClick={() => read('site')}>{reading === 'site' ? 'Reading…' : 'Read website'}</button>
+              <button className={`btn ${up.ready.length || waiting ? 'btn-ghost' : 'btn-primary'}`} disabled={!!reading || !url.trim()} onClick={() => read('site')}>{reading === 'site' ? 'Reading…' : `Fill in ${topic} from website`}</button>
             </div>
           </div>
           <div className="rounded-[14px] border border-line bg-white p-4">
@@ -317,13 +394,19 @@ function ImportBox({ catalog, reload, what, instruction, website, filesHint }: {
             <p className="text-sm text-soft mb-3">{filesHint} <span className="text-mute">{UPLOAD_LIMITS}.</span></p>
             <div className="flex flex-wrap gap-2">
               <label className={`btn btn-ghost cursor-pointer ${up.full ? 'opacity-50 pointer-events-none' : ''}`}>+ Add files<input type="file" accept={UPLOAD_ACCEPT} multiple className="hidden" onChange={(e) => { void up.add(e.target.files); e.target.value = '' }} /></label>
-              <button className={`btn ${up.ready.length && !waiting ? 'btn-primary' : 'btn-ghost'}`} disabled={!!reading || up.reading || !up.ready.length} onClick={() => read('files')}>{reading === 'files' ? 'Reading…' : up.reading ? 'Opening files…' : `Read ${up.ready.length || ''} file${up.ready.length === 1 ? '' : 's'}`.replace('  ', ' ')}</button>
+              <button className={`btn ${up.ready.length && !waiting ? 'btn-primary' : 'btn-ghost'}`} disabled={!!reading || up.reading || !up.ready.length} onClick={() => read('files')}>{reading === 'files' ? 'Working…' : up.reading ? 'Opening files…' : up.ready.length ? `Fill in ${topic} from ${up.ready.length} file${up.ready.length === 1 ? '' : 's'}` : 'Add files first'}</button>
             </div>
             <UploadChips items={up.items} onRemove={up.remove} />
-            {up.items.length > 0 && <p className="text-xs text-soft mt-2">Your files stay here for the next steps, so you don't upload them again. Each step takes only its own part: here, {what}.</p>}
+            {up.items.length > 0 && <p className="text-xs text-soft mt-2">Your files stay here for the next steps, so you don't upload them again. Each step picks out only its own part.</p>}
           </div>
         </div>
-        {reading && <p className="text-sm text-soft mt-3">Joe is going through {reading === 'site' ? 'your website' : 'your files'}. This can take up to a minute.</p>}
+        {reading && (
+          <div className="mt-4 rounded-[10px] border border-line bg-white px-4 py-3 text-sm flex flex-wrap items-center gap-3">
+            <span className="inline-block h-3 w-3 rounded-full bg-accent animate-pulse" aria-hidden />
+            <span className="flex-1 min-w-[200px]"><b>{phase || 'Starting'}…</b> <span className="text-soft tabular-nums">{seconds}s</span><span className="block text-soft">{seconds > 100 ? 'Taking longer than usual. You can wait, or cancel and try fewer files.' : 'Long files can take a minute or two. You can keep scrolling.'}</span></span>
+            <button type="button" className="text-sm underline text-soft hover:text-ink" onClick={cancel}>Cancel</button>
+          </div>
+        )}
       </div>
       {err && <p className="text-bad text-sm mt-3">{err}</p>}
       {proposal?.patch && (
@@ -695,6 +778,11 @@ function HallsStep({ catalog, reload, onNext, onBack, website }: { catalog: Cata
         website={website}
         what="your halls, their capacities, sizes and photos"
         filesHint="Hall descriptions, floor plans, price lists or past offers."
+        stepKey="halls"
+        entities={['space', 'setup_style', 'location']}
+        topic="halls"
+        focus="halls and event spaces: their names, descriptions, sizes in m², capacities per setup or layout, features and equipment included with the hall, hire prices and what they include, opening hours"
+        guide="On this step we set up your halls: size, capacity per setup, hire price and features. Nothing is saved until you check and apply it. Afterwards you can open any hall to change or delete it, or add more by hand."
         instruction="Create or update our halls and event spaces from this. For each: name, description, size in m², capacity per setup (theatre, classroom, banquet, cocktail… as stated), features, and photos of that hall from the 'Images found' list. Use prices only if stated. Take only the halls and spaces from these sources; menus, services, room rates, fees and terms are handled in later steps. Ask about anything unclear."
       />
       <label className="flex items-center gap-2 text-sm mb-3">
@@ -742,6 +830,11 @@ function FnbStep({ catalog, reload, onNext, onBack, website }: { catalog: Catalo
         website={website}
         what="your menus, items and prices"
         filesHint="Banquet menus, catering price lists or photos of printed menus."
+        stepKey="fnb"
+        entities={['category', 'item', 'menu', 'package']}
+        topic="food & drinks"
+        focus="food and drinks: menus and set menus, coffee breaks, lunches and dinners, buffets, canapés, drinks and drink packages, with their prices, units, minimum numbers and what they include"
+        guide="On this step we set up food and drinks: categories (coffee breaks, lunch, drinks…), items with prices and set menus. After you apply, you can edit or delete anything and add as many categories and items as you like."
         instruction="Add this menu to our catalog. Create categories as they appear on the menu, with every item and its price. Set menus per person become menus with their courses. Take only food and drinks (menus, coffee breaks, catering, drinks) from these sources; halls, services and terms are handled elsewhere. Ask about anything unclear."
       />
       <FnbTab catalog={catalog} onEdit={setEdit} />
@@ -767,6 +860,11 @@ function ExtrasStep({ catalog, reload, onNext, onBack, website }: { catalog: Cat
         website={website}
         what="your services, packages and room rates"
         filesHint="Price lists for equipment and services, package offers or room rates."
+        stepKey="extras"
+        entities={['extra', 'service_category', 'package', 'room', 'fee']}
+        topic="services & rooms"
+        focus="services and extras (technical equipment, decoration, entertainment, staff, transfers), packages and what they include, hotel room rates for groups, and any service charges or surcharges"
+        guide="On this step we set up services and rooms: equipment, entertainment, packages, group room rates, and any service charges as fees (saved switched off until you turn them on). Everything stays editable afterwards."
         instruction="Add the services, equipment and packages this describes. Group services into service categories the way the venue presents them (e.g. AV & equipment, Entertainment, Decor). Packages: include what they contain, priced per person or per event as stated. Add group room rates if listed. Service charges or surcharges become fees, switched off. Take only services, equipment, packages, room rates and fees from these sources; halls, food and terms are handled elsewhere. Ask about anything unclear."
       />
       <h2 className="font-display text-xl mb-2">Services</h2>
@@ -854,12 +952,27 @@ function RulesStep({ catalog, reload, onNext, onBack }: { catalog: Catalog; relo
   const active = catalog.rules.filter((r) => r.status === 'active')
   const errors = useMemo(() => new Set(checkRules(catalog, drafts.map((d) => ({ ...d, status: 'active' as const }))).filter((p) => p.severity === 'error').map((p) => p.ruleId)), [catalog, drafts])
 
+  const [phase, setPhase] = useState('')
   const parse = async () => {
     if (!tenant) return
     setBusy(true)
     setErr(null)
     try {
-      const r = await fn<{ reply: string; questions: string[]; skipped: { text: string; reason: string }[] }>('staff', 'rules/parse', { body: { tenantId: tenant.id, text, attachments: up.ready } })
+      // Pick out only the terms and conditions from each file first (cached per file), so long offers don't time out.
+      const attachments: Attachment[] = []
+      for (const [i, f] of up.readyItems.entries()) {
+        let picked = f.extracts?.rules
+        if (picked === undefined) {
+          setPhase(`Looking for terms and rules in ${f.name} (file ${i + 1} of ${up.readyItems.length})`)
+          const r = await fn<{ text: string } | { error: string }>('staff', 'setup/extract', { body: { tenantId: tenant.id, name: f.name, text: f.attachment!.value, focus: 'terms and conditions and house rules: deposits and payment terms, cancellation, minimum numbers or spends, opening and finishing times, overtime, surcharges and service charges, what is included or mandatory, restrictions' } })
+          if ('error' in r) throw new Error(`${f.name}: ${r.error}`)
+          picked = r.text
+          up.setExtract(f.id, 'rules', picked)
+        }
+        if (picked) attachments.push({ kind: 'text', name: f.name, value: picked })
+      }
+      setPhase('Turning them into rules')
+      const r = await fn<{ reply: string; questions: string[]; skipped: { text: string; reason: string }[] }>('staff', 'rules/parse', { body: { tenantId: tenant.id, text, attachments } })
       setLast(r)
       setText('')
       await reload()
@@ -867,6 +980,7 @@ function RulesStep({ catalog, reload, onNext, onBack }: { catalog: Catalog; relo
       setErr((e as Error).message)
     } finally {
       setBusy(false)
+      setPhase('')
     }
   }
   const status = async (ids: string[], s: 'active' | null) => {
@@ -881,6 +995,13 @@ function RulesStep({ catalog, reload, onNext, onBack }: { catalog: Catalog; relo
     <div>
       <StepHead why="rules" title="House rules" sub="The things your sales team always checks: late fees, minimum spends, when you can't host, what is mandatory, what you recommend. Write them in your own words or upload your terms and conditions." />
       <div className="card p-5">
+        <div className="flex items-start gap-3 mb-4">
+          <JoeAvatar />
+          <div className="rounded-[14px] rounded-tl-[4px] border border-line bg-white px-4 py-3 text-[15px] leading-[22px] text-ink">
+            {up.readyItems.length > 0 && <>Your {up.readyItems.length === 1 ? 'file is' : `${up.readyItems.length} files are`} ready. Press <b>Turn into rules</b> and I'll pick out only the terms and conditions. </>}
+            On this step you write the rules your team always checks, in your own words. Each one is saved as a draft for you to switch on; charges become fees, switched off. You can edit, switch off or delete any of them later in Rules &amp; memory.
+          </div>
+        </div>
         <textarea className="field min-h-[120px]" placeholder={'For example:\n' + RULE_STARTERS.slice(0, 3).join('\n')} value={text} onChange={(e) => setText(e.target.value)} />
         <div className="flex flex-wrap gap-2 mt-3">
           {RULE_STARTERS.map((x) => <button key={x} className="chip !text-xs" onClick={() => setText((t) => (t ? `${t}\n${x}` : x))}>{x}</button>)}
@@ -889,8 +1010,9 @@ function RulesStep({ catalog, reload, onNext, onBack }: { catalog: Catalog; relo
         {up.items.length > 0 && <p className="text-xs text-soft mt-2">Files from the earlier steps are read too, for terms and conditions only. Remove any you don't want here.</p>}
         <div className="flex items-center justify-between mt-4 gap-3">
           <label className={`text-sm text-accent-deep cursor-pointer ${up.full ? 'opacity-50 pointer-events-none' : ''}`} title={UPLOAD_LIMITS}>+ Upload your T&amp;Cs or a past offer<input type="file" multiple accept={UPLOAD_ACCEPT} className="hidden" onChange={(e) => { void up.add(e.target.files); e.target.value = '' }} /></label>
-          <button className="btn btn-primary" disabled={busy || up.reading || (!text.trim() && !up.ready.length)} onClick={parse}>{busy ? 'Reading…' : up.reading ? 'Opening files…' : 'Turn into rules'}</button>
+          <button className="btn btn-primary" disabled={busy || up.reading || (!text.trim() && !up.ready.length)} onClick={parse}>{busy ? 'Working…' : up.reading ? 'Opening files…' : 'Turn into rules'}</button>
         </div>
+        {busy && phase && <p className="text-sm text-soft mt-3"><span className="inline-block h-2.5 w-2.5 rounded-full bg-accent animate-pulse mr-2" aria-hidden />{phase}…</p>}
         {last && (
           <div className="mt-4 rounded-xl bg-cream/60 p-4 text-sm space-y-2">
             {last.reply && <p>{last.reply}</p>}

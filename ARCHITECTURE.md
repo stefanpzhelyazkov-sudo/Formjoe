@@ -118,6 +118,9 @@ scripts/                     legacy import, seed tools, dev stack, end-to-end ch
       (`setup/apply` takes `keep` and `edits`). Applying stores `patch.undo` (state before);
       `POST staff/setup/undo` puts it back. Onboarding files are remembered on the device across steps
       (`useUploads(…, { remember })`) and each step's instruction takes only its own part.
+      Before proposing, each step picks its part out of every file (`POST staff/setup/extract`, long files
+      read in parallel pieces, cached per file and step), so the proposal works from short text and stays
+      well inside time limits. Items Joe proposes for another step start unticked.
 
 ## Pricing order (hall hire)
 

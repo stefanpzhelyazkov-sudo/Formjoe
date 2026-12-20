@@ -185,3 +185,35 @@ export async function readUpload(name: string, images: string[]): Promise<{ text
   const text = (j?.text ?? '').trim()
   return text ? { text: text.slice(0, 30000) } : { error: 'Nothing readable about your venue was found in this file.' }
 }
+
+const EXTRACT = `You get part of a document a hotel or event venue uploaded (a price list, past offer, brochure or menu).
+Copy out ONLY what concerns: {focus}.
+Keep the original wording, language, names, numbers, prices and VAT notes exactly. Keep the structure (headings, lists, which price belongs to what). Leave out everything else, and leave out client names and personal details.
+Return JSON {"text": string}; {"text": ""} if this part has nothing about it.`
+
+/**
+ * Pick out of one file only the part one onboarding step needs (halls, food, services or terms).
+ * Long files are cut into pieces read side by side, so even a 60-page offer takes about one AI call,
+ * and the proposal that follows works from a short text.
+ */
+export async function extractFor(name: string, text: string, focus: string): Promise<{ text: string } | { error: string }> {
+  if (!aiEnabled()) return { error: 'Reading files needs an AI key.' }
+  const SIZE = 24000
+  const pieces: string[] = []
+  for (let i = 0; i < text.length && pieces.length < 8; i += SIZE) pieces.push(text.slice(i, i + SIZE))
+  const results = await Promise.all(
+    pieces.map((piece, i) =>
+      chatText(
+        [
+          { role: 'system', content: EXTRACT.replace('{focus}', focus) },
+          { role: 'user', content: `File: ${name}${pieces.length > 1 ? ` (part ${i + 1} of ${pieces.length})` : ''}\n\n${piece}` },
+        ],
+        { timeoutMs: 75000, temperature: 0 },
+      ),
+    ),
+  )
+  const failed = results.find((r): r is { error: string } => 'error' in r)
+  const ok = results.filter((r): r is { text: string } => 'text' in r).map((r) => (parseJsonLoose<{ text?: string }>(r.text)?.text ?? '').trim()).filter(Boolean)
+  if (!ok.length && failed) return failed
+  return { text: ok.join('\n\n').slice(0, 30000) }
+}
