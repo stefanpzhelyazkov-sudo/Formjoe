@@ -43,7 +43,7 @@ const COUNTRIES: { code: string; name: string; currency: string; vat: [number, n
   { code: 'XX', name: 'Other', currency: 'EUR', vat: [20, 10] },
 ]
 
-const VENUE_TYPES = ['Hotel', 'Event venue', 'Restaurant', 'Rooftop / bar', 'Conference centre', 'Other']
+const VENUE_TYPES = ['Hotel', 'Conference hall', 'Conference centre', 'Wedding hall', 'Wedding venue', 'Banquet hall', 'Reception hall / lobby', 'Restaurant', 'Rooftop / bar', 'Event venue', 'Other']
 
 const EVENT_PRESETS: { en: string; bg: string; icon: string }[] = [
   { en: 'Conference', bg: 'Конференция', icon: '🎤' },
@@ -463,7 +463,7 @@ function VenueStep({ tenantRow, catalog, onSaved }: { tenantRow: Row | null; cat
         )}
       </div>
       <div className="card p-6 grid sm:grid-cols-2 gap-4">
-        <label className="sm:col-span-2"><Label>Venue name</Label><input className="field" value={f.name} onChange={set('name')} placeholder="Kitchen59" /></label>
+        <label className="sm:col-span-2"><Label>Venue name</Label><input className="field" value={f.name} onChange={set('name')} placeholder="e.g. Lumen House" /></label>
         <label className="sm:col-span-2">
           <Label hint="where clients plan their event">Your FormJoe link</Label>
           <div className="flex items-center gap-1">
@@ -540,7 +540,7 @@ function BusinessStep({ row, onSaved, onBack }: { row: Row; onSaved: () => void;
     <div>
       <StepHead why="business" title="Business details" sub="The legal entity that sends offers to your clients. These details appear on every offer and kitchen sheet. You can finish them later, but they're needed before the first offer goes out." />
       <div className="card p-6 grid sm:grid-cols-2 gap-4">
-        <label className="sm:col-span-2"><Label>Legal company name</Label><input className="field" value={f.legalName} onChange={set('legalName')} placeholder="Kitchen 59 EOOD" /></label>
+        <label className="sm:col-span-2"><Label>Legal company name</Label><input className="field" value={f.legalName} onChange={set('legalName')} placeholder="e.g. Lumen House EOOD" /></label>
         <label><Label hint="ЕИК / registration no.">Company ID</Label><input className="field" value={f.companyId} onChange={set('companyId')} /></label>
         <label><Label>VAT number</Label><input className="field" value={f.vatNumber} onChange={set('vatNumber')} placeholder="BG…" /></label>
         <label className="sm:col-span-2"><Label>Registered address</Label><input className="field" value={f.address} onChange={set('address')} /></label>

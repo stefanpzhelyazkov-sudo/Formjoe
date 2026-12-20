@@ -68,7 +68,7 @@ export function feeQuantity(f: Fee, ctx: RuleContext, hours: number): number {
 
 const money = (p: Price) => `€${(p.amount / 100).toFixed(2).replace(/\.00$/, '')}${p.includesVat ? '' : ' + VAT'}`
 
-/** One line for staff lists: "7% of food and drinks · automatic: Rooftop, weddings". */
+/** One line for staff lists: "7% of food and drinks · automatic: Garden Room, weddings". */
 export function describeFee(c: Catalog, f: Fee): string {
   const amount =
     f.charge.kind === 'percent'

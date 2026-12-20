@@ -97,7 +97,7 @@ export interface VenueFacts {
   error?: string
 }
 
-const VENUE_TYPES = ['Hotel', 'Event venue', 'Restaurant', 'Rooftop / bar', 'Conference centre', 'Other']
+const VENUE_TYPES = ['Hotel', 'Conference hall', 'Conference centre', 'Wedding hall', 'Wedding venue', 'Banquet hall', 'Reception hall / lobby', 'Restaurant', 'Rooftop / bar', 'Event venue', 'Other']
 const COUNTRY_CODES = ['BG', 'RO', 'GR', 'NL', 'DE']
 
 /** Read a venue's website and pull out the basics for the first setup step. Works without AI too. */

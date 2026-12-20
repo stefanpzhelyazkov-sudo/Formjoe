@@ -10,7 +10,7 @@ export class ApiError extends Error {
   }
 }
 
-/** Call a FormJoe server route on the same origin: fn('public', 'venue/kitchen59') → /fn/public/venue/kitchen59. */
+/** Call a FormJoe server route on the same origin: fn('public', 'venue/lumen-house') → /fn/public/venue/lumen-house. */
 export async function fn<T = unknown>(name: string, path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const { data } = await supabase.auth.getSession()
   const token = data.session?.access_token

@@ -32,7 +32,7 @@ const EXAMPLES = [
   'Weddings need a 30% deposit when the offer is accepted.',
   'Groups over 100 guests need one security guard per 50 guests.',
   'No bookings less than 7 days ahead.',
-  'Always mention our sunset view for evening events on the rooftop.',
+  'Always mention our garden view for evening events.',
 ]
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']

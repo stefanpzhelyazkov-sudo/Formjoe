@@ -53,7 +53,7 @@ export function Settings() {
         <label className="col-span-2"><Label hint="new inquiries and submitted offers">Notify emails</Label><input className="field" value={f.notify} onChange={set('notify')} /></label>
         <label className="col-span-2"><Label hint="receive the kitchen function sheet">Kitchen emails</Label><input className="field" value={f.kitchen} onChange={set('kitchen')} /></label>
         <label className="col-span-2"><Label hint="receive the operations checklist">Operations emails</Label><input className="field" value={f.ops} onChange={set('ops')} /></label>
-        <label className="col-span-2"><Label hint="one per line, e.g. https://kitchen59.bg">Allowed websites for the embed</Label><textarea className="field min-h-20" value={f.origins} onChange={set('origins')} /></label>
+        <label className="col-span-2"><Label hint="one per line, e.g. https://lumen-house.example">Allowed websites for the embed</Label><textarea className="field min-h-20" value={f.origins} onChange={set('origins')} /></label>
         <label className="col-span-2"><Label>Logo URL</Label><input className="field" value={f.logo} onChange={set('logo')} /></label>
         <label className="col-span-2"><Label>Welcome image URL</Label><input className="field" value={f.hero} onChange={set('hero')} /></label>
       </div>

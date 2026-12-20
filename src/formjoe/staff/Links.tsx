@@ -271,7 +271,7 @@ export function NewLinkDrawer({ onClose, contact }: { onClose: () => void; conta
           </section>
 
           <div className="grid grid-cols-2 gap-3">
-            <label className="col-span-2"><Label hint="only your team sees it">Name of this link</Label><input className="field" placeholder="e.g. Summer party, option A: rooftop" value={f.label} onChange={set('label')} /></label>
+            <label className="col-span-2"><Label hint="only your team sees it">Name of this link</Label><input className="field" placeholder="e.g. Summer party, option A: garden" value={f.label} onChange={set('label')} /></label>
             <label><Label>Valid for</Label><select className="field" value={f.expires} onChange={set('expires')}><option value="default">Venue default</option><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option><option value="60">60 days</option><option value="never">No expiry</option></select></label>
             <label><Label>Language</Label><select className="field" value={f.locale} onChange={set('locale')}><option value="en">English</option><option value="bg">Български</option></select></label>
           </div>
@@ -303,7 +303,7 @@ function LFieldNote({ value, onChange }: { value: string; onChange: (v: string) 
   return (
     <label className="block">
       <Label hint="shown at the top of the client's page and in the email">Personal note to the client</Label>
-      <textarea className="field min-h-20" placeholder="e.g. Great speaking today! Here is the rooftop option we discussed." value={value} onChange={(e) => onChange(e.target.value)} />
+      <textarea className="field min-h-20" placeholder="e.g. Great speaking today! Here is the garden option we discussed." value={value} onChange={(e) => onChange(e.target.value)} />
     </label>
   )
 }
