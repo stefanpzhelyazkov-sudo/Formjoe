@@ -40,6 +40,19 @@ const STARTERS = [
 ]
 
 
+/** Dismissed suggestions are gone: drop Joe's answer and the request that led to it. */
+export function withoutDismissed(msgs: Msg[]): Msg[] {
+  const out: Msg[] = []
+  for (const m of msgs) {
+    if (m.role === 'assistant' && m.patch_status === 'dismissed') {
+      if (out.length && out[out.length - 1].role === 'user') out.pop()
+      continue
+    }
+    out.push(m)
+  }
+  return out
+}
+
 export function Setup() {
   const { tenant } = useSession()
   const { catalog, reload } = useCatalog()
@@ -50,6 +63,7 @@ export function Setup() {
   const [keep, setKeep] = useState<Record<number, Set<number>>>({})
   const fileRef = useRef<HTMLInputElement>(null)
   const end = useRef<HTMLDivElement>(null)
+  const shown = withoutDismissed(msgs)
 
   useEffect(() => {
     if (!tenant) return
@@ -137,7 +151,7 @@ export function Setup() {
       <div className="grid lg:grid-cols-[1fr_300px] gap-6">
         <div className="panel overflow-hidden flex flex-col min-h-[60vh]">
           <div className="flex-1 p-5 space-y-4 overflow-auto max-h-[65vh] bg-paper">
-            {!msgs.length && (
+            {!shown.length && (
               <div className="text-soft space-y-3">
                 <div className="flex items-start gap-3">
                   <JoeAvatar />
@@ -146,7 +160,7 @@ export function Setup() {
                 <div className="flex flex-wrap gap-2 pl-12">{STARTERS.map((s) => <button key={s} className="pill !text-[14px] !py-1.5" onClick={() => setText(s)}>{s}</button>)}</div>
               </div>
             )}
-            {msgs.map((m, i) => (
+            {shown.map((m, i) => (
               <div key={m.id ?? `l${i}`} className={m.role === 'user' ? 'flex justify-end' : ''}>
                 {m.role === 'user' ? (
                   <div className="max-w-[min(85%,420px)] rounded-[14px] rounded-tr-[4px] bg-ink text-paper px-4 py-2.5 text-[15px] leading-[22px] whitespace-pre-wrap">

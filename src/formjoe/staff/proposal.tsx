@@ -129,19 +129,8 @@ export function Review({ m, catalog, keep, setKeep, onDecide, onUndo, busy }: {
   }
   const shown = ops.map((_, i) => i).filter((i) => saved(i))
   const leftOut = ops.length - shown.length
-  const [open, setOpen] = useState(false)
-  // A dismissed proposal is gone: one quiet line, nothing listed as if it were saved.
-  if (status === 'dismissed') {
-    return (
-      <div className="rounded-[14px] border border-dashed border-line bg-paper px-4 py-3 text-sm text-soft">
-        <div className="flex flex-wrap items-center gap-2">
-          <span>Dismissed. Nothing from this suggestion was saved.</span>
-          <button type="button" className="underline ml-auto" onClick={() => setOpen(!open)}>{open ? 'Hide' : 'Show what Joe suggested'}</button>
-        </div>
-        {open && <ul className="mt-2 list-disc pl-5">{ops.map((op, i) => { const a = preview.applied.find((x) => x.index === i); return <li key={i} className="line-through">{a?.label || ('id' in op ? op.id : `Item ${i + 1}`)}</li> })}</ul>}
-      </div>
-    )
-  }
+  // A dismissed proposal is gone, as if it never happened.
+  if (status === 'dismissed') return null
   const groups = new Map<string, number[]>()
   shown.forEach((i) => {
     const a = preview.applied.find((x) => x.index === i)

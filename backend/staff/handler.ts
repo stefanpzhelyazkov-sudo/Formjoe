@@ -105,9 +105,19 @@ export const handler = wrap(async (req) => {
     if (b === 'turn') {
       const message = String(input.message ?? '').slice(0, 8000)
       const attachments = ((input.attachments ?? []) as SetupAttachment[]).slice(0, 6)
-      const { data: hist } = await db().from('setup_messages').select('role, content').eq('tenant_id', tenantId).order('id', { ascending: false }).limit(8)
+      // Dismissed exchanges are forgotten: Joe doesn't build on a suggestion that was thrown away.
+      const { data: rows } = await db().from('setup_messages').select('role, content, patch_status').eq('tenant_id', tenantId).order('id', { ascending: false }).limit(16)
+      const hist: { role: 'user' | 'assistant'; content: string }[] = []
+      let skipUser = false
+      for (const r of (rows ?? []) as { role: string; content: string; patch_status: string | null }[]) {
+        if (r.role === 'assistant' && r.patch_status === 'dismissed') { skipUser = true; continue }
+        if (r.role === 'user' && skipUser) { skipUser = false; continue }
+        skipUser = false
+        hist.push({ role: r.role as 'user' | 'assistant', content: r.content })
+        if (hist.length === 8) break
+      }
       await db().from('setup_messages').insert({ tenant_id: tenantId, user_id: userId, role: 'user', content: message, attachments: attachments.map((x) => ({ kind: x.kind, name: x.name ?? (x.kind === 'url' ? x.value : x.kind) })) })
-      const turn = await setupTurn(catalog, message, attachments, (hist ?? []).reverse())
+      const turn = await setupTurn(catalog, message, attachments, hist.reverse())
       const { data: saved } = await db()
         .from('setup_messages')
         .insert({ tenant_id: tenantId, user_id: userId, role: 'assistant', content: [turn.reply, ...turn.questions.map((q) => `• ${q}`)].filter(Boolean).join('\n'), patch: turn.patch, patch_status: turn.patch ? 'proposed' : null })
