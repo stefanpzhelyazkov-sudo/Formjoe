@@ -19,7 +19,7 @@ import { renderOffer } from '../_shared/domain/documents.ts'
 import type { Catalog, Locale } from '../_shared/domain/types.ts'
 import { body, HttpError, json, segments, wrap } from '../_shared/http.ts'
 import { addMessages, db, latestOffer, loadCatalog, loadInquiryByToken, loadMessages, saveFlow } from '../_shared/store.ts'
-import { docContext, respondToOffer, submitInquiry } from '../_shared/workflows.ts'
+import { docContext, requestChange, respondToOffer, submitInquiry } from '../_shared/workflows.ts'
 import { canRespond, linkUsable, offerState } from '../_shared/domain/crm.ts'
 import { activity } from '../_shared/crm-store.ts'
 
@@ -56,6 +56,19 @@ async function markOpened(inq: Row) {
   const now = new Date().toISOString()
   await db().from('inquiries').update({ opened_at: inq.opened_at ?? now, last_opened_at: now, open_count: (inq.open_count ?? 0) + 1 }).eq('id', inq.id)
   if (!inq.opened_at && inq.source === 'link') await activity({ tenantId: inq.tenant_id, inquiryId: inq.id, contactId: inq.contact_id, kind: 'link_opened', body: 'Client opened the link' })
+}
+
+/** First name of the team member handling this request, for the client ("It's with Maria now"). */
+async function handlerName(inq: Row): Promise<string | undefined> {
+  if (inq.assigned_to) {
+    try {
+      const { data } = await db().auth.admin.getUserById(inq.assigned_to)
+      const m = (data?.user?.user_metadata ?? {}) as Record<string, string>
+      const name = m.first_name || (m.full_name || m.name || '').split(' ')[0]
+      if (name) return name
+    } catch { /* fall back below */ }
+  }
+  return (inq.link_options as { invitedBy?: string } | null)?.invitedBy || undefined
 }
 
 async function ensureFlow(c: Catalog, inq: Row): Promise<{ inq: Row; flow: FlowState }> {
@@ -114,7 +127,8 @@ export const handler = wrap(async (req) => {
       assertUsable(inq0)
       await markOpened(inq0)
       const { inq, flow } = await ensureFlow(c, inq0)
-      return json({ catalog: publicCatalog(c), messages: await loadMessages(inq.id), ...view(c, inq, flow) })
+      const { data: t } = await db().from('tenants').select('offer_validity_days, date_hold_days').eq('id', c.tenant.id).single()
+      return json({ catalog: publicCatalog(c), messages: await loadMessages(inq.id), ...view(c, inq, flow), handler: await handlerName(inq), offerValidityDays: t?.offer_validity_days ?? 14, holdDays: t?.date_hold_days ?? 7 })
     }
 
     if (req.method === 'POST' && action === 'turn') {
@@ -161,14 +175,20 @@ export const handler = wrap(async (req) => {
         offerStatus: offerState(offer as never, now),
         expiresAt: offer.expires_at,
         canRespond: canRespond(offer as never, now) && ['submitted', 'payment_pending'].includes(inq.status),
-        canEdit: inq.status === 'submitted' && !inq.accepted_at,
+        // After sending, the offer is locked: the client requests a change instead of editing it.
+        canEdit: false,
+        canRequestChange: ['submitted', 'payment_pending'].includes(inq.status) && !inq.accepted_at,
         response: offer.client_response ?? null,
         locale: inq.locale,
         totals: offer.totals,
         tenant: { name: c.tenant.name, slug: c.tenant.slug },
       })
     }
-    if (req.method === 'POST' && (action === 'accept' || action === 'changes' || action === 'edit')) {
+    if (req.method === 'POST' && action === 'change') {
+      const b = await body<{ note?: string; selection?: Record<string, unknown> }>(req)
+      return json(await requestChange(c, inq, offer, { note: b.note?.slice(0, 3000), selection: b.selection }))
+    }
+    if (req.method === 'POST' && (action === 'accept' || action === 'changes')) {
       const b = await body<{ name?: string; note?: string }>(req)
       const r = await respondToOffer(c, inq, offer, action, { name: b.name?.slice(0, 120), note: b.note?.slice(0, 3000) })
       return json(r)

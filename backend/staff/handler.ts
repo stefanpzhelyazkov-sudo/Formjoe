@@ -23,11 +23,12 @@ import { extractFor, readUpload, setupTurn, venueFromWebsite, type SetupAttachme
 import { rulesTurn, termsFromFiles } from '../_shared/rules-brain.ts'
 import { ruleToRow, feeToRow } from '../_shared/domain/db.ts'
 import { activity, upsertContact } from '../_shared/crm-store.ts'
-import { appUrl, db, loadCatalog, requireRole, requireUser } from '../_shared/store.ts'
+import { appUrl, db, latestOffer, loadCatalog, requireRole, requireUser } from '../_shared/store.ts'
 
 // deno-lint-ignore no-explicit-any
 type Row = Record<string, any>
-import { reissueConfirmed, setEventFee, sendClientLink, setStatus } from '../_shared/workflows.ts'
+import { approveChange, closeChange, docContext, proposedInquiry, reissueConfirmed, setEventFee, sendClientLink, setStatus } from '../_shared/workflows.ts'
+import { renderOffer } from '../_shared/domain/documents.ts'
 
 // Everyone on the team can do everything day to day; only the account owner manages the team itself.
 const MANAGERS = ['owner', 'manager', 'sales']
@@ -333,6 +334,19 @@ export const handler = wrap(async (req) => {
     if (c === 'status') return json({ inquiry: await setStatus(inq.id, input.action, { lostReason: input.lostReason, by: userId }) })
     if (c === 'send-link') return json({ url: await sendClientLink(inq, await loadCatalog({ id: inq.tenant_id })) })
     if (c === 'reissue') return json({ offer: await reissueConfirmed(await loadCatalog({ id: inq.tenant_id }), inq) })
+    // A client's change request: approve it as the next version, or mark it answered.
+    if (c === 'change') {
+      if (input.decision === 'approve') return json({ offer: await approveChange(await loadCatalog({ id: inq.tenant_id }), inq, userId) })
+      return json(await closeChange(inq, userId))
+    }
+    // The offer as the client proposed it, printable.
+    if (c === 'proposal') {
+      const offer = await latestOffer(inq.id)
+      const p = offer?.client_response?.proposal
+      if (!offer || !p) throw new HttpError(404, 'No proposed change.', 'not_found')
+      const cat = await loadCatalog({ id: inq.tenant_id })
+      return json({ html: renderOffer(docContext(cat, proposedInquiry(inq, p.selection), { version: offer.version + 1, lines: p.lines, totals: p.totals }, cat.tenant.defaultLocale)) })
+    }
     if (c === 'fees') return json(await setEventFee(await loadCatalog({ id: inq.tenant_id }), inq, String(input.feeId), !!input.on, userId))
   }
 

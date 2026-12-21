@@ -4,8 +4,8 @@
  * Suggestions are offered, never added on their own; the client adds them with one tap.
  */
 import { L } from './i18n.ts'
-import { extrasFor, fnbCategoriesFor, reduce, selectionOf, type FlowState } from './flow.ts'
-import { priceSelection } from './pricing.ts'
+import { availableSteps, extrasFor, fnbCategoriesFor, reduce, selectionOf, type FlowState, type Step } from './flow.ts'
+import { durationHours, priceSelection } from './pricing.ts'
 import type { Catalog, Cents, Id, Localized } from './types.ts'
 
 export interface Suggestion {
@@ -104,4 +104,52 @@ export function packageSaving(catalog: Catalog, state: FlowState, packageId: Id)
   const withPkg = priceSelection(catalog, selectionOf(r.state)).totals.gross
   const parts = priceSelection(catalog, { ...selectionOf(r.state), packageId: undefined }).totals.gross
   return Math.max(0, parts - withPkg)
+}
+
+/** One gentle line from Joe per section, with a one-tap action. Never more than one at a time. */
+export interface Nudge {
+  key: string
+  text: Localized
+  /** Add this suggestion in one tap. */
+  add?: Suggestion
+  /** Or open another section. */
+  goto?: Step
+  label: Localized
+}
+
+const itemName = (catalog: Catalog, s: Suggestion): Localized =>
+  (s.kind === 'menu' ? catalog.presetMenus.find((m) => m.id === s.id)?.name : s.kind === 'item' ? catalog.fnbItems.find((i) => i.id === s.id)?.name : catalog.extras.find((x) => x.id === s.id)?.name) ?? {}
+
+export function nudgeFor(catalog: Catalog, state: FlowState, step: Step): Nudge | undefined {
+  const sel = state.selection
+  const avail = availableSteps(catalog, state)
+  const n = (l: Localized, locale: 'en' | 'bg') => l[locale] ?? l.en ?? Object.values(l)[0] ?? ''
+  const hours = sel.startTime && sel.endTime ? durationHours(sel.startTime, sel.endTime) : 0
+  // Picking the hall: suggest the obvious food for this group and length of day.
+  if ((step === 'space' || step === 'setup') && sel.spaceId && avail.includes('fnb')) {
+    const s = fnbSuggestions(catalog, state)[0]
+    if (!s) return undefined
+    const what = itemName(catalog, s)
+    return {
+      key: `${step}:${s.id}`,
+      text: L(`${sel.guests} of you for ${hours} hours? Most groups add ${n(what, 'en')}.`, `${sel.guests} души за ${hours} часа? Повечето групи добавят ${n(what, 'bg')}.`),
+      add: s,
+      label: L('Add', 'Добави'),
+    }
+  }
+  // Food chosen: the service most events like this add.
+  if (step === 'fnb' && avail.includes('extras')) {
+    const s = extraSuggestions(catalog, state)[0]
+    if (!s) return undefined
+    const what = itemName(catalog, s)
+    return { key: `fnb:${s.id}`, text: L(`${s.reason.en ?? ''}: ${n(what, 'en')}.`, `${s.reason.bg ?? s.reason.en ?? ''}: ${n(what, 'bg')}.`), add: s, label: L('Add', 'Добави') }
+  }
+  // Services: guests staying over after a long or late event.
+  if (step === 'extras' && avail.includes('rooms') && !(sel.rooms ?? []).length) {
+    const end = Number((sel.endTime || '00:00').slice(0, 2))
+    const late = end >= 21 || end < 5 || hours >= 8 || /wedding|сватб|conference|конферен/i.test(JSON.stringify(state.brief ?? ''))
+    if (!late) return undefined
+    return { key: 'extras:rooms', text: L('Anyone staying the night? We have rooms at group rates.', 'Някой ще нощува? Имаме стаи на групови цени.'), goto: 'rooms', label: L('See rooms', 'Виж стаите') }
+  }
+  return undefined
 }

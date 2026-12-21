@@ -20,6 +20,7 @@ import { HttpError } from './http.ts'
 import { addMessages, appUrl, db, insertOffer, latestOffer, loadCatalog, saveFlow, tenantRow } from './store.ts'
 import { activity, upsertContact } from './crm-store.ts'
 import { canRespond } from './domain/crm.ts'
+import { diffLine, offerDiff, type DiffRow } from './domain/offer-diff.ts'
 
 // deno-lint-ignore no-explicit-any
 type Row = Record<string, any>
@@ -299,3 +300,91 @@ export async function respondToOffer(catalog: Catalog, inq: Row, offer: Row, act
   return { ok: true, offerStatus: action === 'accept' ? 'accepted' : 'changes_requested' }
 }
 
+
+/** What a client may change in a request: the event and their choices, never the venue's fees. */
+const CHANGEABLE = ['date', 'startTime', 'endTime', 'guests', 'spaceId', 'setupStyleId', 'menus', 'items', 'extras', 'packageId', 'rooms', 'eventTypeId'] as const
+
+/**
+ * After sending, the client can't edit the offer: they request a change. Either in words, or by
+ * adjusting a copy of their selection; the team gets the difference and the proposed offer, and
+ * approves it as a new version or answers them.
+ */
+export async function requestChange(catalog: Catalog, inq: Row, offer: Row, p: { note?: string; selection?: Record<string, unknown> }) {
+  if (!['submitted', 'payment_pending'].includes(inq.status) || inq.accepted_at) throw new HttpError(409, 'This offer can no longer be changed online. Please contact the venue.', 'locked')
+  const flow = inq.flow as FlowState
+  const note = p.note?.trim() || undefined
+  let proposal: { selection: FlowState['selection']; lines: OfferLine[]; totals: Totals } | undefined
+  let diff: DiffRow[] = []
+  if (p.selection && typeof p.selection === 'object') {
+    const picked = Object.fromEntries(CHANGEABLE.filter((k) => k in p.selection!).map((k) => [k, p.selection![k]]))
+    const selection = { ...flow.selection, ...picked, fees: flow.selection.fees } as FlowState['selection']
+    const priced = priceSelection(catalog, selectionOf({ ...flow, selection }))
+    diff = offerDiff(offer.lines as OfferLine[], priced.lines)
+    if (diff.length) proposal = { selection, lines: priced.lines, totals: priced.totals }
+  }
+  if (!proposal && !note) throw new HttpError(400, 'Change something, or tell us what to change.', 'nothing_changed')
+  const now = new Date().toISOString()
+  const response = { note, at: now, ...(proposal ? { proposal, diff } : {}) }
+  await db().from('offers').update({ status: 'changes_requested', responded_at: now, client_response: response }).eq('id', offer.id)
+  const cur = catalog.tenant.currency
+  const fmt = (c: number) => `${(c / 100).toFixed(2)} ${cur}`
+  const en = (l: Record<string, string | undefined>) => l.en ?? Object.values(l)[0] ?? ''
+  const summary = diff.map((r) => diffLine(r, fmt, en))
+  await activity({
+    tenantId: inq.tenant_id,
+    inquiryId: inq.id,
+    contactId: inq.contact_id,
+    kind: 'changes_requested',
+    body: [`Change requested on v${offer.version}`, proposal ? `new total ${fmt(proposal.totals.gross)} (was ${fmt(offer.totals.gross)})` : '', note ? `"${note.slice(0, 300)}"` : '', ...summary.slice(0, 8)].filter(Boolean).join(' · '),
+  })
+  if (!inq.is_preview) {
+    const t = await tenantRow(inq.tenant_id)
+    const who = [inq.company, `${inq.first_name ?? ''} ${inq.last_name ?? ''}`.trim()].filter(Boolean).join(' · ')
+    const header = `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5;padding:16px;border:2px solid #111;border-radius:12px;margin:0 0 20px">
+      <b>${esc(who)} asked for a change to offer v${offer.version}.</b>
+      ${note ? `<p style="margin:8px 0">“${esc(note)}”</p>` : ''}
+      ${summary.length ? `<ul style="margin:8px 0;padding-left:18px">${summary.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
+      ${proposal ? `<p style="margin:8px 0">Total: ${fmt(offer.totals.gross)} → <b>${fmt(proposal.totals.gross)}</b></p>` : ''}
+      <p style="margin:8px 0">Approve it as a new version, or answer the client: <a href="${appUrl(`/app/inquiries/${inq.id}`)}">open the request</a>.</p></div>`
+    const proposed = proposal ? renderOffer(docContext(catalog, proposedInquiry(inq, proposal.selection), { version: offer.version + 1, lines: proposal.lines, totals: proposal.totals }, catalog.tenant.defaultLocale)) : ''
+    await sendMail({
+      to: t.notify_emails ?? [],
+      subject: `Change requested: ${who} · v${offer.version}${proposal ? ` → ${fmt(proposal.totals.gross)}` : ''}`,
+      html: header + proposed,
+      replyTo: inq.email,
+      idempotencyKey: `offer:${offer.id}:change:${now}`,
+    })
+  }
+  return { ok: true, offerStatus: 'changes_requested' }
+}
+
+/** The inquiry as it would be with the client's proposed selection (for the proposed offer document). */
+export function proposedInquiry(inq: Row, selection: FlowState['selection']): Row {
+  return { ...inq, event_date: selection.date, start_time: selection.startTime, end_time: selection.endTime, guests: selection.guests, flow: { ...(inq.flow ?? {}), selection } }
+}
+
+/** The team approves the client's requested change: it becomes the next offer version and is sent. */
+export async function approveChange(catalog: Catalog, inq: Row, by?: string) {
+  const offer = await latestOffer(inq.id)
+  const proposal = offer?.client_response?.proposal as { selection: FlowState['selection'] } | undefined
+  if (!offer || offer.status !== 'changes_requested' || !proposal) throw new HttpError(409, 'There is no change to approve.', 'no_change')
+  const flow = inq.flow as FlowState
+  const next: FlowState = { ...flow, selection: { ...proposal.selection, fees: flow.selection.fees } }
+  const saved = await saveFlow(inq, next)
+  const row = await insertOffer(saved, priceSelection(catalog, selectionOf(next)), catalog, by ?? 'staff')
+  await db().from('offers').update({ client_response: { ...offer.client_response, handled: { at: new Date().toISOString(), by, outcome: 'approved', version: row.version } } }).eq('id', offer.id)
+  await activity({ tenantId: inq.tenant_id, inquiryId: inq.id, contactId: inq.contact_id, kind: 'note', body: `Change approved · offer v${row.version} sent to the client`, createdBy: by })
+  if (!saved.is_preview) await emailOffer(catalog, saved, row)
+  return row
+}
+
+/** The team answered the client another way (phone, email): the request is marked as handled. */
+export async function closeChange(inq: Row, by?: string) {
+  const offer = await latestOffer(inq.id)
+  if (!offer?.client_response) return { ok: true }
+  await db().from('offers').update({ client_response: { ...offer.client_response, handled: { at: new Date().toISOString(), by, outcome: 'answered' } } }).eq('id', offer.id)
+  await activity({ tenantId: inq.tenant_id, inquiryId: inq.id, contactId: inq.contact_id, kind: 'note', body: 'Change request answered directly', createdBy: by })
+  return { ok: true }
+}
+
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')

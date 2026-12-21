@@ -779,7 +779,7 @@ export function RoomsPicker({ catalog, flow, act, busy }: StepProps) {
 
 // ─────────────────────────────── Review ───────────────────────────────
 
-export function ReviewCard({ issues, onSubmit, busy, preview, catalog }: { issues: { code?: string; ref?: string; message: string }[]; onSubmit: (note: string, invoicing?: Record<string, string>) => void; busy?: boolean; preview?: boolean; catalog?: Catalog }) {
+export function ReviewCard({ issues, onSubmit, busy, preview, catalog, submitLabel, beforeButton }: { issues: { code?: string; ref?: string; message: string }[]; onSubmit: (note: string, invoicing?: Record<string, string>) => void; busy?: boolean; preview?: boolean; catalog?: Catalog; submitLabel?: string; beforeButton?: React.ReactNode }) {
   const { t, l } = useT()
   // Venue-rule messages in the client's language.
   issues = issues.map((i) => {
@@ -814,8 +814,9 @@ export function ReviewCard({ issues, onSubmit, busy, preview, catalog }: { issue
         </div>
       )}
       {preview && <p className="text-xs text-soft">{t('preview')}</p>}
+      {beforeButton}
       <div className="flex justify-end">
-        <button className="btn btn-primary" disabled={busy || blocked} onClick={() => onSubmit(note, showInv ? inv : undefined)}>{t('submit')} →</button>
+        <button className="btn btn-primary" disabled={busy || blocked} onClick={() => onSubmit(note, showInv ? inv : undefined)}>{submitLabel ?? t('submit')} →</button>
       </div>
     </div>
   )

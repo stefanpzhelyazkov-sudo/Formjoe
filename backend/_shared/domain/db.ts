@@ -58,6 +58,8 @@ export function tenantFromRow(r: Row): Tenant {
     slug: r.slug,
     name: r.name,
     currency: r.currency,
+    ...(r.date_hold_days != null ? { dateHoldDays: Number(r.date_hold_days) } : {}),
+    ...(r.response_hours != null ? { responseHours: Number(r.response_hours) } : {}),
     locales: r.locales as Locale[],
     defaultLocale: r.default_locale as Locale,
     timezone: r.timezone,

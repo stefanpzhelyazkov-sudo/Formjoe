@@ -12,6 +12,7 @@ interface OfferDoc {
   expiresAt?: string
   canRespond: boolean
   canEdit: boolean
+  canRequestChange?: boolean
   response: { name?: string; note?: string; at?: string } | null
   locale?: Locale
   tenant: { name: string; slug: string }
@@ -58,7 +59,7 @@ function OfferView({ doc, slug, token, lang, onLang, reload }: { doc: OfferDoc; 
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
 
-  const respond = async (action: 'accept' | 'changes' | 'edit') => {
+  const respond = async (action: 'accept' | 'change' | 'edit') => {
     setBusy(true)
     setErr(null)
     try {
@@ -107,8 +108,7 @@ function OfferView({ doc, slug, token, lang, onLang, reload }: { doc: OfferDoc; 
                 {until && <div className="text-sm text-soft">{t('validUntil')} {until}</div>}
               </div>
               <div className="flex flex-wrap gap-2">
-                {doc.canEdit && <button className="btn btn-ghost" disabled={busy} onClick={() => respond('edit')}>{t('editMyself')}</button>}
-                <button className="btn btn-ghost" onClick={() => setMode(mode === 'changes' ? 'none' : 'changes')}>{t('requestChanges')}</button>
+                {doc.canRequestChange !== false && <button className="btn btn-ghost" onClick={() => setMode(mode === 'changes' ? 'none' : 'changes')}>{lang === 'bg' ? 'Поискайте промяна' : 'Request a change'}</button>}
                 <button className="btn btn-primary" onClick={() => setMode(mode === 'accept' ? 'none' : 'accept')}>{t('acceptOffer')}</button>
               </div>
             </div>
@@ -120,9 +120,18 @@ function OfferView({ doc, slug, token, lang, onLang, reload }: { doc: OfferDoc; 
               </div>
             )}
             {mode === 'changes' && (
-              <div className="mt-4 space-y-3 border-t border-line pt-4">
-                <textarea className="field min-h-24" placeholder={t('changesPh')} value={note} onChange={(e) => setNote(e.target.value)} />
-                <div className="flex justify-end"><button className="btn btn-ghost" disabled={busy || note.trim().length < 3} onClick={() => respond('changes')}>{t('sendChanges')}</button></div>
+              <div className="mt-4 space-y-4 border-t border-line pt-4">
+                <p className="text-sm text-soft">{lang === 'bg' ? 'Изпратената оферта не се променя директно. Екипът получава вашата заявка и я потвърждава с нова версия.' : "Your sent offer doesn't change directly. The team gets your request and confirms it with a new version."}</p>
+                <div className="rounded-[14px] border border-line bg-white p-4">
+                  <div className="font-semibold">{lang === 'bg' ? 'Променете избора си' : 'Adjust your choices'}</div>
+                  <p className="text-sm text-soft mb-3">{lang === 'bg' ? 'Отворете офертата в конструктора, променете каквото искате и изпратете промените.' : 'Open your offer in the builder, change what you like, and send the changes.'}</p>
+                  <button className="btn btn-primary" onClick={() => nav(`/${slug}/i/${token}?change=1`)}>{lang === 'bg' ? 'Отворете конструктора' : 'Open the builder'}</button>
+                </div>
+                <div className="rounded-[14px] border border-line bg-white p-4 space-y-3">
+                  <div className="font-semibold">{lang === 'bg' ? 'Или ни напишете' : 'Or tell us in words'}</div>
+                  <textarea className="field min-h-24" placeholder={t('changesPh')} value={note} onChange={(e) => setNote(e.target.value)} />
+                  <div className="flex justify-end"><button className="btn btn-ghost" disabled={busy || note.trim().length < 3} onClick={() => respond('change')}>{t('sendChanges')}</button></div>
+                </div>
               </div>
             )}
             {err && <p className="text-bad text-sm mt-3">{err}</p>}

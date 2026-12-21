@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { HandledBy, useTeam } from './people'
 import { depositFor, depositLine } from '@domain/rules.ts'
+import { diffLine, type DiffRow } from '@domain/offer-diff.ts'
 import type { DepositTerms } from '@domain/types.ts'
 import { Link, useParams } from 'react-router-dom'
 import type { FlowState } from '@domain/flow.ts'
@@ -100,6 +101,7 @@ export function InquiryDetail() {
       })()}
 
       <Handler inq={inq} onChange={load} />
+      <ChangeRequestPanel inq={inq} offer={offers[0]} onChange={load} />
       <StatusBar status={inq.status} accepted={!!inq.accepted_at} />
 
       <div className="flex flex-wrap gap-2">
@@ -306,5 +308,58 @@ function Handler({ inq, onChange }: { inq: Row; onChange: () => void }) {
         </select>
       )}
     </div>
+  )
+}
+
+/** A client asked for a change to the offer they were sent: show what changes and let the team decide. */
+function ChangeRequestPanel({ inq, offer, onChange }: { inq: Row; offer?: Row; onChange: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const cr = offer?.client_response
+  if (!offer || offer.status !== 'changes_requested' || !cr || cr.handled) return null
+  const rows = (cr.diff ?? []) as DiffRow[]
+  const fmt = (c: number) => money(c)
+  const en = (l: Record<string, string | undefined>) => l.en ?? Object.values(l)[0] ?? ''
+  const run = async (decision: 'approve' | 'close') => {
+    setBusy(true)
+    setErr(null)
+    try {
+      await fn('staff', `inquiries/${inq.id}/change`, { body: { decision } })
+      onChange()
+    } catch (e) {
+      setErr((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const open = async () => {
+    const w = window.open('', '_blank')
+    const r = await fn<{ html: string }>('staff', `inquiries/${inq.id}/proposal`, { body: {} })
+    if (w) {
+      w.document.write(r.html)
+      w.document.close()
+    }
+  }
+  return (
+    <section className="rounded-[16px] border-2 border-ink bg-accent-soft p-5 space-y-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-display text-xl">The client asked for a change to v{offer.version}</h2>
+        <span className="text-sm text-soft">{new Date(cr.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+      </div>
+      {cr.note && <p className="italic">“{cr.note}”</p>}
+      {rows.length > 0 && (
+        <ul className="space-y-1 text-[15px]">
+          {rows.map((r, i) => <li key={i} className={r.kind === 'removed' ? 'text-bad' : r.kind === 'added' ? 'text-ok' : ''}>{diffLine(r, fmt, en)}</li>)}
+        </ul>
+      )}
+      {cr.proposal && <p className="text-sm">Total: {fmt(offer.totals.gross)} → <b>{fmt(cr.proposal.totals.gross)}</b></p>}
+      {err && <p className="text-bad text-sm">{err}</p>}
+      <div className="flex flex-wrap gap-2 pt-1">
+        {cr.proposal && <button className="btn btn-primary" disabled={busy} onClick={() => confirm(`Send the client v${offer.version + 1} with these changes?`) && run('approve')}>Approve and send v{offer.version + 1}</button>}
+        {cr.proposal && <button className="btn btn-ghost" onClick={open}>Open the proposed offer (PDF)</button>}
+        {inq.email && <a className="btn btn-ghost" href={`mailto:${inq.email}?subject=${encodeURIComponent('Your change request')}`}>Reply to the client</a>}
+        <button className="text-sm text-soft underline" disabled={busy} onClick={() => run('close')}>Mark as answered</button>
+      </div>
+    </section>
   )
 }

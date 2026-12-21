@@ -33,6 +33,10 @@ export interface Tenant {
   id: Id
   slug: string // public link: formjoe.com/{slug}
   name: string
+  /** Days the date is held for the client after they send a request (shown to them). */
+  dateHoldDays?: number
+  /** How quickly the team answers, in hours (shown to the client after sending). */
+  responseHours?: number
   currency: string // ISO 4217, e.g. EUR
   locales: Locale[]
   defaultLocale: Locale
