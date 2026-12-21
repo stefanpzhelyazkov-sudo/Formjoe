@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { setupProgress, type CatalogPatch } from '@domain/catalog-patch.ts'
+import { applyPatch, setupProgress, type CatalogPatch } from '@domain/catalog-patch.ts'
 import { tx } from '@domain/i18n.ts'
 import type { Catalog, EventType, Localized, Policy, Rule } from '@domain/types.ts'
 import { policyToRow } from '@domain/db.ts'
@@ -290,6 +290,37 @@ function ImportBox({ catalog, reload, what, instruction, website, filesHint, ste
     setPhase('')
   }
 
+  const [restored, setRestored] = useState(false)
+  /** A saved assistant turn becomes this step's proposal: questions split off, own items ticked. */
+  const show = useCallback((row: Msg & { content: string }, fromEarlier: boolean) => {
+    const lines = (row.content ?? '').split('\n')
+    const qs = lines.filter((l) => l.startsWith('• ')).map((l) => l.slice(2))
+    const reply = lines.filter((l) => !l.startsWith('• ')).join('\n').trim()
+    const preview = row.patch ? applyPatch(catalog, row.patch) : null
+    setProposal({ ...row, content: reply })
+    setQuestions(qs)
+    setRestored(fromEarlier)
+    // Answers re-run the same read; a restored proposal answers against the website.
+    if (fromEarlier) setSource((x) => x ?? 'site')
+    if (row.patch && preview) setKeep(new Set(row.patch.ops.map((_, i) => i).filter((i) => !preview.errors.some((e) => e.index === i) && entities.includes(preview.applied.find((a) => a.index === i)?.entity ?? ''))))
+  }, [catalog, entities])
+  /** Proposals waiting in the setup thread that touch this step (newest first). */
+  const pendingForStep = useCallback(async (afterId = 0) => {
+    if (!tenant) return null
+    const { data } = await supabase.from('setup_messages').select('*').eq('tenant_id', tenant.id).eq('role', 'assistant').gt('id', afterId).order('id', { ascending: false }).limit(10)
+    const rows = (data as unknown as (Msg & { id: number; content: string })[]) ?? []
+    if (afterId) return rows[0] ?? null
+    return rows.find((r) => r.patch_status === 'proposed' && r.patch && applyPatch(catalog, r.patch).applied.some((a) => entities.includes(a.entity))) ?? null
+  }, [tenant, catalog, entities])
+  // A proposal is saved on the server even if this page lost the answer (reload, phone asleep,
+  // connection cut while Joe was reading). Show it here, the same one the Setup chat shows.
+  const checked = useRef(false)
+  useEffect(() => {
+    if (!tenant || checked.current) return
+    checked.current = true
+    void pendingForStep().then((row) => { if (row && run.current === 0) show(row, true) })
+  }, [tenant, pendingForStep, show])
+
   // One blue action at a time: while a proposal waits, Apply is the main button.
   const waiting = proposal?.patch_status === 'proposed'
   /** Pick this step's part out of each file (cached per file), so the proposal works from short text. */
@@ -316,7 +347,9 @@ function ImportBox({ catalog, reload, what, instruction, website, filesHint, ste
     if (!tenant) return
     if (from === 'site' ? !url.trim() : !up.ready.length) return
     const id = ++run.current
+    let lastId = -1
     setErr(null)
+    setRestored(false)
     // Answering replaces the open proposal with an updated one.
     if (proposal?.id && proposal.patch_status === 'proposed') await fn('staff', 'setup/dismiss', { body: { tenantId: tenant.id, messageId: proposal.id } }).catch(() => undefined)
     setProposal(null)
@@ -337,6 +370,8 @@ function ImportBox({ catalog, reload, what, instruction, website, filesHint, ste
       }
       setPhase(from === 'site' ? `Reading your website and looking for ${topic}` : `Building the proposal from what Joe found`)
       const message = answers ? `${instruction}\n\nMy answers to your questions: ${answers}` : instruction
+      const { data: last } = await supabase.from('setup_messages').select('id').eq('tenant_id', tenant.id).order('id', { ascending: false }).limit(1)
+      lastId = (last?.[0] as { id?: number } | undefined)?.id ?? 0
       const r = await fn<{ messageId: number; reply: string; questions: string[]; patch: CatalogPatch | null; preview: Msg['preview'] }>('staff', 'setup/turn', { body: { tenantId: tenant.id, message, attachments } })
       if (run.current !== id) return
       if (!r.patch) setErr(r.reply || `I couldn't find ${what} in that.`)
@@ -346,7 +381,21 @@ function ImportBox({ catalog, reload, what, instruction, website, filesHint, ste
       // Items that belong to another step start unticked, so this step only saves its own part.
       if (r.patch) setKeep(new Set(r.patch.ops.map((_, i) => i).filter((i) => !r.preview?.errors.some((e) => e.index === i) && entities.includes(r.preview?.applied.find((a) => a.index === i)?.entity ?? ''))))
     } catch (e) {
-      if (run.current === id) setErr((e as Error).message)
+      if (run.current !== id) return
+      // The connection can drop while Joe keeps working on the server. Wait for his answer there.
+      if (lastId >= 0) {
+        setPhase('Still working. Waiting for Joe\'s answer')
+        for (let t = 0; t < 36 && run.current === id; t++) {
+          await new Promise((ok) => setTimeout(ok, 5000))
+          const row = await pendingForStep(lastId).catch(() => null)
+          if (row && run.current === id) {
+            show(row, false)
+            if (!row.patch) setErr(row.content || `I couldn't find ${what} in that.`)
+            return
+          }
+        }
+      }
+      if (run.current === id) setErr(`${(e as Error).message}. Nothing was saved. Try again, or open Setup to see if Joe answered there.`)
     } finally {
       if (run.current === id) {
         setReading(null)
@@ -425,6 +474,7 @@ function ImportBox({ catalog, reload, what, instruction, website, filesHint, ste
       {err && <p className="text-bad text-sm mt-3">{err}</p>}
       {proposal?.patch && (
         <div className="mt-4 space-y-3">
+          {restored && proposal.patch_status === 'proposed' && <p className="rounded-[10px] border border-accent bg-accent/10 px-4 py-2 text-sm"><b>Joe finished reading.</b> Here is what he found for this step. Check it and apply, or dismiss it.</p>}
           {proposal.content && <p className="text-[15px] whitespace-pre-wrap">{proposal.content}</p>}
           <Review m={proposal} catalog={catalog} keep={keep} setKeep={setKeep} onDecide={decide} onUndo={undo} busy={busy || !!reading} />
           {proposal.patch_status === 'applied' && !proposal.patch.undo?.undone && <p className="text-sm text-soft">Added below. Open any item to change or delete it.</p>}
