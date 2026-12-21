@@ -291,6 +291,7 @@ function ImportBox({ catalog, reload, what, instruction, website, filesHint, ste
   }
 
   const [restored, setRestored] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
   /** A saved assistant turn becomes this step's proposal: questions split off, own items ticked. */
   const show = useCallback((row: Msg & { content: string }, fromEarlier: boolean) => {
     const lines = (row.content ?? '').split('\n')
@@ -349,6 +350,7 @@ function ImportBox({ catalog, reload, what, instruction, website, filesHint, ste
     const id = ++run.current
     let lastId = -1
     setErr(null)
+    setNotice(null)
     setRestored(false)
     // Answering replaces the open proposal with an updated one.
     if (proposal?.id && proposal.patch_status === 'proposed') await fn('staff', 'setup/dismiss', { body: { tenantId: tenant.id, messageId: proposal.id } }).catch(() => undefined)
@@ -409,8 +411,13 @@ function ImportBox({ catalog, reload, what, instruction, website, filesHint, ste
     try {
       const r = await fn<{ undo?: NonNullable<CatalogPatch['undo']> }>('staff', `setup/${apply ? 'apply' : 'dismiss'}`, { body: { tenantId: tenant.id, messageId: proposal.id, keep: apply ? kept : undefined, edits: apply ? edits : undefined } })
       if (r?.undo) rememberImported(r.undo.items.filter((x) => x.kind === 'create').map((x) => x.id))
-      setProposal({ ...proposal, patch_status: apply ? 'applied' : 'dismissed', patch: proposal.patch && r?.undo ? { ...proposal.patch, undo: r.undo } : proposal.patch })
       setQuestions([])
+      if (!apply) {
+        setProposal(null)
+        setNotice('Dismissed. Nothing was saved.')
+        return
+      }
+      setProposal({ ...proposal, patch_status: 'applied', patch: proposal.patch && r?.undo ? { ...proposal.patch, undo: r.undo } : proposal.patch })
       await reload()
     } catch (e) {
       setErr((e as Error).message)
@@ -472,6 +479,7 @@ function ImportBox({ catalog, reload, what, instruction, website, filesHint, ste
         )}
       </div>
       {err && <p className="text-bad text-sm mt-3">{err}</p>}
+      {notice && !proposal && <p className="text-soft text-sm mt-3">{notice}</p>}
       {proposal?.patch && (
         <div className="mt-4 space-y-3">
           {restored && proposal.patch_status === 'proposed' && <p className="rounded-[10px] border border-accent bg-accent/10 px-4 py-2 text-sm"><b>Joe finished reading.</b> Here is what he found for this step. Check it and apply, or dismiss it.</p>}

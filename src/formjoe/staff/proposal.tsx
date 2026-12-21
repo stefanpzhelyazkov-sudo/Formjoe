@@ -121,8 +121,29 @@ export function Review({ m, catalog, keep, setKeep, onDecide, onUndo, busy }: {
     return (list.find((x) => x.id === a.id) as Record<string, any>) ?? null
   }
   const kept = keep ?? new Set(ops.map((_, i) => i))
+  // After applying, only what was really saved is listed; items left unticked are counted, not labelled "added".
+  const saved = (i: number) => {
+    if (status !== 'applied' || !undo) return true
+    const a = preview.applied.find((x) => x.index === i)
+    return !!a && undo.items.some((x) => x.id === a.id && x.entity === a.entity)
+  }
+  const shown = ops.map((_, i) => i).filter((i) => saved(i))
+  const leftOut = ops.length - shown.length
+  const [open, setOpen] = useState(false)
+  // A dismissed proposal is gone: one quiet line, nothing listed as if it were saved.
+  if (status === 'dismissed') {
+    return (
+      <div className="rounded-[14px] border border-dashed border-line bg-paper px-4 py-3 text-sm text-soft">
+        <div className="flex flex-wrap items-center gap-2">
+          <span>Dismissed. Nothing from this suggestion was saved.</span>
+          <button type="button" className="underline ml-auto" onClick={() => setOpen(!open)}>{open ? 'Hide' : 'Show what Joe suggested'}</button>
+        </div>
+        {open && <ul className="mt-2 list-disc pl-5">{ops.map((op, i) => { const a = preview.applied.find((x) => x.index === i); return <li key={i} className="line-through">{a?.label || ('id' in op ? op.id : `Item ${i + 1}`)}</li> })}</ul>}
+      </div>
+    )
+  }
   const groups = new Map<string, number[]>()
-  ops.forEach((_, i) => {
+  shown.forEach((i) => {
     const a = preview.applied.find((x) => x.index === i)
     const dest = a ? DESTINATION[a.entity] : 'Not used'
     groups.set(dest, [...(groups.get(dest) ?? []), i])
@@ -133,7 +154,6 @@ export function Review({ m, catalog, keep, setKeep, onDecide, onUndo, busy }: {
       <div className="bg-paper px-4 py-3 text-sm flex flex-wrap gap-2 justify-between items-center border-b border-line">
         <span className="font-bold">{m.patch!.summary?.en ?? `${ops.length} changes`}</span>
         {status === 'applied' && (undo?.undone ? <span className="chip chip-off">Undone</span> : <span className="flex items-center gap-3"><span className="chip chip-ok">Applied</span>{onUndo && undo && <button className="text-sm text-accent-deep underline" disabled={busy} onClick={() => { if (confirm('Undo this import? Everything it added is removed and anything it changed goes back to how it was. Changes you made to those items since are lost.')) onUndo() }}>Undo this import</button>}</span>)}
-        {status === 'dismissed' && <span className="chip chip-off">Dismissed</span>}
       </div>
       {[...groups.entries()].map(([dest, idx]) => (
         <div key={dest}>
@@ -169,6 +189,7 @@ export function Review({ m, catalog, keep, setKeep, onDecide, onUndo, busy }: {
           </ul>
         </div>
       ))}
+      {status === 'applied' && leftOut > 0 && <div className="px-4 py-2 text-sm text-soft border-t border-line">{leftOut} suggestion{leftOut === 1 ? ' was' : 's were'} left out and not saved.</div>}
       {status === 'proposed' && (
         <div className="px-4 py-3 flex flex-wrap items-center justify-end gap-2 border-t border-line">
           <span className="text-sm text-soft mr-auto">Untick anything wrong, or Edit it first. Nothing is saved until you apply.</span>
