@@ -82,7 +82,7 @@ export function InquiryDetail() {
           <p className="text-soft">{[inq.company, inq.email, inq.phone].filter(Boolean).join(' · ')}</p>
           <p className="mt-2">{inq.event_date} · {inq.start_time}–{inq.end_time} · {inq.guests} guests{space ? ` · ${tx(space.name, 'en')}` : ''}</p>
         </div>
-        <div className="text-right space-y-1">
+        <div className="sm:text-right space-y-1">
           <span className={`chip !text-sm ${STATUS_STYLE[inq.status]}`}>{STAGE_LABEL[stageOf(inq as never, offer as never, new Date().toISOString())]}</span>
           {inq.contact_id && <div><Link to={`/app/clients/${inq.contact_id}`} className="text-sm text-accent-deep hover:underline">Client page →</Link></div>}
         </div>

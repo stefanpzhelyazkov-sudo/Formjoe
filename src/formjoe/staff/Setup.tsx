@@ -28,7 +28,7 @@ const CHECKS: [keyof ReturnType<typeof setupProgress>['checks'], string, string]
   ['rooms', 'Hotel accommodation', 'Group room rates'],
   ['eventTypes', 'Event types', 'Conference, wedding, party…'],
   ['policies', 'Terms', 'Deposit, cancellation, service fee'],
-  ['rules', 'House rules', 'Fees, limits, requirements, tone'],
+  ['rules', 'Rules', 'Fees, limits, requirements, tone'],
 ]
 
 const STARTERS = [
@@ -56,7 +56,9 @@ export function Setup() {
     supabase.from('setup_messages').select('*').eq('tenant_id', tenant.id).order('id').limit(100).then(({ data }) => setMsgs((data as unknown as Msg[]) ?? []))
   }, [tenant])
   useEffect(() => {
-    end.current?.scrollIntoView({ behavior: 'smooth' })
+    // Keep the newest message in view inside the chat box without moving the page.
+    const box = end.current?.parentElement
+    if (box) box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' })
   }, [msgs.length, busy])
 
   const send = async (message = text) => {

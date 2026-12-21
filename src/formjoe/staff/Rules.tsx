@@ -154,12 +154,12 @@ export function Rules() {
             </div>
           </details>
           <UploadChips items={up.items} onRemove={up.remove} />
-          <div className="flex items-center justify-between mt-4 gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between mt-4 gap-3">
             <div className="text-sm text-soft">
               <button className="text-accent-deep" onClick={() => fileRef.current?.click()}>+ Upload a document</button> <span className="text-mute">contract, terms, price list or past offer · {UPLOAD_LIMITS}</span>
               <input ref={fileRef} type="file" multiple accept={UPLOAD_ACCEPT} className="hidden" onChange={(e) => { void up.add(e.target.files); e.target.value = '' }} />
             </div>
-            <button className="btn btn-primary" disabled={busy || up.reading || (!text.trim() && !up.ready.length)} onClick={parse}>{busy ? 'Reading…' : up.reading ? 'Opening files…' : 'Turn into rules'}</button>
+            <button className="btn btn-primary shrink-0 self-end sm:self-auto" disabled={busy || up.reading || (!text.trim() && !up.ready.length)} onClick={parse}>{busy ? 'Reading…' : up.reading ? 'Opening files…' : 'Turn into rules'}</button>
           </div>
           {err && <p className="text-bad text-sm mt-3">{err}</p>}
           {last && (

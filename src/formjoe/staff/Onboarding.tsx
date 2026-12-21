@@ -121,6 +121,7 @@ export function Onboarding() {
   const invite = params.get('invite')
   const { catalog, tenantRow, reload } = useCatalog()
   const [step, setStep] = useState<StepKey>('venue')
+  const [stepsOpen, setStepsOpen] = useState(false)
 
   // Resume where the venue left off.
   useEffect(() => {
@@ -153,10 +154,19 @@ export function Onboarding() {
   const progress = catalog ? setupProgress(catalog) : null
 
   return (
-    <div className="grid lg:grid-cols-[240px_1fr] gap-8">
+    <div className="grid lg:grid-cols-[240px_minmax(0,1fr)] gap-6 lg:gap-8">
       <nav className="space-y-1">
         <div className="eyebrow text-soft">Venue setup</div>
-        <div className="font-display text-[28px] leading-8 mb-3">Set up your venue</div>
+        <div className="font-display text-[24px] lg:text-[28px] leading-8 mb-3">Set up your venue</div>
+        <button type="button" onClick={() => setStepsOpen(!stepsOpen)} className="lg:hidden w-full flex items-center justify-between gap-3 rounded-[12px] border-2 border-ink bg-white px-4 py-3 text-left" aria-expanded={stepsOpen}>
+          <span className="min-w-0">
+            <span className="block text-xs text-soft">Step {idx + 1} of {STEPS.length}</span>
+            <span className="block font-bold truncate">{STEPS[idx]?.title}</span>
+          </span>
+          <span className="text-sm text-accent-deep shrink-0">{stepsOpen ? 'Close' : 'All steps'}</span>
+        </button>
+        <div className="lg:hidden h-1.5 rounded-full bg-line overflow-hidden" aria-hidden><div className="h-full bg-ink" style={{ width: `${((idx + 1) / STEPS.length) * 100}%` }} /></div>
+        <div className={`${stepsOpen ? 'block' : 'hidden'} lg:block space-y-1 pt-1 lg:pt-0`}>
         {STEPS.map((s, i) => {
           const done = i < idx
           const active = s.key === step
@@ -164,7 +174,7 @@ export function Onboarding() {
             <button
               key={s.key}
               disabled={!tenant || i > idx}
-              onClick={() => setStep(s.key)}
+              onClick={() => { setStep(s.key); setStepsOpen(false) }}
               className={`w-full text-left flex gap-3 rounded-[10px] px-3 py-2.5 border-2 ${active ? 'bg-white border-ink' : 'border-transparent'} disabled:opacity-50`}
             >
               <span className={`mt-0.5 h-6 w-6 shrink-0 rounded-full grid place-items-center text-xs font-bold ${done ? 'bg-volt border-2 border-ink' : active ? 'bg-white border-2 border-ink' : 'border-2 border-dashed border-soft text-soft'}`}>{done ? '✓' : i + 1}</span>
@@ -172,6 +182,7 @@ export function Onboarding() {
             </button>
           )
         })}
+        </div>
       </nav>
       <section className="min-w-0">
         {step === 'venue' && (!tenant || tenantRow) && (

@@ -112,7 +112,7 @@ export function Links({ embedded = false }: { embedded?: boolean } = {}) {
         ))}
         <span className="ml-auto" />
         <PersonFilterSelect value={who} onChange={setWho} />
-        <input className="field !w-56 !py-1.5" placeholder="Search client or label" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="field w-full sm:!w-56 !py-1.5" placeholder="Search client or label" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       {msg && <p className="text-sm text-soft mb-3">{msg}</p>}
       <div className="card overflow-hidden">
@@ -122,7 +122,7 @@ export function Links({ embedded = false }: { embedded?: boolean } = {}) {
               <th className="px-4 py-3 font-bold">Client and link</th>
               <th className="px-4 py-3 font-bold hidden md:table-cell">Opened</th>
               <th className="px-4 py-3 font-bold hidden md:table-cell">Expires</th>
-              <th className="px-4 py-3 font-bold">Status</th>
+              <th className="px-4 py-3 font-bold hidden sm:table-cell">Status</th>
               <th className="px-4 py-3 font-bold hidden lg:table-cell">Handled by</th>
               <th className="px-4 py-3" />
             </tr>
@@ -134,6 +134,7 @@ export function Links({ embedded = false }: { embedded?: boolean } = {}) {
               return (
                 <tr key={r.id} className="hover:bg-voice-soft align-top">
                   <td className="px-4 py-3">
+                    <span className={`sm:hidden chip float-right ml-2 ${LINK_STATE[st].cls}`}>{LINK_STATE[st].label}</span>
                     <Link to={`/app/inquiries/${r.id}`} className="font-medium hover:underline">{fullName(r)}</Link>
                     {r.company && <span className="text-soft"> · {r.company}</span>}
                     <div className="text-soft">{r.label || 'Untitled link'}{r.event_date ? ` · ${r.event_date}` : ''}{r.guests ? ` · ${r.guests} guests` : ''}</div>
@@ -141,9 +142,9 @@ export function Links({ embedded = false }: { embedded?: boolean } = {}) {
                   </td>
                   <td className="px-4 py-3 hidden md:table-cell text-soft">{r.opened_at ? <>{r.open_count}× · last {ago(r.last_opened_at)}</> : 'Not yet'}</td>
                   <td className={`px-4 py-3 hidden md:table-cell ${soon ? 'text-warn' : 'text-soft'}`}>{r.expires_at ? fmtDate(r.expires_at) : 'Never'}</td>
-                  <td className="px-4 py-3"><span className={`chip ${LINK_STATE[st].cls}`}>{LINK_STATE[st].label}</span></td>
+                  <td className="px-4 py-3 hidden sm:table-cell"><span className={`chip ${LINK_STATE[st].cls}`}>{LINK_STATE[st].label}</span></td>
                   <td className="px-4 py-3 hidden lg:table-cell"><HandledBy userId={r.assigned_to} /></td>
-                  <td className="px-4 py-3 text-right whitespace-nowrap">
+                  <td className="px-2 sm:px-4 py-3 text-right whitespace-nowrap">
                     <LinkActions r={r} st={st} onCopy={() => copy(r)} onAct={(a, b) => act(r, a, b)} />
                   </td>
                 </tr>

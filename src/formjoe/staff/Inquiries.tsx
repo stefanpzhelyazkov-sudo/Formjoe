@@ -62,7 +62,30 @@ export function Inquiries() {
         <PersonFilterSelect value={who} onChange={setWho} />
         <label className="text-sm text-soft flex items-center gap-2"><input type="checkbox" checked={showPreviews} onChange={(e) => setShowPreviews(e.target.checked)} /> Show test runs</label>
       </div>
-      <div className="card overflow-hidden">
+      {/* Phones: one card per request. */}
+      <div className="sm:hidden space-y-2">
+        {rows.filter((r) => matchesPerson(r.assigned_to, who, me)).map((r) => {
+          const latest = [...(r.offers ?? [])].sort((a, b) => b.version - a.version)[0]
+          return (
+            <Link key={r.id} to={`/app/inquiries/${r.id}`} className="card block p-4 active:bg-voice-soft">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="font-semibold truncate">{[r.first_name, r.last_name].filter(Boolean).join(' ') || r.email || 'New visitor'}</div>
+                  {r.company && <div className="text-sm text-soft truncate">{r.company}</div>}
+                </div>
+                <span className={`chip shrink-0 ${STATUS_STYLE[r.status]}`}>{r.status.replace('_', ' ')}</span>
+              </div>
+              <div className="mt-2 flex items-center justify-between gap-3 text-sm">
+                <span className="text-soft">{[r.event_date, r.guests ? `${r.guests} guests` : ''].filter(Boolean).join(' · ') || 'No date yet'}</span>
+                <span className="tabular-nums font-medium">{latest ? money(latest.totals.gross) : ''}</span>
+              </div>
+              <div className="mt-2"><HandledBy userId={r.assigned_to} /></div>
+            </Link>
+          )
+        })}
+        {!rows.filter((r) => matchesPerson(r.assigned_to, who, me)).length && <div className="card px-4 py-10 text-center text-soft">No inquiries here yet. Share your public link or create a client link.</div>}
+      </div>
+      <div className="card overflow-hidden hidden sm:block">
         <table className="w-full text-[14.5px]">
           <thead className="text-left text-soft bg-voice-soft text-[12.5px] uppercase tracking-[0.1em]">
             <tr><th className="px-4 py-3 font-bold">Client</th><th className="px-4 py-3 font-bold">Event</th><th className="px-4 py-3 font-bold hidden md:table-cell">Source</th><th className="px-4 py-3 font-bold text-right">Offer</th><th className="px-4 py-3 font-bold">Status</th><th className="px-4 py-3 font-bold hidden lg:table-cell">Handled by</th></tr>

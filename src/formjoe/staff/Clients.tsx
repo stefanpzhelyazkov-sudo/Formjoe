@@ -90,7 +90,7 @@ export function Clients() {
         <button onClick={() => setTab('companies')} className={`tab ${tab === 'companies' ? 'tab-on' : ''}`}>Companies {companies.length}</button>
         <button onClick={() => setTab('links')} className={`tab ${tab === 'links' ? 'tab-on' : ''}`}>All links {inqs.filter((r) => r.source === 'link').length}</button>
         {tab === 'people' && <><span className="ml-auto" /><PersonFilterSelect value={who} onChange={setWho} /></>}
-        {tab !== 'links' && <input className={`field !w-64 !py-1.5 !rounded-full ${tab === 'companies' ? 'ml-auto' : ''}`} placeholder="Search name, email, company or tag" value={q} onChange={(e) => setQ(e.target.value)} />}
+        {tab !== 'links' && <input className={`field w-full sm:!w-64 !py-1.5 !rounded-full ${tab === 'companies' ? 'ml-auto' : ''}`} placeholder="Search name, email, company or tag" value={q} onChange={(e) => setQ(e.target.value)} />}
       </div>
       {justAdded && (
         <div className="rounded-[14px] bg-accent-soft px-4 py-3 mb-4 flex flex-wrap items-center gap-3">

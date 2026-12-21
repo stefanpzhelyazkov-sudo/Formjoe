@@ -105,6 +105,7 @@ export function ClientFlow() {
   const [error, setError] = useState<Localized | null>(null)
   const [locale, setLocale] = useState<Locale>('en')
   const bottom = useRef<HTMLDivElement>(null)
+  const active = useRef<HTMLDivElement>(null)
   const seq = useRef(0)
   const latest = useRef<Loaded | null>(null)
   useEffect(() => {
@@ -138,6 +139,7 @@ export function ClientFlow() {
     if (!data) return
     if (!seen.current) {
       seen.current = true
+      if (data.flow.step !== 'brief' && data.messages.length > 2) setTimeout(() => active.current?.scrollIntoView({ block: 'start' }), 60)
       return
     }
     bottom.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
@@ -251,7 +253,7 @@ export function ClientFlow() {
             {error && <div className="rounded-xl bg-bad-soft text-bad px-4 py-3 text-sm fade-in">{tx(error, locale)}</div>}
 
             {!locked && (
-              <div className="pt-1">
+              <div className="pt-1 scroll-mt-20" ref={active}>
                 {step === 'basics' && <BasicsCard catalog={catalog} flow={flow} act={act} busy={busy} />}
                 {step === 'brief' && <BriefCard catalog={catalog} flow={flow} busy={busy} onSend={(text) => send({ message: text })} />}
                 {step === 'space' && <SpaceCarousel catalog={catalog} flow={flow} act={act} busy={busy} why={lastWhy} />}
@@ -498,15 +500,23 @@ function AnythingElse({ catalog, flow, quote, act, preview }: { catalog: Catalog
 function MobileTotal({ catalog, flow, quote, act }: { catalog: Catalog; flow: FlowState; quote: Quote; act?: (a: FlowAction) => void }) {
   const { t, locale } = useT()
   const [open, setOpen] = useState(false)
-  if (!quote.totals.gross) return null
+  if (!quote.totals.gross && !flow.selection.spaceId) return null
   return (
-    <div className="lg:hidden fixed inset-x-0 bottom-0 z-20 no-print">
-      {open && <div className="max-h-[70vh] overflow-auto px-3 pb-2"><Summary catalog={catalog} flow={flow} quote={quote} act={act ? (a) => { setOpen(false); act(a) } : undefined} /></div>}
-      <button onClick={() => setOpen(!open)} className="w-full bg-ink text-paper px-5 py-4 flex justify-between items-center">
+    <>
+      {open && <div className="lg:hidden fixed inset-0 z-20 bg-ink/40 no-print" onClick={() => setOpen(false)} aria-hidden />}
+      <div className="lg:hidden fixed inset-x-0 bottom-0 z-30 no-print">
+      {open && (
+        <div className="max-h-[75vh] overflow-auto rounded-t-[20px] bg-paper px-3 pt-2 pb-3 shadow-2xl">
+          <div className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-line" aria-hidden />
+          <Summary catalog={catalog} flow={flow} quote={quote} act={act ? (a) => { setOpen(false); act(a) } : undefined} />
+        </div>
+      )}
+      <button onClick={() => setOpen(!open)} aria-expanded={open} className="w-full bg-ink text-paper px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] flex justify-between items-center">
         <span className="text-sm">{t('total')} {open ? '⌄' : '⌃'}</span>
         <span className="font-display text-xl tabular-nums">{money(quote.totals.gross, catalog.tenant.currency, locale)}</span>
       </button>
-    </div>
+      </div>
+    </>
   )
 }
 

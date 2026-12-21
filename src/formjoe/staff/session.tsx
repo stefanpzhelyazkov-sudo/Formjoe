@@ -18,9 +18,11 @@ interface Ctx {
   setTenant: (id: string) => void
   refreshTenants: () => Promise<void>
   ready: boolean
+  /** The signed-in person's venues have been fetched at least once for this session. */
+  tenantsLoaded: boolean
 }
 
-const SessionCtx = createContext<Ctx>({ session: null, tenants: [], tenant: null, setTenant: () => {}, refreshTenants: async () => {}, ready: false })
+const SessionCtx = createContext<Ctx>({ session: null, tenants: [], tenant: null, setTenant: () => {}, refreshTenants: async () => {}, ready: false, tenantsLoaded: false })
 export const useSession = () => useContext(SessionCtx)
 
 export function SessionProvider({ children }: { children: React.ReactNode }) {
@@ -30,10 +32,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     try { return localStorage.getItem('formjoe:tenant') } catch { return null }
   })
   const [ready, setReady] = useState(false)
+  const [loadedFor, setLoadedFor] = useState<string | null>(null)
 
   const refreshTenants = useCallback(async () => {
+    const { data: s } = await supabase.auth.getSession()
     const { data } = await supabase.rpc('my_tenants')
     setTenants((data as TenantRef[]) ?? [])
+    setLoadedFor(s.session?.user.id ?? null)
   }, [])
 
   useEffect(() => {
@@ -45,7 +50,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
       setSession(s)
       if (s) refreshTenants()
-      else setTenants([])
+      else {
+        setTenants([])
+        setLoadedFor(null)
+      }
     })
     return () => sub.subscription.unsubscribe()
   }, [refreshTenants])
@@ -55,7 +63,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setCurrent(id)
     try { localStorage.setItem('formjoe:tenant', id) } catch { /* ignore */ }
   }
-  return <SessionCtx.Provider value={{ session, tenants, tenant, setTenant, refreshTenants, ready }}>{children}</SessionCtx.Provider>
+  return <SessionCtx.Provider value={{ session, tenants, tenant, setTenant, refreshTenants, ready, tenantsLoaded: !!session && loadedFor === session.user.id }}>{children}</SessionCtx.Provider>
 }
 
 /** The current tenant's full catalog, read through RLS. */
