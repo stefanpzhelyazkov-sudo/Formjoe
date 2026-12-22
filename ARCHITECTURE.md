@@ -15,6 +15,7 @@ FormJoe is a multi-tenant SaaS. A client describes their event in their own word
 | Layer | Choice |
 |---|---|
 | Web app | Lovable's TanStack Start template (Vite, React, Tailwind v4). The FormJoe UI is a client-only app under `src/formjoe`, mounted by `src/routes/$.tsx` |
+| Homepage | `/` is the public marketing page (`src/routes/index.tsx`, `src/formjoe/site`), rendered on the server. It makes no backend calls; its buttons lead to `/app/signup` and `/app/login`. English only for now |
 | Data | Supabase Postgres (Lovable Cloud), RLS |
 | Server | Web-standard handlers in `backend/`, served as same-origin server routes at `/fn/*` (`src/routes/fn.$.tsx`) on Lovable's hosting |
 | AI | Tool-calling LLM inside the `converse` edge function. It sees only the catalog, the selection so far and typed tools, and never sees prices it could misquote. |
