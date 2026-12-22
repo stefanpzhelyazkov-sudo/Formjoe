@@ -170,7 +170,7 @@ export function Hero({ v }: Props) {
               textWrap: 'balance',
             }}
           >
-            Sell events without the 28 emails
+            Sell events without the endless emails
           </h1>
           <p
             className="s-up"
@@ -182,7 +182,8 @@ export function Hero({ v }: Props) {
               animationDelay: '.1s',
             }}
           >
-            Your clients see the halls, choose the menus, get the price and pay the deposit on one link. Joe answers everything in between.
+            Your clients see the halls, choose the menus, get the price and confirm the event on one link. Joe answers everything in
+            between.
           </p>
           <div
             className="s-up"
@@ -1172,7 +1173,7 @@ export function BothSides({ v }: Props) {
         </div>
         <div className="s-pane" style={{ background: '#111111', color: '#FFFFFF' }}>
           <h3 className="s-h3">For the people selling</h3>
-          <p>Every enquiry arrives complete, priced and with the deposit on its way.</p>
+          <p>Every enquiry arrives complete, priced and ready to confirm.</p>
           <div className="s-stage" style={{ color: '#111111' }}>
             <div className="s-ui" style={{ left: '0', top: '0', width: '390px' }}>
               <p className="s-cap" style={{ marginBottom: '6px' }}>
@@ -2089,7 +2090,7 @@ export function JoeAndTeam({ v }: Props) {
                   <path d="M6 13 L3.5 19 L10.5 15 Z" fill="#2F6BFF" />
                 </svg>
               </span>
-              Sends the offer, the payment link and the kitchen sheet
+              Sends the offer and the kitchen sheet
             </li>
           </ul>
         </div>
@@ -2470,7 +2471,7 @@ export function Pricing({ v }: Props) {
             <b style={{ display: 'block' }}>Clients and pipeline</b>Every enquiry, note, task and offer, by stage and value.
           </p>
           <p style={{ margin: '0' }}>
-            <b style={{ display: 'block' }}>Payment links</b>Deposits paid from the offer, and your rules applied to every one.
+            <b style={{ display: 'block' }}>Deposits, if you take them</b>Set your own rules, and every offer follows them.
           </p>
           <p style={{ margin: '0' }}>
             <b style={{ display: 'block' }}>Fees and price periods</b>Service fees, overtime and seasonal hall prices.

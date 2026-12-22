@@ -2,9 +2,9 @@ import { useEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Home } from "../formjoe/site/Home";
 
-const title = "FormJoe: sell events without the 28 emails";
+const title = "FormJoe: sell events without the endless emails";
 const description =
-  "Your clients see the halls, choose the menus, get the price and pay the deposit on one link. For hotels and event venues. Free for 30 days.";
+  "Your clients see the halls, choose the menus, get the price and confirm the event on one link. For hotels and event venues. Free for 30 days.";
 const url = "https://formjoe.com/";
 
 // The public homepage. The app itself starts at /app; every other path is handled by $.tsx.

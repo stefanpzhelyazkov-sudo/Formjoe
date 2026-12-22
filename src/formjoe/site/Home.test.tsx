@@ -8,7 +8,7 @@ const hrefs = [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1])
 
 describe('homepage', () => {
   it('renders on the server with its headline', () => {
-    expect(html).toContain('Sell events without the 28 emails')
+    expect(html).toContain('Sell events without the endless emails')
   })
 
   it('sends visitors to the real sign-up, sign-in and legal pages', () => {
