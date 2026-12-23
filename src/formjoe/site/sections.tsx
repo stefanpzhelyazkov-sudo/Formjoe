@@ -2343,8 +2343,7 @@ export function Faq({ v }: Props) {
             </span>
           </summary>
           <p style={{ margin: '0', padding: '0 48px 24px 0', textWrap: 'pretty' }}>
-            Joe doesn’t do the maths. He works out what your client needs, and a separate pricing engine calculates every line from your
-            catalog, with your VAT, fees and rules.
+            Joe only works with the prices and details you give him. Keep them up to date in your settings, and his offers will match.
           </p>
         </details>
         <details className="s-faq" style={{ borderTop: '1px solid #D5D9E0' }}>
