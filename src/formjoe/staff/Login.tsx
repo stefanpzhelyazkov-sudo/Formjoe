@@ -56,7 +56,7 @@ export function NotOpenYet({ onSignIn }: { onSignIn?: () => void }) {
             <input className="hidden" type="text" tabIndex={-1} autoComplete="off" aria-hidden value={f.website} onChange={set('website')} />
             {error && <p role="alert" className="text-sm rounded-xl px-3 py-2 bg-bad-soft text-bad">{error}</p>}
             <button className="btn btn-primary w-full" disabled={status === 'busy'}>{status === 'busy' ? '…' : 'Let me know'}</button>
-            <p className="text-sm text-soft">We’ll only use this to contact you about FormJoe.</p>
+            <p className="text-sm text-soft">We’ll only use this to contact you about FormJoe. <a className="underline" href="/privacy">Privacy Policy</a></p>
           </>
         )}
         {onSignIn && <button type="button" className="text-sm text-soft hover:text-ink" onClick={onSignIn}>I already have an account</button>}

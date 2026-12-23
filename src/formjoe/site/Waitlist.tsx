@@ -74,7 +74,9 @@ export function Waitlist() {
             <button className="s-btn s-az" type="submit" disabled={status === 'busy'}>
               {status === 'busy' ? 'Sending' : 'Let me know'}
             </button>
-            <p className="s-fine">We’ll only use this to contact you about FormJoe.</p>
+            <p className="s-fine">
+              We’ll only use this to contact you about FormJoe. <a href="/privacy">Privacy Policy</a>
+            </p>
           </form>
         )}
       </div>
