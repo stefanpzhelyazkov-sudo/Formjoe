@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Wordmark } from '../ui/brand'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { signInWithGoogle } from '../lib/oauth'
+import { maySignUp, useWaitlist } from '../lib/launch'
 import { supabase } from '../lib/supabase'
 import { Label } from '../ui/fields'
 import { useSession } from './session'
@@ -32,6 +33,38 @@ function GoogleButton({ label }: { label: string }) {
   )
 }
 
+/** Shown in place of sign-up until launch (see lib/launch.ts). */
+export function NotOpenYet({ onSignIn }: { onSignIn?: () => void }) {
+  const { f, set, submit, status, error } = useWaitlist()
+  return (
+    <main className="min-h-screen grid place-items-center p-6">
+      <form onSubmit={submit} className="w-full max-w-md space-y-4">
+        <a href="/" aria-label="FormJoe, home"><Wordmark size={30} /></a>
+        {status === 'done' ? (
+          <div role="status">
+            <h1 className="font-display text-3xl">You’re on the list.</h1>
+            <p className="text-soft mt-1">Thank you. We’ll be in touch as soon as we open.</p>
+          </div>
+        ) : (
+          <>
+            <div>
+              <h1 className="font-display text-3xl">Almost ready for guests</h1>
+              <p className="text-soft mt-1">We’re still putting the finishing touches to FormJoe. Leave your details and we’ll get back to you once we launch.</p>
+            </div>
+            <label className="block"><Label>Email</Label><input className="field" type="email" required maxLength={254} autoComplete="email" value={f.email} onChange={set('email')} /></label>
+            <label className="block"><Label hint="if you’d like a call">Phone</Label><input className="field" type="tel" maxLength={30} autoComplete="tel" value={f.phone} onChange={set('phone')} /></label>
+            <input className="hidden" type="text" tabIndex={-1} autoComplete="off" aria-hidden value={f.website} onChange={set('website')} />
+            {error && <p role="alert" className="text-sm rounded-xl px-3 py-2 bg-bad-soft text-bad">{error}</p>}
+            <button className="btn btn-primary w-full" disabled={status === 'busy'}>{status === 'busy' ? '…' : 'Let me know'}</button>
+            <p className="text-sm text-soft">We’ll only use this to contact you about FormJoe.</p>
+          </>
+        )}
+        {onSignIn && <button type="button" className="text-sm text-soft hover:text-ink" onClick={onSignIn}>I already have an account</button>}
+      </form>
+    </main>
+  )
+}
+
 export function Login() {
   const { session } = useSession()
   const [params] = useSearchParams()
@@ -40,7 +73,9 @@ export function Login() {
   const [f, setF] = useState({ fullName: '', company: '', email: '', phone: '', password: '', locale: 'en', terms: false })
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
+  const [open] = useState(() => maySignUp(loc.search))
   if (session) return <Navigate to={params.get('next') || '/app'} replace />
+  if (mode === 'signup' && !open) return <NotOpenYet onSignIn={() => setMode('signin')} />
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setF({ ...f, [k]: e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value })
 
@@ -137,7 +172,7 @@ export function Login() {
             {mode === 'signin' ? (
               <>
                 <button type="button" className="hover:text-ink" onClick={() => setMode('forgot')}>Forgot password?</button>
-                <button type="button" className="hover:text-ink" onClick={() => setMode('signup')}>Create an account</button>
+                <button type="button" className="hover:text-ink" onClick={() => setMode('signup')}>{open ? 'Create an account' : 'New here?'}</button>
               </>
             ) : (
               <button type="button" className="hover:text-ink" onClick={() => setMode('signin')}>I already have an account</button>

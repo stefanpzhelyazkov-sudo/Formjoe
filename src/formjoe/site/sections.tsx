@@ -108,13 +108,20 @@ export function Header({ v }: Props) {
           </nav>
         </>
       )}
+      <div className="s-bar" data-bar="" aria-hidden>
+        <i />
+        <span data-here="" />
+      </div>
     </header>
   )
 }
 
 export function Hero({ v }: Props) {
   return (
-    <section style={{ position: 'relative', overflow: 'hidden', padding: 'clamp(36px, 4.6cqw, 64px) 0 clamp(64px, 8cqw, 112px)' }}>
+    <section
+      data-name="Try it"
+      style={{ position: 'relative', overflow: 'hidden', padding: 'clamp(36px, 4.6cqw, 64px) 0 clamp(64px, 8cqw, 112px)' }}
+    >
       <div
         className="s-side"
         style={{ maxWidth: '1440px', margin: '0 auto', position: 'absolute', left: '0', right: '0', top: '0', height: '520px' }}
@@ -789,7 +796,7 @@ export function Questions({ v }: Props) {
 
 export function TwoWays({ v }: Props) {
   return (
-    <section id="film" style={{ background: '#111111', color: '#FFFFFF', overflow: 'hidden' }}>
+    <section data-name="Two ways to book" id="film" style={{ background: '#111111', color: '#FFFFFF', overflow: 'hidden' }}>
       <div className="s-wrap" data-mail="" style={{ paddingTop: 'clamp(72px, 8cqw, 112px)', paddingBottom: 'clamp(72px, 8cqw, 112px)' }}>
         <div className="s-mhead">
           <h2 className="s-h2" style={{ flex: '1 1 520px', maxWidth: '800px' }}>
@@ -1075,7 +1082,12 @@ export function TwoWays({ v }: Props) {
 
 export function Events({ v }: Props) {
   return (
-    <section className="s-wheel" aria-label="Events Joe can plan" style={{ background: '#111111', color: '#FFFFFF' }}>
+    <section
+      data-name="Your events"
+      className="s-wheel"
+      aria-label="Events Joe can plan"
+      style={{ background: '#111111', color: '#FFFFFF' }}
+    >
       {v.shots.map((p: any, i: number) => (
         <img
           loading="lazy"
@@ -1129,7 +1141,11 @@ export function Events({ v }: Props) {
 
 export function BothSides({ v }: Props) {
   return (
-    <section className="s-wrap" style={{ paddingTop: 'clamp(72px, 9cqw, 128px)', paddingBottom: 'clamp(72px, 9cqw, 128px)' }}>
+    <section
+      data-name="Both sides of the desk"
+      className="s-wrap s-both"
+      style={{ paddingTop: 'clamp(72px, 9cqw, 128px)', paddingBottom: 'clamp(72px, 9cqw, 128px)' }}
+    >
       <h2 className="s-h2 s-c">Good for both sides of the desk</h2>
       <p className="s-c s-lead">They decide for themselves. You stop typing the same answers.</p>
       <div className="s-duo">
@@ -1267,7 +1283,7 @@ export function BothSides({ v }: Props) {
 
 export function Platform({ v }: Props) {
   return (
-    <section id="platform" style={{ position: 'relative', background: '#FFFFFF' }}>
+    <section data-name="How it works" id="platform" style={{ position: 'relative', background: '#FFFFFF' }}>
       <div className="s-wrap" style={{ paddingTop: 'clamp(72px, 9cqw, 128px)' }}>
         <h2 className="s-h2" style={{ maxWidth: '820px' }}>
           Every question they email you, answered before they ask
@@ -2030,7 +2046,11 @@ export function Platform({ v }: Props) {
 
 export function JoeAndTeam({ v }: Props) {
   return (
-    <section className="s-wrap" style={{ paddingTop: 'clamp(72px, 9cqw, 128px)', paddingBottom: 'clamp(72px, 9cqw, 128px)' }}>
+    <section
+      data-name="Joe and your team"
+      className="s-wrap"
+      style={{ paddingTop: 'clamp(72px, 9cqw, 128px)', paddingBottom: 'clamp(72px, 9cqw, 128px)' }}
+    >
       <h2 className="s-h2 s-c">Joe does the desk. You do the hosting.</h2>
       <div
         style={{
@@ -2160,7 +2180,7 @@ export function JoeAndTeam({ v }: Props) {
 
 export function Numbers({ v }: Props) {
   return (
-    <section style={{ borderTop: '1px solid #D5D9E0' }}>
+    <section data-name="The numbers" style={{ borderTop: '1px solid #D5D9E0' }}>
       <div
         className="s-wrap"
         style={{
@@ -2223,272 +2243,49 @@ export function Numbers({ v }: Props) {
   )
 }
 
-export function Pricing({ v }: Props) {
+export function Pricing() {
   return (
-    <section id="pricing" style={{ background: '#FFFFFF', borderTop: '1px solid #D5D9E0', borderBottom: '1px solid #D5D9E0' }}>
-      <div style={{ boxSizing: 'border-box', maxWidth: '1296px', margin: '0 auto', padding: 'clamp(68px, 7.6cqw, 108px) 20px' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: '28px 56px' }}>
-          <div style={{ flex: '1 1 420px', maxWidth: '680px' }}>
-            <h2
-              style={{
-                margin: '0',
-                fontFamily: 'var(--s-serif)',
-                fontWeight: '600',
-                fontSize: 'clamp(36px, 4.4cqw, 60px)',
-                lineHeight: '1.06',
-                letterSpacing: '-0.02em',
-              }}
-            >
-              A flat price per venue
-            </h2>
-            <p style={{ margin: '20px 0 0', fontSize: '18px', textWrap: 'pretty' }}>
-              Try everything free for 30 days. We take no commission on your events.
-            </p>
-          </div>
-          <div role="group" aria-label="Billing period" style={{ display: 'inline-flex', gap: '8px', flexWrap: 'wrap' }}>
-            <button
-              className="s-btn"
-              type="button"
-              aria-pressed={v.monthly}
-              onClick={v.setMonthly}
-              style={{
-                minHeight: '44px',
-                padding: '0 18px',
-                border: '2px solid #111111',
-                borderRadius: '999px',
-                background: v.mBg,
-                fontSize: '16px',
-                fontWeight: '600',
-                cursor: 'pointer',
-              }}
-            >
-              Monthly
-            </button>
-            <button
-              className="s-btn"
-              type="button"
-              aria-pressed={v.yearly}
-              onClick={v.setYearly}
-              style={{
-                minHeight: '44px',
-                padding: '0 18px',
-                border: '2px solid #111111',
-                borderRadius: '999px',
-                background: v.yBg,
-                fontSize: '16px',
-                fontWeight: '600',
-                cursor: 'pointer',
-              }}
-            >
-              Yearly, two months free
-            </button>
-          </div>
+    <section
+      id="pricing"
+      data-name="Pricing"
+      style={{ background: '#FFFFFF', borderTop: '1px solid #D5D9E0', borderBottom: '1px solid #D5D9E0' }}
+    >
+      <div className="s-wrap s-prwrap">
+        <div className="s-prhead">
+          <h2 className="s-h2">One price per venue</h2>
+          <p>Try everything free for a month. After that it’s one flat price, and we take no commission on your events.</p>
         </div>
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))',
-            gap: '24px',
-            marginTop: '48px',
-          }}
-        >
-          <div
-            style={{
-              boxSizing: 'border-box',
-              padding: '32px 28px',
-              border: '1px solid #D5D9E0',
-              borderRadius: '20px',
-              display: 'flex',
-              flexDirection: 'column',
-            }}
-          >
-            <h3 style={{ margin: '0', fontFamily: 'var(--s-serif)', fontWeight: '600', fontSize: '28px', lineHeight: '1.2' }}>Starter</h3>
-            <p style={{ margin: '6px 0 22px', color: '#4A4F5C' }}>For one venue with a small events team.</p>
-            <p style={{ margin: '0', display: 'flex', alignItems: 'baseline', gap: '10px' }}>
-              <span
-                style={{
-                  fontFamily: 'var(--s-serif)',
-                  fontWeight: '600',
-                  fontSize: '60px',
-                  lineHeight: '1',
-                  letterSpacing: '-0.02em',
-                  fontVariantNumeric: 'lining-nums',
-                }}
-              >
-                {v.pStarter}
-              </span>
-              <span style={{ fontSize: '15px', color: '#4A4F5C' }}>a month, plus VAT</span>
+        <div className="s-price">
+          <div className="s-prl">
+            <p className="s-prtag">First month free</p>
+            <p className="s-pramt">
+              <b>€129</b>
+              <span>a month, plus VAT</span>
             </p>
-            <ul style={{ margin: '24px 0 28px', padding: '0', listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <li>One location</li>
-              <li>Three team members</li>
-              <li>Joe on your link and your website</li>
-              <li>Unlimited enquiries and offers</li>
-            </ul>
-            <a
-              className="s-btn s-gh"
-              href="/app/signup"
-              style={{
-                marginTop: 'auto',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                minHeight: '50px',
-                border: '2px solid #111111',
-                borderRadius: '10px',
-                background: '#FFFFFF',
-                fontWeight: '700',
-                textDecoration: 'none',
-              }}
-            >
-              Start free
-            </a>
-          </div>
-          <div
-            style={{
-              boxSizing: 'border-box',
-              padding: '31px 27px',
-              border: '2px solid #111111',
-              borderRadius: '20px',
-              background: '#EEF0F4',
-              display: 'flex',
-              flexDirection: 'column',
-            }}
-          >
-            <h3 style={{ margin: '0', fontFamily: 'var(--s-serif)', fontWeight: '600', fontSize: '28px', lineHeight: '1.2' }}>Pro</h3>
-            <p style={{ margin: '6px 0 22px', color: '#4A4F5C' }}>For hotels that sell events every week.</p>
-            <p style={{ margin: '0', display: 'flex', alignItems: 'baseline', gap: '10px' }}>
-              <span
-                style={{
-                  fontFamily: 'var(--s-serif)',
-                  fontWeight: '600',
-                  fontSize: '60px',
-                  lineHeight: '1',
-                  letterSpacing: '-0.02em',
-                  fontVariantNumeric: 'lining-nums',
-                }}
-              >
-                {v.pPro}
-              </span>
-              <span style={{ fontSize: '15px', color: '#4A4F5C' }}>a month, plus VAT</span>
-            </p>
-            <ul style={{ margin: '24px 0 28px', padding: '0', listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <li>
-                <b>Everything in Starter</b>
-              </li>
-              <li>Several locations, each with its own prices</li>
-              <li>The whole team</li>
-              <li>API and MCP access</li>
-            </ul>
-            <a
-              className="s-btn s-az"
-              href="/app/signup"
-              style={{
-                marginTop: 'auto',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                minHeight: '50px',
-                border: '2px solid #111111',
-                borderRadius: '10px',
-                background: '#2F6BFF',
-                color: '#FFFFFF',
-                fontWeight: '700',
-                textDecoration: 'none',
-              }}
-            >
+            <p className="s-prnote">Per venue, with everything included. No card needed to start.</p>
+            <a className="s-btn s-az" href="/app/signup">
               Start free for 30 days
             </a>
           </div>
-          <div
-            style={{
-              boxSizing: 'border-box',
-              padding: '32px 28px',
-              border: '1px solid #D5D9E0',
-              borderRadius: '20px',
-              display: 'flex',
-              flexDirection: 'column',
-            }}
-          >
-            <h3 style={{ margin: '0', fontFamily: 'var(--s-serif)', fontWeight: '600', fontSize: '28px', lineHeight: '1.2' }}>
-              Enterprise
-            </h3>
-            <p style={{ margin: '6px 0 22px', color: '#4A4F5C' }}>For hotel groups and venue portfolios.</p>
-            <p
-              style={{
-                margin: '0',
-                minHeight: '60px',
-                display: 'flex',
-                alignItems: 'center',
-                fontFamily: 'var(--s-serif)',
-                fontWeight: '600',
-                fontSize: '38px',
-                lineHeight: '1',
-              }}
-            >
-              Let’s talk
-            </p>
-            <ul style={{ margin: '24px 0 28px', padding: '0', listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <li>
-                <b>Everything in Pro</b>
-              </li>
-              <li>Several venues</li>
-              <li>One invoice for the group</li>
-              <li>Terms that fit your procurement</li>
+          <div className="s-prr">
+            <h3 className="s-h3">Everything is included</h3>
+            <ul>
+              <li>All your halls and your whole team</li>
+              <li>Unlimited enquiries and offers</li>
+              <li>Joe on your link and your website</li>
+              <li>Clients, tasks and pipeline</li>
+              <li>Your own rules, terms and deposits</li>
+              <li>Fees and seasonal hall prices</li>
+              <li>Packages and hotel rooms</li>
+              <li>Offers in your brand, with VAT worked out</li>
+              <li>English and Bulgarian for your clients</li>
+              <li>API and MCP access</li>
             </ul>
-            <a
-              className="s-btn s-gh"
-              href="mailto:hello@formjoe.com"
-              style={{
-                marginTop: 'auto',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                minHeight: '50px',
-                border: '2px solid #111111',
-                borderRadius: '10px',
-                background: '#FFFFFF',
-                fontWeight: '700',
-                textDecoration: 'none',
-              }}
-            >
-              Write to us
-            </a>
           </div>
         </div>
-        <div
-          style={{
-            marginTop: '56px',
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(270px, 100%), 1fr))',
-            gap: '26px 40px',
-          }}
-        >
-          <h3 style={{ margin: '0', fontFamily: 'var(--s-serif)', fontWeight: '600', fontSize: '28px', lineHeight: '1.2' }}>
-            In every plan
-          </h3>
-          <p style={{ margin: '0' }}>
-            <b style={{ display: 'block' }}>Clients and pipeline</b>Every enquiry, note, task and offer, by stage and value.
-          </p>
-          <p style={{ margin: '0' }}>
-            <b style={{ display: 'block' }}>Deposits, if you take them</b>Set your own rules, and every offer follows them.
-          </p>
-          <p style={{ margin: '0' }}>
-            <b style={{ display: 'block' }}>Fees and price periods</b>Service fees, overtime and seasonal hall prices.
-          </p>
-          <p style={{ margin: '0' }}>
-            <b style={{ display: 'block' }}>Hotel rooms</b>Guests who stay the night go on the same offer.
-          </p>
-          <p style={{ margin: '0' }}>
-            <b style={{ display: 'block' }}>Packages</b>One price per person for hall, food and services.
-          </p>
-          <p style={{ margin: '0' }}>
-            <b style={{ display: 'block' }}>English and Bulgarian</b>Clients switch language whenever they like.
-          </p>
-          <p style={{ margin: '0' }}>
-            <b style={{ display: 'block' }}>PDF offers</b>Versioned, in your brand, with VAT worked out.
-          </p>
-        </div>
+        <p className="s-prgroup">
+          Several venues or a hotel group? <a href="mailto:hello@formjoe.com">Write to us</a>
+        </p>
       </div>
     </section>
   )
@@ -2497,6 +2294,7 @@ export function Pricing({ v }: Props) {
 export function Faq({ v }: Props) {
   return (
     <section
+      data-name="Good questions"
       id="questions"
       style={{
         boxSizing: 'border-box',
@@ -2679,7 +2477,7 @@ export function Faq({ v }: Props) {
             </span>
           </summary>
           <p style={{ margin: '0', padding: '0 48px 24px 0', textWrap: 'pretty' }}>
-            You choose a plan and carry on where you were. We never ask for a card up front, so nothing is charged by surprise.
+            You carry on where you were for €129 a month, or you stop. We never ask for a card up front, so nothing is charged by surprise.
           </p>
         </details>
       </div>
@@ -2689,7 +2487,7 @@ export function Faq({ v }: Props) {
 
 export function LastCall({ v }: Props) {
   return (
-    <section style={{ background: '#2F6BFF', color: '#FFFFFF', overflow: 'hidden' }}>
+    <section data-name="Get started" style={{ background: '#2F6BFF', color: '#FFFFFF', overflow: 'hidden' }}>
       <div className="s-wrap s-last">
         <div style={{ position: 'relative', zIndex: '1' }}>
           <h2

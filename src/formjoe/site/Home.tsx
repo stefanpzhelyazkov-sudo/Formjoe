@@ -16,13 +16,14 @@ import {
   Questions,
   TwoWays,
 } from './sections'
+import { Waitlist } from './Waitlist'
 import './site.css'
 
 /**
  * The public homepage: what FormJoe is, a demo the visitor can play, plans and questions.
- * It is rendered on the server so search engines and link previews read it. Nothing here talks to
- * the backend: the demo prices a made-up venue in the browser. The real doors are /app/signup and
- * /app/login.
+ * It is rendered on the server so search engines and link previews read it. The demo prices a
+ * made-up venue in the browser. The real doors are /app/signup and /app/login; until launch the
+ * first one opens a "tell me when you open" form (Waitlist.tsx, lib/launch.ts).
  */
 type Timer = ReturnType<typeof setInterval>
 type State = {
@@ -49,7 +50,6 @@ type State = {
   kg: number
   group: number
   nums: number[]
-  yearly: boolean
   menuOpen: boolean
 }
 const START: State = {
@@ -72,7 +72,6 @@ const START: State = {
   kg: 64,
   group: 0,
   nums: [24, 28, 0, 3, 100],
-  yearly: false,
   menuOpen: false,
 }
 
@@ -90,9 +89,52 @@ export class Home extends Component<object, State> {
   private mt?: Timer
   private tt?: Timer
   private raf = 0
+  private tf = 0
   private taken = false
   private onMq = () => {}
   private onScroll = () => {}
+
+  /* Phones: fills the bar under the header, names the section you are in, and settles each question card as the next one covers it. */
+  private track = () => {
+    cancelAnimationFrame(this.tf)
+    this.tf = requestAnimationFrame(() => {
+      const root = document.querySelector<HTMLElement>('[data-bar]')?.parentElement?.parentElement
+      if (!root || root.clientWidth > 600) return
+      const bar = document.querySelector<HTMLElement>('[data-bar]'),
+        fill = bar?.firstElementChild as HTMLElement | null,
+        box = root.getBoundingClientRect(),
+        done = Math.min(1, Math.max(0, -box.top / Math.max(1, box.height - window.innerHeight)))
+      bar?.toggleAttribute('data-show', -box.top > 60)
+      if (fill) fill.style.transform = 'scaleX(' + done + ')'
+      const here = document.querySelector<HTMLElement>('[data-here]'),
+        line = window.innerHeight * 0.4
+      let name = ''
+      root.querySelectorAll<HTMLElement>('[data-name]').forEach((n) => {
+        const r = n.getBoundingClientRect()
+        if (r.height && r.top <= line) name = n.dataset['name'] ?? ''
+      })
+      if (here && here.textContent !== name) {
+        here.textContent = name
+        if (!this.mq?.matches && here.animate)
+          here.animate(
+            [
+              { opacity: 0, transform: 'translateY(8px)' },
+              { opacity: 1, transform: 'none' },
+            ],
+            220,
+          )
+      }
+      if (this.mq?.matches) return
+      const cards = [...root.querySelectorAll<HTMLElement>('[data-g]')],
+        tops = cards.map((c) => c.getBoundingClientRect().top)
+      cards.forEach((c, i) => {
+        c.style.setProperty('--ch', c.offsetHeight + 'px')
+        const gap = i + 1 < cards.length ? tops[i + 1] - tops[i] : c.offsetHeight
+        const p = Math.min(1, Math.max(0, 1 - gap / c.offsetHeight))
+        c.style.transform = p > 0 ? 'scale(' + (1 - p * 0.06) + ')' : ''
+      })
+    })
+  }
 
   override componentDidMount() {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -104,6 +146,9 @@ export class Home extends Component<object, State> {
     }
     mq.addEventListener('change', this.onMq)
     this.onMq()
+    window.addEventListener('scroll', this.track, { passive: true })
+    window.addEventListener('resize', this.track)
+    this.track()
     if (!('IntersectionObserver' in window)) return
     const still = mq.matches,
       all = (q: string) => document.querySelectorAll(q),
@@ -144,7 +189,7 @@ export class Home extends Component<object, State> {
             this.dt = setInterval(() => this.autoStep(), 5000)
           }
         }),
-      { threshold: 0.3 },
+      { threshold: window.innerWidth <= 600 ? 0.45 : 0.3 },
     )
     {
       const n = one('[data-demo]')
@@ -181,6 +226,9 @@ export class Home extends Component<object, State> {
     ;[this.wt, this.dt, this.mt].forEach(clearInterval)
     clearTimeout(this.tt)
     cancelAnimationFrame(this.raf)
+    cancelAnimationFrame(this.tf)
+    window.removeEventListener('scroll', this.track)
+    window.removeEventListener('resize', this.track)
     ;[this.io, this.go, this.demoIo, this.mailIo, this.co].forEach((o) => o && o.disconnect())
     if (this.mq) this.mq.removeEventListener('change', this.onMq)
     document.removeEventListener('scroll', this.onScroll, true)
@@ -465,14 +513,6 @@ export class Home extends Component<object, State> {
       n2: s.nums[2],
       n3: s.nums[3],
       n4: s.nums[4],
-      monthly: !s.yearly,
-      yearly: s.yearly,
-      mBg: s.yearly ? '#FFFFFF' : '#FFC2D1',
-      yBg: s.yearly ? '#FFC2D1' : '#FFFFFF',
-      setMonthly: () => this.setState({ yearly: false }),
-      setYearly: () => this.setState({ yearly: true }),
-      pStarter: s.yearly ? '€50' : '€60',
-      pPro: s.yearly ? '€100' : '€120',
     }
   }
 
@@ -490,11 +530,12 @@ export class Home extends Component<object, State> {
           <Platform v={v} />
           <JoeAndTeam v={v} />
           <Numbers v={v} />
-          <Pricing v={v} />
+          <Pricing />
           <Faq v={v} />
           <LastCall v={v} />
         </main>
         <Footer v={v} />
+        <Waitlist />
       </div>
     )
   }

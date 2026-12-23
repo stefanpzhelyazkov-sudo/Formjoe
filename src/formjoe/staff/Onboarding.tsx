@@ -10,6 +10,8 @@ import { RuleBuilder } from './rule-builder'
 import { CatIcon } from '../ui/icons'
 import { PackageExample } from './package-example'
 import { fn } from '../lib/api'
+import { maySignUp } from '../lib/launch'
+import { NotOpenYet } from './Login'
 import { supabase } from '../lib/supabase'
 import { checkRules } from '@domain/rules.ts'
 import { Label, LField, NumberField } from '../ui/fields'
@@ -147,6 +149,8 @@ export function Onboarding() {
   )
 
   if (invite) return <AcceptInvite token={invite} />
+  // Someone who came in with Google before launch: no new venues yet.
+  if (!tenant && !maySignUp()) return <NotOpenYet />
 
   const idx = STEPS.findIndex((s) => s.key === step)
   const next = STEPS[idx + 1]?.key ?? 'done'

@@ -1,5 +1,6 @@
 /**
  * Public client flow API (no auth; access is by tenant slug or unguessable inquiry token).
+ *   POST /public/waitlist                    { email, phone? } → keep a visitor's details until launch
  *   GET  /public/venue/:slug                 venue profile + bookable catalog
  *   POST /public/venue/:slug/start           start a new inquiry → { token }
  *   GET  /public/inquiry/:token              resume: flow state, transcript, quote
@@ -22,6 +23,7 @@ import { addMessages, db, latestOffer, loadCatalog, loadInquiryByToken, loadMess
 import { docContext, requestChange, respondToOffer, submitInquiry } from '../_shared/workflows.ts'
 import { canRespond, linkUsable, offerState } from '../_shared/domain/crm.ts'
 import { activity } from '../_shared/crm-store.ts'
+import { readWaitlist } from '../_shared/waitlist.ts'
 
 // deno-lint-ignore no-explicit-any
 type Row = Record<string, any>
@@ -98,6 +100,19 @@ async function ensureFlow(c: Catalog, inq: Row): Promise<{ inq: Row; flow: FlowS
 
 export const handler = wrap(async (req) => {
   const [kind, key, action] = segments(req, 'public')
+
+  if (kind === 'waitlist' && !key && req.method === 'POST') {
+    const row = readWaitlist(await body(req))
+    if (row) {
+      // A ceiling for the whole site, so a script can't fill the table.
+      const { count, error: e0 } = await db().from('waitlist').select('id', { count: 'exact', head: true }).gte('created_at', new Date(Date.now() - 3_600_000).toISOString())
+      if (e0) throw e0
+      if ((count ?? 0) >= 200) throw new HttpError(429, 'We’re getting a lot of requests. Please try again in a while.', 'busy')
+      const { error } = await db().from('waitlist').upsert({ ...row, updated_at: new Date().toISOString() }, { onConflict: 'email' })
+      if (error) throw error
+    }
+    return json({ ok: true }, 201)
+  }
 
   if (kind === 'venue' && key) {
     if (req.method === 'GET' && !action) return json(await venueProfile(key))
