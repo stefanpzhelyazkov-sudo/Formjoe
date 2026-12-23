@@ -119,7 +119,7 @@ export function Header({ v }: Props) {
 export function Hero({ v }: Props) {
   return (
     <section
-      data-name="Try it"
+      data-name="How it works (try it yourself)"
       style={{ position: 'relative', overflow: 'hidden', padding: 'clamp(36px, 4.6cqw, 64px) 0 clamp(64px, 8cqw, 112px)' }}
     >
       <div
@@ -1283,7 +1283,7 @@ export function BothSides({ v }: Props) {
 
 export function Platform({ v }: Props) {
   return (
-    <section data-name="How it works" id="platform" style={{ position: 'relative', background: '#FFFFFF' }}>
+    <section data-name="What clients see" id="platform" style={{ position: 'relative', background: '#FFFFFF' }}>
       <div className="s-wrap" style={{ paddingTop: 'clamp(72px, 9cqw, 128px)' }}>
         <h2 className="s-h2" style={{ maxWidth: '820px' }}>
           Every question they email you, answered before they ask
