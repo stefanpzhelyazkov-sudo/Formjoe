@@ -21,12 +21,27 @@ export function maySignUp(search = typeof window === 'undefined' ? '' : window.l
   }
 }
 
+/** What a visitor can pick on the launch list. The server checks the same values (backend/_shared/waitlist.ts). */
+export const VENUE_TYPES = [
+  ['hotel', 'Hotel'],
+  ['hotel_chain', 'Hotel chain'],
+  ['event_venue', 'Event venue'],
+  ['restaurant', 'Restaurant'],
+  ['other', 'Something else'],
+] as const
+export const CHAIN_SIZES = [
+  ['2-3', '2 to 3'],
+  ['4-5', '4 to 5'],
+  ['6-10', '6 to 10'],
+  ['10+', 'More than 10'],
+] as const
+
 /** State and sending for the "tell me when you open" form. */
 export function useWaitlist() {
-  const [f, setF] = useState({ email: '', phone: '', website: '' })
+  const [f, setF] = useState({ name: '', venueName: '', email: '', phone: '', venueType: '', chainSize: '', country: '', city: '', website: '' })
   const [status, setStatus] = useState<'idle' | 'busy' | 'done'>('idle')
   const [error, setError] = useState<string | null>(null)
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF((x) => ({ ...x, [k]: e.target.value }))
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF((x) => ({ ...x, [k]: e.target.value }))
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)

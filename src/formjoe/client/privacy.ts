@@ -4,7 +4,7 @@
  * change it here too and update PRIVACY_DATE.
  */
 export interface Section { title: string; body: (string | string[])[] }
-export const PRIVACY_DATE = { en: '23 December 2026', bg: '23 декември 2026 г.' }
+export const PRIVACY_DATE = { en: '24 December 2026', bg: '24 декември 2026 г.' }
 
 export const PRIVACY: Record<'en' | 'bg', Section[]> = {
   en: [
@@ -13,7 +13,7 @@ export const PRIVACY: Record<'en' | 'bg', Section[]> = {
       'When you leave your details with us, or have a FormJoe account, we decide how that data is used and we are responsible for it. When you plan an event with a venue through FormJoe, the venue is responsible for your data and we handle it on the venue’s behalf.',
     ] },
     { title: 'What we collect, and why', body: [[
-      'Launch list: your email and, if you give it, your phone number. We use them only to contact you about FormJoe. We rely on your consent, and you can withdraw it at any time.',
+      'Launch list: your name, email and, if you give it, your phone number, plus your venue’s name, type, country and city. We use them only to contact you about FormJoe. We rely on your consent, and you can withdraw it at any time.',
       'Venue accounts: your name, email, phone, company, language and password (stored only in scrambled form), and what you add about your venue. If you sign in with Google, we receive your name and email from Google. We need this to provide the service you asked for.',
       'Event requests: your name, email, phone and company, your messages to Joe, and the details of the event, such as date, guests, menus and dietary needs. The venue uses them to prepare your offer and run your event. Please share health details, such as allergies, only if the venue needs them, and leave out guests’ names.',
       'Technical data: our hosting provider keeps logs, such as IP address, browser and time of visit, and basic visit statistics. We use them to keep the service working and safe, which is our legitimate interest.',
@@ -52,7 +52,7 @@ export const PRIVACY: Record<'en' | 'bg', Section[]> = {
       'Когато ни оставите данните си или имате профил във FormJoe, ние решаваме как се използват тези данни и отговаряме за тях. Когато планирате събитие с даден обект през FormJoe, за данните ви отговаря обектът, а ние ги обработваме от негово име.',
     ] },
     { title: 'Какво събираме и защо', body: [[
-      'Списък за старта: вашият имейл и, ако го посочите, телефонът ви. Използваме ги само за да се свържем с вас относно FormJoe. Основанието е вашето съгласие и можете да го оттеглите по всяко време.',
+      'Списък за старта: вашето име, имейл и, ако го посочите, телефон, както и името, видът, държавата и градът на вашия обект. Използваме ги само за да се свържем с вас относно FormJoe. Основанието е вашето съгласие и можете да го оттеглите по всяко време.',
       'Профили на обекти: име, имейл, телефон, фирма, език и парола (пазим я само в нечетим вид), както и това, което добавите за своя обект. Ако влезете с Google, получаваме от Google името и имейла ви. Тези данни са ни нужни, за да предоставим услугата, която сте поискали.',
       'Запитвания за събития: име, имейл, телефон и фирма, съобщенията ви до Джо и данните за събитието, например дата, брой гости, менюта и хранителни изисквания. Обектът ги използва, за да подготви офертата и да проведе събитието. Моля, споделяйте здравни данни, например алергии, само ако са нужни на обекта, и не посочвайте имена на гости.',
       'Технически данни: доставчикът на хостинг пази записи, например IP адрес, браузър и час на посещение, и обща статистика за посещенията. Използваме ги, за да работи услугата надеждно и сигурно, което е наш легитимен интерес.',

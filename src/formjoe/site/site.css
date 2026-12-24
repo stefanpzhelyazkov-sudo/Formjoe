@@ -2248,7 +2248,8 @@
   font-weight: 400;
   color: #4a4f5c;
 }
-.s-dlg input {
+.s-dlg input,
+.s-dlg select {
   display: block;
   box-sizing: border-box;
   width: 100%;
@@ -2262,6 +2263,28 @@
   font: inherit;
   font-size: 17px;
   font-weight: 500;
+}
+.s-dlg select {
+  padding-right: 36px;
+  appearance: none;
+  background: #fff
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' fill='none' stroke='%23111' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M2 2l5 5 5-5'/%3E%3C/svg%3E")
+    no-repeat right 14px center;
+  text-overflow: ellipsis;
+}
+.s-dlg select:invalid {
+  color: #4a4f5c;
+}
+.s-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 12px;
+}
+.s-two.s-wide {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+}
+.s-more {
+  animation: in 0.25s ease-out;
 }
 .s-dlg input.s-hp {
   position: absolute;
@@ -2302,5 +2325,35 @@
   .s-fj * {
     animation: none !important;
     transition: none !important;
+  }
+}
+/* Eight answers have to fit on a phone with as little scrolling as possible. */
+@media (max-width: 600px), (max-height: 900px) {
+  .s-dlgin {
+    padding: 22px 20px;
+  }
+  .s-dlgav {
+    display: none;
+  }
+  .s-dlg h2 {
+    margin: 2px 52px 8px 0;
+    font-size: 27px;
+  }
+  .s-dlg p {
+    margin-bottom: 14px;
+    font-size: 16px;
+    line-height: 1.45;
+  }
+  .s-dlg label {
+    margin-bottom: 10px;
+  }
+  .s-dlg input,
+  .s-dlg select {
+    height: 46px;
+    margin-top: 3px;
+    padding-left: 12px;
+  }
+  .s-dlg .s-btn {
+    margin-top: 4px;
   }
 }

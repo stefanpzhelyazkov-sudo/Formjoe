@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
-import { maySignUp, useWaitlist } from '../lib/launch'
+import { COUNTRIES } from '../lib/countries'
+import { CHAIN_SIZES, maySignUp, useWaitlist, VENUE_TYPES } from '../lib/launch'
 
 /**
  * Until launch, every "Start free" button on the homepage opens this instead of the sign-up page.
@@ -46,6 +47,24 @@ export function Waitlist() {
           <form onSubmit={submit}>
             <h2 id="wl-t">Almost ready for guests</h2>
             <p>We’re still putting the finishing touches to FormJoe. Leave your details and we’ll get back to you once we launch.</p>
+            <div className="s-two">
+              <label>
+                Your name
+                <input type="text" name="name" autoComplete="name" required maxLength={120} value={f.name} onChange={set('name')} />
+              </label>
+              <label>
+                Venue name
+                <input
+                  type="text"
+                  name="venueName"
+                  autoComplete="organization"
+                  required
+                  maxLength={120}
+                  value={f.venueName}
+                  onChange={set('venueName')}
+                />
+              </label>
+            </div>
             <label>
               Email
               <input type="email" name="email" autoComplete="email" required maxLength={254} value={f.email} onChange={set('email')} />
@@ -56,6 +75,59 @@ export function Waitlist() {
               </span>
               <input type="tel" name="phone" autoComplete="tel" maxLength={30} value={f.phone} onChange={set('phone')} />
             </label>
+            <label>
+              Type of venue
+              <select name="venueType" required value={f.venueType} onChange={set('venueType')}>
+                <option value="" disabled>
+                  Choose one
+                </option>
+                {VENUE_TYPES.map(([v, l]) => (
+                  <option key={v} value={v}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {f.venueType === 'hotel_chain' && (
+              <label className="s-more">
+                How many hotels?
+                <select name="chainSize" required value={f.chainSize} onChange={set('chainSize')}>
+                  <option value="" disabled>
+                    Choose one
+                  </option>
+                  {CHAIN_SIZES.map(([v, l]) => (
+                    <option key={v} value={v}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <div className="s-two s-wide">
+              <label>
+                Country
+                <select name="country" required value={f.country} onChange={set('country')}>
+                  <option value="" disabled>
+                    Choose
+                  </option>
+                  {COUNTRIES.map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                City
+                <input
+                  type="text"
+                  name="city"
+                  autoComplete="address-level2"
+                  required
+                  maxLength={120}
+                  value={f.city}
+                  onChange={set('city')}
+                />
+              </label>
+            </div>
             <input
               className="s-hp"
               type="text"

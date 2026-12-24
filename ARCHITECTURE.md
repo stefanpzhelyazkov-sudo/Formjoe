@@ -16,7 +16,7 @@ FormJoe is a multi-tenant SaaS. A client describes their event in their own word
 |---|---|
 | Web app | Lovable's TanStack Start template (Vite, React, Tailwind v4). The FormJoe UI is a client-only app under `src/formjoe`, mounted by `src/routes/$.tsx` |
 | Homepage | `/` is the public marketing page (`src/routes/index.tsx`, `src/formjoe/site`), rendered on the server. Its buttons lead to `/app/signup` and `/app/login`. English only for now |
-| Before launch | Sign-up is closed (`src/formjoe/lib/launch.ts`, `SIGNUP_OPEN`). Visitors leave an email and phone through `POST /fn/public/waitlist`, kept in the table `waitlist` (server only). Team invites still work; testers open `/app/signup?early=joe` once |
+| Before launch | Sign-up is closed (`src/formjoe/lib/launch.ts`, `SIGNUP_OPEN`). Visitors leave their contact and venue details through `POST /fn/public/waitlist`, kept in the table `waitlist` (server only). Team invites still work; testers open `/app/signup?early=joe` once |
 | Data | Supabase Postgres (Lovable Cloud), RLS |
 | Server | Web-standard handlers in `backend/`, served as same-origin server routes at `/fn/*` (`src/routes/fn.$.tsx`) on Lovable's hosting |
 | AI | Tool-calling LLM inside the `converse` edge function. It sees only the catalog, the selection so far and typed tools, and never sees prices it could misquote. |

@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Wordmark } from '../ui/brand'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { signInWithGoogle } from '../lib/oauth'
-import { maySignUp, useWaitlist } from '../lib/launch'
+import { COUNTRIES } from '../lib/countries'
+import { CHAIN_SIZES, maySignUp, useWaitlist, VENUE_TYPES } from '../lib/launch'
 import { supabase } from '../lib/supabase'
 import { Label } from '../ui/fields'
 import { useSession } from './session'
@@ -51,8 +52,18 @@ export function NotOpenYet({ onSignIn }: { onSignIn?: () => void }) {
               <h1 className="font-display text-3xl">Almost ready for guests</h1>
               <p className="text-soft mt-1">We’re still putting the finishing touches to FormJoe. Leave your details and we’ll get back to you once we launch.</p>
             </div>
+            <div className="grid sm:grid-cols-2 gap-4">
+              <label className="block"><Label>Your name</Label><input className="field" required maxLength={120} autoComplete="name" value={f.name} onChange={set('name')} /></label>
+              <label className="block"><Label>Venue name</Label><input className="field" required maxLength={120} autoComplete="organization" value={f.venueName} onChange={set('venueName')} /></label>
+            </div>
             <label className="block"><Label>Email</Label><input className="field" type="email" required maxLength={254} autoComplete="email" value={f.email} onChange={set('email')} /></label>
             <label className="block"><Label hint="if you’d like a call">Phone</Label><input className="field" type="tel" maxLength={30} autoComplete="tel" value={f.phone} onChange={set('phone')} /></label>
+            <label className="block"><Label>Type of venue</Label><select className="field" required value={f.venueType} onChange={set('venueType')}><option value="" disabled>Choose one</option>{VENUE_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+            {f.venueType === 'hotel_chain' && <label className="block"><Label>How many hotels?</Label><select className="field" required value={f.chainSize} onChange={set('chainSize')}><option value="" disabled>Choose one</option>{CHAIN_SIZES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
+            <div className="grid sm:grid-cols-2 gap-4">
+              <label className="block"><Label>Country</Label><select className="field" required value={f.country} onChange={set('country')}><option value="" disabled>Choose one</option>{COUNTRIES.map((c) => <option key={c}>{c}</option>)}</select></label>
+              <label className="block"><Label>City</Label><input className="field" required maxLength={120} autoComplete="address-level2" value={f.city} onChange={set('city')} /></label>
+            </div>
             <input className="hidden" type="text" tabIndex={-1} autoComplete="off" aria-hidden value={f.website} onChange={set('website')} />
             {error && <p role="alert" className="text-sm rounded-xl px-3 py-2 bg-bad-soft text-bad">{error}</p>}
             <button className="btn btn-primary w-full" disabled={status === 'busy'}>{status === 'busy' ? '…' : 'Let me know'}</button>

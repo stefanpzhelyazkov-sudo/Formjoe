@@ -1,6 +1,6 @@
 /**
  * Public client flow API (no auth; access is by tenant slug or unguessable inquiry token).
- *   POST /public/waitlist                    { email, phone? } → keep a visitor's details until launch
+ *   POST /public/waitlist                    { email, phone?, name?, venueName?, venueType?, chainSize?, country?, city? } → keep a visitor's details until launch
  *   GET  /public/venue/:slug                 venue profile + bookable catalog
  *   POST /public/venue/:slug/start           start a new inquiry → { token }
  *   GET  /public/inquiry/:token              resume: flow state, transcript, quote
