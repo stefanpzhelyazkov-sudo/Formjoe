@@ -1,5 +1,6 @@
 /**
  * Public client flow API (no auth; access is by tenant slug or unguessable inquiry token).
+ *   GET  /public/invite/{token}              → { valid, venue, email, role, invitedBy } (invite preview)
  *   POST /public/waitlist                    { email, phone?, name?, venueName?, venueType?, chainSize?, country?, city? } → keep a visitor's details until launch
  *   GET  /public/venue/:slug                 venue profile + bookable catalog
  *   POST /public/venue/:slug/start           start a new inquiry → { token }
@@ -60,6 +61,15 @@ async function markOpened(inq: Row) {
   if (!inq.opened_at && inq.source === 'link') await activity({ tenantId: inq.tenant_id, inquiryId: inq.id, contactId: inq.contact_id, kind: 'link_opened', body: 'Client opened the link' })
 }
 
+/** A team member's display name (full name, else first name, else email). */
+async function personName(userId: string): Promise<string | null> {
+  try {
+    const { data } = await db().auth.admin.getUserById(userId)
+    const m = (data?.user?.user_metadata ?? {}) as Record<string, string>
+    return m.full_name || m.name || [m.first_name, m.last_name].filter(Boolean).join(' ') || data?.user?.email || null
+  } catch { return null }
+}
+
 /** First name of the team member handling this request, for the client ("It's with Maria now"). */
 async function handlerName(inq: Row): Promise<string | undefined> {
   if (inq.assigned_to) {
@@ -112,6 +122,14 @@ export const handler = wrap(async (req) => {
       if (error) throw error
     }
     return json({ ok: true }, 201)
+  }
+
+  // Invite preview for the sign-in page and the join screen: which venue, who invited, which access.
+  if (kind === 'invite' && key && req.method === 'GET') {
+    const { data: inv } = await db().from('tenant_invites').select('email, role, tenant_id, invited_by, expires_at, accepted_at').eq('token', key).maybeSingle()
+    if (!inv || inv.accepted_at || new Date(inv.expires_at) < new Date()) return json({ valid: false })
+    const { data: t } = await db().from('tenants').select('name').eq('id', inv.tenant_id).single()
+    return json({ valid: true, venue: t?.name ?? '', email: inv.email, role: inv.role === 'sales' ? 'sales' : 'editor', invitedBy: inv.invited_by ? await personName(inv.invited_by) : null, expiresAt: inv.expires_at })
   }
 
   if (kind === 'venue' && key) {

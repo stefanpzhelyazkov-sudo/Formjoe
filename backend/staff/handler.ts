@@ -1,6 +1,6 @@
 /**
  * Staff actions that need the server (AI, email, multi-row writes). Auth: Supabase JWT.
- *   POST /staff/account/close-unused   { early? } → { closed } (before launch: removes a login with no venue and no invite)
+ *   POST /staff/account/close-unused   { early? } → { closed, invite? } (before launch: removes a login with no venue and no invite)
  *   POST /staff/setup/extract         { tenantId, name, text, focus } → { text } | { error } (one file, only one step's part)
  *   POST /staff/setup/read            { tenantId, name, images[] } → { text } | { error } (one uploaded file, nothing saved)
  *   POST /staff/setup/turn            { tenantId, message, attachments[] } → proposed patch (saved, not applied)
@@ -30,11 +30,31 @@ import { appUrl, db, latestOffer, loadCatalog, requireRole, requireUser } from '
 type Row = Record<string, any>
 import { approveChange, closeChange, docContext, proposedInquiry, reissueConfirmed, setEventFee, sendClientLink, setStatus } from '../_shared/workflows.ts'
 import { renderOffer } from '../_shared/domain/documents.ts'
+import { inviteEmail } from '../_shared/domain/emails.ts'
+import { sendMail } from '../_shared/email.ts'
 
 // Everyone on the team can do everything day to day; only the account owner manages the team itself.
-const MANAGERS = ['owner', 'manager', 'sales']
+/** Editors change the venue's setup (catalog, rules, terms, settings). Sales run inquiries and offers. */
+const EDITORS = ['owner', 'manager']
 const OWNER = ['owner']
 const ALL = ['owner', 'manager', 'sales']
+
+/** Emails an invite in the venue's language. `sent: false` when email isn't set up yet (no Resend key): the team copies the link instead. */
+async function mailInvite(tenantId: string, inv: { id: string; email: string; token: string; role: string; expires_at?: string }, by: string): Promise<boolean> {
+  const { data: t } = await db().from('tenants').select('name, default_locale').eq('id', tenantId).single()
+  let invitedBy: string | null = null
+  try {
+    const { data } = await db().auth.admin.getUserById(by)
+    const m = (data?.user?.user_metadata ?? {}) as Record<string, string>
+    invitedBy = m.full_name || m.name || [m.first_name, m.last_name].filter(Boolean).join(' ') || null
+  } catch { /* the email says "Your team" */ }
+  const mail = inviteEmail(t?.default_locale === 'bg' ? 'bg' : 'en', {
+    venue: t?.name ?? 'your venue', invitedBy, email: inv.email, role: inv.role === 'sales' ? 'sales' : 'editor',
+    url: appUrl(`/app/onboarding?invite=${inv.token}`), expiresAt: inv.expires_at ?? new Date(Date.now() + 14 * 86_400_000).toISOString(),
+  })
+  const r = await sendMail({ to: [inv.email], subject: mail.subject, html: mail.html, idempotencyKey: `invite:${inv.id}:${inv.expires_at ?? ''}:${inv.role}` })
+  return r.ok && !r.skipped
+}
 
 export const handler = wrap(async (req) => {
   if (req.method !== 'POST') throw new HttpError(405, 'POST only.')
@@ -53,8 +73,10 @@ export const handler = wrap(async (req) => {
     const { data: who } = await db().auth.admin.getUserById(userId)
     const email = who?.user?.email?.toLowerCase()
     if (!email) return json({ closed: false })
-    const { data: inv, error: e2 } = await db().from('tenant_invites').select('id').ilike('email', email).is('accepted_at', null).limit(1)
-    if (e2 || !Array.isArray(inv) || inv.length) return json({ closed: false })
+    const { data: inv, error: e2 } = await db().from('tenant_invites').select('id, token, expires_at').ilike('email', email).is('accepted_at', null).limit(1)
+    if (e2 || !Array.isArray(inv)) return json({ closed: false })
+    // Invited: never closed. Send them to their invite even if the link got lost on the way (e.g. Google sign-in).
+    if (inv.length) return json({ closed: false, invite: !inv[0].expires_at || new Date(inv[0].expires_at) > new Date() ? inv[0].token : null })
     const { error } = await db().auth.admin.deleteUser(userId)
     if (error) throw new HttpError(500, 'Could not close the account.')
     return json({ closed: true })
@@ -68,7 +90,7 @@ export const handler = wrap(async (req) => {
 
   if (a === 'rules' && b === 'parse') {
     const tenantId = String(input.tenantId)
-    await requireRole(userId, tenantId, ALL)
+    await requireRole(userId, tenantId, EDITORS)
     const text = String(input.text ?? '').slice(0, 20000)
     const attachments = (Array.isArray(input.attachments) ? input.attachments : []).slice(0, 6) as SetupAttachment[]
     if (!text.trim() && !attachments.length) throw new HttpError(400, 'Write or upload your rules first.', 'empty')
@@ -89,7 +111,7 @@ export const handler = wrap(async (req) => {
   // Draft the standard terms from the venue's files (not saved: staff check and edit first).
   if (a === 'rules' && b === 'terms') {
     const tenantId = String(input.tenantId)
-    await requireRole(userId, tenantId, ALL)
+    await requireRole(userId, tenantId, EDITORS)
     const attachments = (Array.isArray(input.attachments) ? input.attachments : []).slice(0, 6) as SetupAttachment[]
     if (!attachments.length) throw new HttpError(400, 'Upload a past offer or your T&Cs first.', 'empty')
     const r = await termsFromFiles(await loadCatalog({ id: tenantId }), attachments)
@@ -101,7 +123,7 @@ export const handler = wrap(async (req) => {
   // Pick out of one file only what an onboarding step needs (nothing saved).
   if (a === 'setup' && b === 'extract') {
     const tenantId = String(input.tenantId)
-    await requireRole(userId, tenantId, ALL)
+    await requireRole(userId, tenantId, EDITORS)
     const text = String(input.text ?? '').slice(0, 200000)
     if (!text.trim()) throw new HttpError(400, 'Nothing to read.', 'no_text')
     return json(await extractFor(String(input.name ?? 'file').slice(0, 200), text, String(input.focus ?? 'the venue offer').slice(0, 400)))
@@ -109,7 +131,7 @@ export const handler = wrap(async (req) => {
 
   if (a === 'setup' && b === 'read') {
     const tenantId = String(input.tenantId)
-    await requireRole(userId, tenantId, ALL)
+    await requireRole(userId, tenantId, EDITORS)
     const images = (Array.isArray(input.images) ? input.images : []).filter((x: unknown): x is string => typeof x === 'string' && x.startsWith('data:image/')).slice(0, 4)
     if (!images.length) throw new HttpError(400, 'No images to read.', 'no_images')
     return json(await readUpload(String(input.name ?? 'file').slice(0, 200), images))
@@ -117,7 +139,7 @@ export const handler = wrap(async (req) => {
 
   if (a === 'setup') {
     const tenantId = String(input.tenantId)
-    await requireRole(userId, tenantId, MANAGERS)
+    await requireRole(userId, tenantId, EDITORS)
     const catalog = await loadCatalog({ id: tenantId })
 
     if (b === 'turn') {
@@ -313,16 +335,38 @@ export const handler = wrap(async (req) => {
     const myRole = await requireRole(userId, tenantId, ALL)
     if (!b) {
       const { data: m } = await db().from('tenant_members').select('user_id, role, created_at').eq('tenant_id', tenantId)
-      const people = await Promise.all((m ?? []).map(async (r: Row) => ({ userId: r.user_id, owner: r.role === 'owner', joinedAt: r.created_at, ...(await person(r.user_id)) })))
-      const { data: inv } = await db().from('tenant_invites').select('id, email, token, created_at, expires_at').eq('tenant_id', tenantId).is('accepted_at', null)
-      return json({ me: userId, iAmOwner: myRole === 'owner', members: people, invites: inv ?? [] })
+      const people = await Promise.all((m ?? []).map(async (r: Row) => ({ userId: r.user_id, owner: r.role === 'owner', role: r.role, joinedAt: r.created_at, ...(await person(r.user_id)) })))
+      const { data: inv } = await db().from('tenant_invites').select('id, email, token, role, created_at, expires_at').eq('tenant_id', tenantId).is('accepted_at', null)
+      return json({ me: userId, myRole, iAmOwner: myRole === 'owner', members: people, invites: inv ?? [] })
+    }
+    // Inviting and cancelling invites: editors and the owner. Sales can't add people.
+    if (b === 'invite' || b === 'cancel-invite') {
+      if (myRole === 'sales') throw new HttpError(403, 'Ask the account owner or an editor to invite people.', 'editors_only')
     }
     if (b === 'invite') {
       const email = String(input.email ?? '').trim().toLowerCase()
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new HttpError(400, 'Enter a valid email.', 'bad_email')
-      const { data, error } = await db().from('tenant_invites').insert({ tenant_id: tenantId, email, role: 'manager', invited_by: userId }).select('id, email, token').single()
+      const role = input.role === 'sales' ? 'sales' : 'manager'
+      const { data: already } = await db().from('tenant_invites').select('id, email, token, role').eq('tenant_id', tenantId).ilike('email', email).is('accepted_at', null).limit(1)
+      const { data: member } = await db().from('tenant_members').select('user_id').eq('tenant_id', tenantId)
+      for (const m of member ?? []) {
+        const { data: u } = await db().auth.admin.getUserById(m.user_id).catch(() => ({ data: null }))
+        if (u?.user?.email?.toLowerCase() === email) throw new HttpError(400, `${email} is already on the team.`, 'already_member')
+      }
+      if (already?.length) {
+        const { data } = await db().from('tenant_invites').update({ role, expires_at: new Date(Date.now() + 14 * 86_400_000).toISOString() }).eq('id', already[0].id).select('id, email, token, role, expires_at').single()
+        if (!data) throw new HttpError(500, 'Could not update the invite.')
+        return json({ ...data, emailed: await mailInvite(tenantId, data, userId) }, 200)
+      }
+      const { data, error } = await db().from('tenant_invites').insert({ tenant_id: tenantId, email, role, invited_by: userId }).select('id, email, token, role, expires_at').single()
       if (error) throw new HttpError(400, error.message, 'bad_input')
-      return json(data, 201)
+      return json({ ...data, emailed: await mailInvite(tenantId, data, userId) }, 201)
+    }
+    if (b === 'resend-invite') {
+      if (myRole === 'sales') throw new HttpError(403, 'Ask the account owner or an editor to invite people.', 'editors_only')
+      const { data } = await db().from('tenant_invites').update({ expires_at: new Date(Date.now() + 14 * 86_400_000).toISOString() }).eq('id', input.inviteId).eq('tenant_id', tenantId).is('accepted_at', null).select('id, email, token, role, expires_at').single()
+      if (!data) throw new HttpError(404, 'That invite is no longer open.', 'not_found')
+      return json({ ...data, emailed: await mailInvite(tenantId, data, userId) })
     }
     if (b === 'cancel-invite') {
       await db().from('tenant_invites').delete().eq('id', input.inviteId).eq('tenant_id', tenantId).is('accepted_at', null)
@@ -330,6 +374,13 @@ export const handler = wrap(async (req) => {
     }
     // Only the account owner removes people or hands the account over.
     if (myRole !== 'owner') throw new HttpError(403, 'Only the account owner can do that.', 'owner_only')
+    if (b === 'role') {
+      if (input.userId === userId) throw new HttpError(400, 'You are the account owner. Hand the account over to change your own access.', 'owner_self')
+      const role = input.role === 'sales' ? 'sales' : 'manager'
+      await requireRole(String(input.userId), tenantId, ALL)
+      await db().from('tenant_members').update({ role }).eq('tenant_id', tenantId).eq('user_id', input.userId).neq('role', 'owner')
+      return json({ ok: true })
+    }
     if (b === 'remove') {
       if (input.userId === userId) throw new HttpError(400, 'Hand the account to someone else before leaving.', 'owner_leaving')
       await db().from('tenant_members').delete().eq('tenant_id', tenantId).eq('user_id', input.userId)

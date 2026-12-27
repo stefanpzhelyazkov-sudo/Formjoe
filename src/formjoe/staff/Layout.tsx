@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import { useSession } from './session'
 import { TrialNote } from './Billing'
 import { Wordmark } from '../ui/brand'
+import { canEdit, EDITOR_PAGES } from './access'
 
 const NAV = [
   { to: '/app', label: 'Inquiries', end: true },
@@ -35,10 +36,15 @@ export function StaffLayout() {
     supabase.from('profiles').select('full_name').eq('user_id', session.user.id).maybeSingle().then(({ data }) => setMe({ name: data?.full_name ?? '', email: session.user.email ?? '' }))
   }, [session])
   if (!ready) return null
-  if (!session) return <Navigate to={`/app/login?next=${encodeURIComponent(loc.pathname)}`} replace />
+  if (!session) return <Navigate to={`/app/login?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />
   // Right after signing in the venues are still loading: wait, don't send people back to setup.
   if (!tenantsLoaded) return <div className="grid min-h-[60vh] place-items-center text-soft">Loading…</div>
   if (!tenants.length && loc.pathname !== '/app/onboarding') return <Navigate to="/app/onboarding" replace />
+  const editor = canEdit(tenant?.role)
+  // Sales don't open setup pages; an invite link still reaches the join screen.
+  if (tenant && !editor && EDITOR_PAGES.some((p) => loc.pathname.startsWith(p)) && !(loc.pathname === '/app/onboarding' && loc.search.includes('invite='))) return <Navigate to="/app" replace />
+  // No venue yet (e.g. on the join screen): no pages to go to.
+  const nav = tenants.length ? NAV.filter((n) => editor || !EDITOR_PAGES.includes(n.to)) : []
   const venuePicker = tenants.length > 1 ? (
     <select className="field !py-2 text-sm" value={tenant?.id} onChange={(e) => setTenant(e.target.value)} aria-label="Venue">
       {tenants.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
@@ -48,7 +54,7 @@ export function StaffLayout() {
   )
   const navList = (
     <nav className="flex flex-col gap-1" aria-label="Main">
-      {NAV.map((n) => (
+      {nav.map((n) => (
         <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => `rounded-[10px] px-3 py-2.5 lg:py-2 text-[16px] lg:text-[15px] border-2 ${isActive ? 'bg-white border-ink font-bold' : 'border-transparent text-ink hover:bg-white/60'}`}>
           {n.label}
         </NavLink>
@@ -64,7 +70,7 @@ export function StaffLayout() {
           <span className="h-8 w-8 shrink-0 rounded-full border-2 border-ink bg-blush grid place-items-center text-[12px] font-bold">{initials(me.name || me.email)}</span>
           <span className="min-w-0">
             <span className="block truncate text-[14px] font-semibold">{me.name || me.email}</span>
-            {tenant?.role && <span className="block text-[13px] text-soft">{tenant.role === 'owner' ? 'Account owner' : 'Team'}</span>}
+            {tenant?.role && <span className="block text-[13px] text-soft">{tenant.role === 'owner' ? 'Account owner' : tenant.role === 'sales' ? 'Sales' : 'Editor'}</span>}
           </span>
         </div>
       )}
@@ -109,7 +115,7 @@ export function StaffLayout() {
         <div className="mt-auto">{footer}</div>
       </aside>
       <main className="min-w-0 p-4 sm:p-6 lg:p-10 max-w-6xl w-full">
-        {onboardingStep && onboardingStep !== 'done' && loc.pathname !== '/app/onboarding' && (
+        {editor && onboardingStep && onboardingStep !== 'done' && loc.pathname !== '/app/onboarding' && (
           <div className="mb-6 rounded-[14px] bg-accent-soft text-ink px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3">
             <span>Your venue setup isn't finished yet.</span>
             <Link to="/app/onboarding" className="btn btn-primary !py-1.5">Continue setup →</Link>

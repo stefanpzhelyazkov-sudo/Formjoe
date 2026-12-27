@@ -132,3 +132,57 @@ ${quote(p.note)}`,
     }),
   }
 }
+
+/**
+ * FormJoe's own layout, for emails from FormJoe to a venue's team (invites). Mist page, white card,
+ * the wordmark with its azure full stop, azure main button with an ink outline. No venue branding.
+ */
+export function formjoeLayout(o: { locale: Locale; preheader: string; heading: string; body: string; cta: { label: string; url: string }; footer: string }): string {
+  const AZURE = '#2f6bff'
+  const MIST = '#eef0f4'
+  const serif = "'Literata',Georgia,'Times New Roman',serif"
+  const sans = "Manrope,'Segoe UI',Arial,sans-serif"
+  const mark = `<span style="font-family:${serif};font-weight:600;font-size:26px;color:${INK};letter-spacing:-0.01em">form<i>joe</i></span><span style="display:inline-block;width:9px;height:9px;border-radius:50% 50% 50% 0;background:${AZURE};margin-left:2px"></span>`
+  return `<!doctype html><html lang="${o.locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head>
+<body style="margin:0;background:${MIST}">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(o.preheader)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${MIST}"><tr><td align="center" style="padding:32px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px">
+<tr><td style="padding:0 4px 18px">${mark}</td></tr>
+<tr><td style="background:#ffffff;border:1px solid ${LINE};border-radius:14px;padding:32px 28px;font-family:${sans};font-size:16px;line-height:1.6;color:${INK}">
+<h1 style="font-family:${serif};font-weight:600;font-size:26px;line-height:1.2;margin:0 0 14px;color:${INK}">${o.heading}</h1>
+${o.body}
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:26px 0 6px"><tr><td style="background:${AZURE};border:2px solid ${INK};border-radius:10px">
+<a href="${esc(o.cta.url)}" style="display:inline-block;padding:12px 22px;font-family:${sans};font-weight:700;font-size:15px;color:#ffffff;text-decoration:none">${o.cta.label}</a>
+</td></tr></table>
+<p style="margin:14px 0 0;font-size:13px;color:${SOFT}">${T({ en: 'Button not working? Paste this into your browser:', bg: 'Бутонът не работи? Поставете това в браузъра:' }, o.locale)}<br><a href="${esc(o.cta.url)}" style="color:#2456d6;word-break:break-all">${esc(o.cta.url)}</a></p>
+</td></tr>
+<tr><td style="padding:18px 4px 0;font-family:${sans};font-size:12px;line-height:1.5;color:${SOFT}">${o.footer}</td></tr>
+</table></td></tr></table></body></html>`
+}
+
+/** Invitation to join a venue's team on FormJoe. Short, plain, in Joe's voice: what it is, what you can do, one button. */
+export function inviteEmail(l: Locale, p: { venue: string; invitedBy?: string | null; email: string; role: 'editor' | 'sales'; url: string; expiresAt: string }): Email {
+  const who = p.invitedBy ? esc(p.invitedBy) : T({ en: 'Your team', bg: 'Вашият екип' }, l)
+  const venue = esc(p.venue)
+  const can = p.role === 'editor'
+    ? T({ en: 'You can set up the venue: halls, menus, prices, terms and rules. You can also answer requests and send offers.', bg: 'Можете да настройвате мястото: зали, менюта, цени, условия и правила. Можете и да отговаряте на запитвания и да изпращате оферти.' }, l)
+    : T({ en: 'You can answer requests, send clients their links and offers, and confirm events. The setup stays with the editors.', bg: 'Можете да отговаряте на запитвания, да изпращате на клиентите линкове и оферти и да потвърждавате събития. Настройките остават при редакторите.' }, l)
+  const level = p.role === 'editor' ? T({ en: 'Editor', bg: 'Редактор' }, l) : T({ en: 'Sales', bg: 'Продажби' }, l)
+  return {
+    subject: T({ en: `Join ${p.venue} on FormJoe`, bg: `Присъединете се към ${p.venue} във FormJoe` }, l),
+    html: formjoeLayout({
+      locale: l,
+      preheader: T({ en: `${p.invitedBy ?? 'Your team'} invited you to ${p.venue}. One click and you're in.`, bg: `${p.invitedBy ?? 'Вашият екип'} ви кани в ${p.venue}. Едно кликване и сте вътре.` }, l),
+      heading: T({ en: `Join the ${venue} team.`, bg: `Присъединете се към екипа на ${venue}.` }, l),
+      body: `<p style="margin:0 0 12px">${T({ en: `${who} invited you to ${venue} on FormJoe. It's where your event offers get built: clients choose, Joe prices it, you confirm.`, bg: `${who} ви кани в екипа на ${venue} във FormJoe. Тук се правят офертите за събития: клиентите избират, Джо смята цената, вие потвърждавате.` }, l)}</p>
+<p style="margin:0 0 12px"><span style="display:inline-block;background:#ffc2d1;border:1px solid ${INK};border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700">${level}</span></p>
+<p style="margin:0">${can}</p>`,
+      cta: { label: T({ en: 'Join the team', bg: 'Влезте в екипа' }, l), url: p.url },
+      footer: T({
+        en: `Sign in with <b>${esc(p.email)}</b>, with Google or a password. The invite works for that address only and is valid until ${longDate(p.expiresAt, l)}.<br>Not expecting this? Ignore it and nothing happens.`,
+        bg: `Влезте с <b>${esc(p.email)}</b> чрез Google или с парола. Поканата важи само за този адрес и е валидна до ${longDate(p.expiresAt, l)}<br>Не очаквахте това? Просто го игнорирайте.`,
+      }, l),
+    }),
+  }
+}

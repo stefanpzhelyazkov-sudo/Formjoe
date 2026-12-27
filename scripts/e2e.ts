@@ -166,8 +166,28 @@ check('MCP search_spaces returns fitting spaces', search.data.result?.structured
 const note = await mcp({ jsonrpc: '2.0', method: 'notifications/initialized' })
 check('MCP notification → 202', note.status === 202)
 
-// Before launch: a login nobody invited is closed again; team members never are.
+// Team access: invite at a level, change it, and Sales can't change the setup.
+const TID = 't_kitchen59'
 const as = (sub: string) => ({ authorization: `Bearer x.${Buffer.from(JSON.stringify({ sub })).toString('base64url')}.x` })
+const tinv = await call('staff/team/invite', { tenantId: TID, email: 'new.sales@kitchen59.test', role: 'sales' }, auth)
+check('invite at Sales level', tinv.status === 201 && tinv.data?.role === 'sales' && typeof tinv.data?.token === 'string', tinv.data)
+const reinv = await call('staff/team/invite', { tenantId: TID, email: 'New.Sales@kitchen59.test', role: 'manager' }, auth)
+check('inviting the same email again updates the one invite', reinv.status === 200 && reinv.data?.id === tinv.data?.id && reinv.data?.role === 'manager', reinv.data)
+const peek = await call(`public/invite/${tinv.data?.token}`)
+check('invite preview shows venue, email and level', peek.data?.valid === true && peek.data?.email === 'new.sales@kitchen59.test' && peek.data?.role === 'editor', peek.data)
+const maria = as('22222222-2222-2222-2222-222222222222')
+const toSales = await call('staff/team/role', { tenantId: TID, userId: '22222222-2222-2222-2222-222222222222', role: 'sales' }, auth)
+check('the owner changes a member to Sales', toSales.data?.ok === true, toSales.data)
+const blocked = await call('staff/setup/extract', { tenantId: TID, name: 'x.txt', text: 'hello', focus: 'spaces' }, maria)
+check('Sales cannot use the setup assistant', blocked.status === 403, blocked)
+const noInvite = await call('staff/team/invite', { tenantId: TID, email: 'x@y.test', role: 'manager' }, maria)
+check('Sales cannot invite people', noInvite.status === 403, noInvite)
+const notOwner = await call('staff/team/role', { tenantId: TID, userId: '11111111-1111-1111-1111-111111111111', role: 'sales' }, maria)
+check('only the owner changes access', notOwner.status === 403, notOwner)
+await call('staff/team/role', { tenantId: TID, userId: '22222222-2222-2222-2222-222222222222', role: 'manager' }, auth)
+await call('staff/team/cancel-invite', { tenantId: TID, inviteId: tinv.data?.id }, auth)
+
+// Before launch: a login nobody invited is closed again; team members never are.
 const owner = await call('staff/account/close-unused', {}, { authorization: `Bearer ${JWT}` })
 check('a venue owner is never closed', owner.data?.closed === false, owner.data)
 const member = await call('staff/account/close-unused', {}, as('22222222-2222-2222-2222-222222222222'))

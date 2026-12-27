@@ -11,14 +11,16 @@ export interface Member {
   name: string
   email: string
   owner: boolean
+  role?: 'owner' | 'manager' | 'sales'
   joinedAt?: string
   lastActiveAt?: string | null
 }
 export interface TeamData {
   me: string
   iAmOwner: boolean
+  myRole?: 'owner' | 'manager' | 'sales'
   members: Member[]
-  invites: { id: string; email: string; token: string; created_at: string; expires_at?: string }[]
+  invites: { id: string; email: string; token: string; role?: 'manager' | 'sales'; created_at: string; expires_at?: string }[]
 }
 
 let cache: { tenantId: string; data: TeamData } | null = null

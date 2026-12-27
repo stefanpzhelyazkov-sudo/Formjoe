@@ -95,3 +95,8 @@ input, select, textarea, button { font: inherit; color: inherit; }
 }
 
 @media print { .no-print { display: none !important; } body { background: white; } }
+
+/* Catalog for Sales (view only): rows stay readable, every add/edit control is hidden. */
+fieldset.view-only:disabled button:not([data-row]), fieldset.view-only:disabled input[type=file], fieldset.view-only:disabled label:has(> input[type=file]) { display: none; }
+fieldset.view-only:disabled button[data-row] { cursor: default; }
+fieldset.view-only:disabled button[data-row]:hover { background: transparent; }

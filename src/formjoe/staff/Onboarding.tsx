@@ -11,7 +11,8 @@ import { CatIcon } from '../ui/icons'
 import { PackageExample } from './package-example'
 import { fn } from '../lib/api'
 import { maySignUp } from '../lib/launch'
-import { NotOpenYet } from './Login'
+import { NotOpenYet, type InviteInfo } from './Login'
+import { LEVELS } from './access'
 
 /** Before launch, a new login with no venue and no invite is closed again and signed out; they see the launch list. */
 function ClosedSignup() {
@@ -20,10 +21,15 @@ function ClosedSignup() {
   useEffect(() => {
     if (once.current) return
     once.current = true
-    void fn<{ closed: boolean }>('staff', 'account/close-unused', { method: 'POST', body: { early: maySignUp() } })
-      .catch(() => null)
+    void fn<{ closed: boolean; invite?: string | null }>('staff', 'account/close-unused', { method: 'POST', body: { early: maySignUp() } })
+      .then((r) => {
+        // Invited, but the invite link got lost on the way in: take them to it instead.
+        if (r?.invite) { window.location.replace(`/app/onboarding?invite=${r.invite}`); throw new Error('redirect') }
+        return r
+      })
+      .catch((e) => { if ((e as Error).message === 'redirect') throw e; return null })
       // Signed out, the app would bounce to sign-in; send them to the launch list instead.
-      .finally(() => { void supabase.auth.signOut().finally(() => { setDone(true); window.location.replace('/app/signup') }) })
+      .then(() => { void supabase.auth.signOut().finally(() => { setDone(true); window.location.replace('/app/signup') }) }, () => undefined)
   }, [])
   if (!done) return <main className="min-h-screen grid place-items-center text-soft">One moment…</main>
   return <NotOpenYet />
@@ -1299,21 +1305,55 @@ function LiveStep({ catalog, row, percent, canGoLive, onDone, onBack }: { catalo
 // ─────────────────────────────── Invites ───────────────────────────────
 
 function AcceptInvite({ token }: { token: string }) {
-  const { refreshTenants, setTenant } = useSession()
+  const { session, refreshTenants, setTenant } = useSession()
   const nav = useNavigate()
   const [err, setErr] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [info, setInfo] = useState<InviteInfo | null>(null)
+  useEffect(() => {
+    fetch(`/fn/public/invite/${token}`).then((r) => r.json()).then(setInfo).catch(() => setInfo({ valid: false }))
+  }, [token])
+  const me = session?.user.email?.toLowerCase() ?? ''
+  const wrongEmail = !!info?.valid && !!info.email && me !== info.email.toLowerCase()
   const accept = async () => {
+    setBusy(true)
+    setErr(null)
     const { data, error } = await supabase.rpc('accept_invite', { p_token: token })
+    setBusy(false)
     if (error) return setErr(error.message)
     await refreshTenants()
     setTenant(data as string)
     nav('/app')
   }
+  const switchAccount = async () => {
+    await supabase.auth.signOut()
+    window.location.replace(`/app/login?next=${encodeURIComponent(`/app/onboarding?invite=${token}`)}`)
+  }
+  if (!info) return <div className="text-soft">One moment…</div>
+  if (!info.valid)
+    return (
+      <div className="max-w-md card p-6 space-y-3">
+        <h1 className="font-display text-2xl">This invite has expired</h1>
+        <p className="text-soft">It was already used, cancelled or is more than 14 days old. Ask your team to send a new one.</p>
+      </div>
+    )
+  const level = LEVELS[info.role === 'sales' ? 'sales' : 'editor']
   return (
     <div className="max-w-md card p-6 space-y-4">
-      <h1 className="font-display text-2xl">Join your team</h1>
-      <p className="text-soft">You were invited to a venue on FormJoe.</p>
-      <button className="btn btn-primary" onClick={accept}>Accept invitation</button>
+      <h1 className="font-display text-2xl">Join {info.venue}</h1>
+      <p>{info.invitedBy ?? 'Your team'} invited you to the {info.venue} team on FormJoe.</p>
+      <div className="rounded-[12px] border-2 border-ink bg-blush p-3">
+        <div className="font-bold">{level.label}</div>
+        <div className="text-sm">{level.can}</div>
+      </div>
+      {wrongEmail ? (
+        <>
+          <p className="text-sm rounded-xl px-3 py-2 bg-warn-soft text-warn">This invite is for <b>{info.email}</b>, but you're signed in as <b>{me}</b>.</p>
+          <button className="btn btn-primary" onClick={switchAccount}>Sign in as {info.email}</button>
+        </>
+      ) : (
+        <button className="btn btn-primary" disabled={busy} onClick={accept}>{busy ? '…' : 'Join the team'}</button>
+      )}
       {err && <p className="text-bad text-sm">{err}</p>}
     </div>
   )

@@ -87,7 +87,6 @@ const DEFAULTS: Record<string, () => Row> = {
   rules: () => ({ id: randomUUID(), status: 'draft', sort: 0, created_at: now() }),
   inquiry_messages: () => ({ id: seq++, created_at: now() }),
   setup_messages: () => ({ id: seq++, created_at: now(), attachments: [] }),
-  tenant_invites: () => ({ id: randomUUID(), token: randomBytes(24).toString('hex'), created_at: now() }),
   api_keys: () => ({ id: randomUUID(), created_at: now(), scopes: ['catalog:read', 'inquiries:write'] }),
 }
 const PK: Record<string, string[]> = { space_setups: ['space_id', 'setup_style_id'], tenant_members: ['tenant_id', 'user_id'] }

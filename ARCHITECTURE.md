@@ -151,8 +151,13 @@ Nothing in the catalog is a preset. F&B categories, setups, event types, extras 
 tenant data — created, renamed, reordered and deleted by the venue. Code never branches on a
 category's name or id; behaviour comes from `presentation` and explicit flags only.
 
-## Team (no hierarchy)
-Everyone on a venue's team sees and does everything. The only role that matters is the **account owner** (`tenant_members.role = 'owner'`): billing, removing people and handing the account over (`staff/team/transfer`). Everyone else is stored as `manager`; `sales` is legacy and converted by `20261223000000_flat_team.sql`. Names and emails come from sign-in accounts through `staff/team` (auth admin); the UI reads them via `useTeam()` in `staff/people.tsx`. Each request has one handler (`inquiries.assigned_to`): staff links start with their creator, public requests start unassigned, and Take over / Hand to (`staff/inquiries/:id/assign`) is logged on the timeline.
+## Team: two access levels
+Everyone on a venue's team sees and works every request (inquiries RLS is `is_member`). Access is chosen per invite and changed by the account owner on the Team page (`staff/team/role`):
+- **Editor** (`manager`, and the owner): everything, including the setup (catalog, Setup assistant, Terms & rules, Settings, API) and inviting people.
+- **Sales** (`sales`): inquiries, pipeline, clients, links, offers, change requests and confirming events. The catalog is view-only; setup pages are hidden (`staff/access.ts`) and refused by the server (`EDITORS` in `backend/staff/handler.ts`) and the database (catalog, rules, fees, tenants, setup_messages write policies are owner/manager; `20261228000000_team_access.sql`).
+The **account owner** (`role = 'owner'`) also removes people, changes access, hands the account over (`staff/team/transfer`) and manages API keys.
+Invites (`tenant_invites`): `staff/team/invite { email, role }` emails a FormJoe-branded invite (`inviteEmail` in `domain/emails.ts`) when Resend is set up, and the Team page copies the link otherwise. `staff/team/resend-invite` sends it again and extends it by 14 days. An invite only works for its email (`accept_invite` checks the signed-in email) and never lowers an owner. The sign-in page reads `GET /fn/public/invite/{token}` to greet the person, and Google sign-in returns to the invite. If the link is lost on the way, `staff/account/close-unused` sees the pending invite and sends them back to it instead of the launch list.
+Names and emails come from sign-in accounts through `staff/team` (auth admin); the UI reads them via `useTeam()` in `staff/people.tsx`. Each request has one handler (`inquiries.assigned_to`): staff links start with their creator, public requests start unassigned, and Take over / Hand to (`staff/inquiries/:id/assign`) is logged on the timeline.
 
 ## Terms & rules (one onboarding step)
 Onboarding has 8 steps; "Terms & rules" replaced the separate Terms and House rules steps (a saved step `rules` resumes at `terms`).

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Wordmark } from '../ui/brand'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { signInWithGoogle } from '../lib/oauth'
@@ -9,8 +9,9 @@ import { Label } from '../ui/fields'
 import { useSession } from './session'
 
 type Mode = 'signin' | 'signup' | 'forgot'
+export interface InviteInfo { valid: boolean; venue?: string; email?: string; role?: 'editor' | 'sales'; invitedBy?: string | null; expiresAt?: string }
 
-function GoogleButton({ label }: { label: string }) {
+function GoogleButton({ label, next }: { label: string; next?: string }) {
   const [err, setErr] = useState<string | null>(null)
   return (
     <div>
@@ -20,7 +21,8 @@ function GoogleButton({ label }: { label: string }) {
         onClick={async () => {
           setErr(null)
           try {
-            await signInWithGoogle()
+            // Come back to where they were going (e.g. their team invite), not just the home screen.
+            await signInWithGoogle(`${location.origin}${next && next.startsWith('/app') ? next : '/app'}`)
           } catch (e) {
             setErr((e as Error).message)
           }
@@ -85,7 +87,17 @@ export function Login() {
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [open] = useState(() => maySignUp(loc.search))
-  if (session) return <Navigate to={params.get('next') || '/app'} replace />
+  const next = params.get('next') || ''
+  const inviteToken = /[?&]invite=([\w-]+)/.exec(next)?.[1] ?? null
+  const [invite, setInvite] = useState<InviteInfo | null>(null)
+  useEffect(() => {
+    if (!inviteToken) return
+    fetch(`/fn/public/invite/${inviteToken}`).then((r) => r.json()).then((d: InviteInfo) => {
+      setInvite(d)
+      if (d.valid && d.email) setF((x) => ({ ...x, email: x.email || d.email! }))
+    }).catch(() => undefined)
+  }, [inviteToken])
+  if (session) return <Navigate to={next || '/app'} replace />
   if (mode === 'signup' && !open) return <NotOpenYet onSignIn={() => setMode('signin')} />
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setF({ ...f, [k]: e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value })
@@ -104,12 +116,12 @@ export function Login() {
           email: f.email,
           password: f.password,
           options: {
-            emailRedirectTo: `${location.origin}/app`,
+            emailRedirectTo: `${location.origin}${next.startsWith('/app') ? next : '/app'}`,
             data: { full_name: f.fullName.trim(), company_name: f.company.trim(), phone: f.phone.trim(), locale: f.locale, accepted_terms: true },
           },
         })
         if (error) throw error
-        if (!data.session) setMsg({ kind: 'ok', text: `We sent a confirmation link to ${f.email}. Open it to continue setting up your venue.` })
+        if (!data.session) setMsg({ kind: 'ok', text: invite?.valid ? `We sent a confirmation link to ${f.email}. Open it to join ${invite.venue}.` : `We sent a confirmation link to ${f.email}. Open it to continue setting up your venue.` })
       } else {
         const { error } = await supabase.auth.resetPasswordForEmail(f.email, { redirectTo: `${location.origin}/app/reset-password` })
         if (error) throw error
@@ -141,15 +153,19 @@ export function Login() {
         <form onSubmit={submit} className="w-full max-w-md space-y-4">
           <div className="lg:hidden mb-2"><Wordmark size={30} /></div>
           <div>
-            <h1 className="font-display text-3xl">{mode === 'signup' ? 'Create your account' : mode === 'forgot' ? 'Reset your password' : 'Welcome back'}</h1>
+            <h1 className="font-display text-3xl">{invite?.valid && mode !== 'forgot' ? `Join ${invite.venue}` : mode === 'signup' ? 'Create your account' : mode === 'forgot' ? 'Reset your password' : 'Welcome back'}</h1>
             <p className="text-soft mt-1">
-              {mode === 'signup' ? 'Set up your venue in a few guided steps.' : mode === 'forgot' ? "We'll email you a reset link." : 'Sign in to your venue.'}
+              {invite?.valid && mode !== 'forgot'
+                ? `${invite.invitedBy ?? 'Your team'} invited you as ${invite.role === 'sales' ? 'Sales' : 'Editor'}. ${mode === 'signup' ? 'Create your account' : 'Sign in'} with ${invite.email}.`
+                : mode === 'signup' ? 'Set up your venue in a few guided steps.' : mode === 'forgot' ? "We'll email you a reset link." : 'Sign in to your venue.'}
             </p>
+            {invite?.valid && mode === 'signin' && <p className="text-sm text-soft mt-2">First time here? <button type="button" className="underline text-ink" onClick={() => setMode('signup')}>Create your account</button></p>}
+            {invite && !invite.valid && <p className="text-sm rounded-xl px-3 py-2 mt-3 bg-warn-soft text-warn">This invite has expired or was already used. Ask your team for a new one.</p>}
           </div>
 
           {mode !== 'forgot' && (
             <>
-              <GoogleButton label={mode === 'signup' ? 'Sign up with Google' : 'Continue with Google'} />
+              <GoogleButton next={next} label={mode === 'signup' ? 'Sign up with Google' : 'Continue with Google'} />
               <div className="flex items-center gap-3 text-xs text-mute"><span className="h-px flex-1 bg-line" />or with email<span className="h-px flex-1 bg-line" /></div>
             </>
           )}
@@ -157,7 +173,7 @@ export function Login() {
           {mode === 'signup' && (
             <div className="grid grid-cols-2 gap-3">
               <label className="col-span-2"><Label>Full name</Label><input className="field" value={f.fullName} onChange={set('fullName')} autoComplete="name" required /></label>
-              <label className="col-span-2"><Label hint="the business that operates the venue">Company name</Label><input className="field" value={f.company} onChange={set('company')} autoComplete="organization" required /></label>
+              {!invite?.valid && <label className="col-span-2"><Label hint="the business that operates the venue">Company name</Label><input className="field" value={f.company} onChange={set('company')} autoComplete="organization" required /></label>}
               <label><Label>Phone</Label><input className="field" type="tel" value={f.phone} onChange={set('phone')} autoComplete="tel" placeholder="+359 …" /></label>
               <label><Label>Language</Label><select className="field" value={f.locale} onChange={set('locale')}><option value="en">English</option><option value="bg">Български</option></select></label>
             </div>

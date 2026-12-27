@@ -6,7 +6,8 @@ import type { Blackout, Catalog, EventType, Extra, FnbCategory, FnbItem, Locatio
 import { money } from '../lib/format'
 import { supabase, table } from '../lib/supabase'
 import { Chips, Drawer, Label, LField, NumberField, PageHead, PriceField, Toggle } from '../ui/fields'
-import { useCatalog } from './session'
+import { useCatalog, useSession } from './session'
+import { canEdit } from './access'
 import { PackageExample } from './package-example'
 import { AmenityChips } from './amenities'
 import { isPackMenu, packMenuToItem } from '@domain/packs.ts'
@@ -61,6 +62,8 @@ export function Images({ tenantId, value, onChange }: { tenantId: string; value:
 
 export function CatalogEditor() {
   const { catalog, reload } = useCatalog()
+  const { tenant } = useSession()
+  const editor = canEdit(tenant?.role)
   const [tab, setTab] = useState<Tab>(() => (typeof location !== 'undefined' && new URLSearchParams(location.search).get('tab') === 'fees' ? 'Fees' : 'Spaces'))
   const locName = (id?: string) => (id ? n(catalog?.locations.find((l) => l.id === id)?.name ?? {}) : '')
   const [edit, setEdit] = useState<{ kind: string; value: unknown } | null>(null)
@@ -70,10 +73,12 @@ export function CatalogEditor() {
 
   return (
     <div>
-      <PageHead title="Catalog" sub="Everything here is yours to add, rename, reorder or delete. Clients only ever see active spaces." />
+      <PageHead title="Catalog" sub={editor ? 'Everything here is yours to add, rename, reorder or delete. Clients only ever see active spaces.' : 'What clients can book: halls, menus, services and prices. You can look; editors change it.'} />
+      {!editor && <p className="mb-4 rounded-[12px] bg-accent-soft px-4 py-2.5 text-sm">View only. Something wrong or missing? Tell an editor on your team.</p>}
       <div className="flex flex-wrap gap-2 mb-5">
         {TABS.map((t) => <button key={t} onClick={() => setTab(t)} className={`tab ${tab === t ? 'tab-on' : ''}`}>{t}</button>)}
       </div>
+      <fieldset disabled={!editor} className="contents view-only">
 
       {tab === 'Locations' && (
         <>
@@ -161,7 +166,8 @@ export function CatalogEditor() {
         />
       )}
 
-      {edit && <Editor catalog={catalog} kind={edit.kind} initial={edit.value} onClose={close} />}
+      </fieldset>
+      {edit && editor && <Editor catalog={catalog} kind={edit.kind} initial={edit.value} onClose={close} />}
     </div>
   )
 }
@@ -172,7 +178,7 @@ export function List({ rows, add }: { rows: { key: string; title: string; sub?: 
   return (
     <div className="card divide-y divide-line">
       {rows.map((r) => (
-        <button key={r.key} onClick={r.onClick} className="w-full text-left px-5 py-3 flex items-center gap-4 hover:bg-voice-soft">
+        <button key={r.key} data-row onClick={r.onClick} className="w-full text-left px-5 py-3 flex items-center gap-4 hover:bg-voice-soft">
           {r.img !== undefined && (r.img ? <img src={r.img} alt="" className="h-12 w-16 rounded-lg object-cover" /> : <div className="h-12 w-16 rounded-lg bg-cream" />)}
           {r.iconKey && <CatIcon value={r.iconKey} size={22} className="text-soft" />}
           <div className="flex-1 min-w-0"><div className="font-medium truncate">{r.title || 'Untitled'} {r.badge && <span className="chip !bg-warn-soft !text-warn ml-1">{r.badge}</span>}{!r.badge && isImported(r.key) && <span className="chip chip-pending ml-1" title="Added from your files. Open and save it to confirm.">imported</span>}</div>{r.sub && <div className="text-sm text-soft truncate">{r.sub}</div>}</div>
