@@ -166,5 +166,16 @@ check('MCP search_spaces returns fitting spaces', search.data.result?.structured
 const note = await mcp({ jsonrpc: '2.0', method: 'notifications/initialized' })
 check('MCP notification → 202', note.status === 202)
 
+// Before launch: a login nobody invited is closed again; team members never are.
+const as = (sub: string) => ({ authorization: `Bearer x.${Buffer.from(JSON.stringify({ sub })).toString('base64url')}.x` })
+const owner = await call('staff/account/close-unused', {}, { authorization: `Bearer ${JWT}` })
+check('a venue owner is never closed', owner.data?.closed === false, owner.data)
+const member = await call('staff/account/close-unused', {}, as('22222222-2222-2222-2222-222222222222'))
+check('a team member is never closed', member.data?.closed === false, member.data)
+const tester = await call('staff/account/close-unused', { early: true }, as('33333333-3333-3333-3333-333333333333'))
+check('an early tester is kept', tester.data?.closed === false, tester.data)
+const stranger = await call('staff/account/close-unused', {}, as('33333333-3333-3333-3333-333333333333'))
+check('an uninvited Google login is closed', stranger.data?.closed === true, stranger.data)
+
 console.log(failures ? `\n${failures} check(s) failed` : '\nAll checks passed')
 process.exit(failures ? 1 : 0)

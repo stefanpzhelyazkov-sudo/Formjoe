@@ -71,6 +71,8 @@ tbl('tenant_members').push({ tenant_id: tid, user_id: '22222222-2222-2222-2222-2
 const DEV_USERS: Record<string, Row> = {
   [DEV_USER]: { email: 'dev@formjoe.test', user_metadata: { first_name: 'Dev', last_name: 'Owner' }, last_sign_in_at: new Date().toISOString() },
   '22222222-2222-2222-2222-222222222222': { email: 'maria@formjoe.test', user_metadata: { full_name: 'Maria Petrova' }, last_sign_in_at: new Date(Date.now() - 3 * 3_600_000).toISOString() },
+  // A Google login nobody invited (no venue): closed again before launch.
+  '33333333-3333-3333-3333-333333333333': { email: 'stranger@gmail.test', user_metadata: {}, last_sign_in_at: new Date().toISOString() },
 }
 
 const now = () => new Date().toISOString()
@@ -256,6 +258,7 @@ createServer(async (req, res) => {
     const admin = url.pathname.match(/^\/auth\/v1\/admin\/users\/([\w-]+)$/)
     if (admin) {
       const u = DEV_USERS[admin[1]]
+      if (req.method === 'DELETE') { delete DEV_USERS[admin[1]]; return u ? send(res, 200, {}) : send(res, 404, { message: 'User not found' }) }
       return u ? send(res, 200, { id: admin[1], aud: 'authenticated', ...u }) : send(res, 404, { message: 'User not found' })
     }
     if (url.pathname === '/auth/v1/user') {

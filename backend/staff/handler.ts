@@ -1,5 +1,6 @@
 /**
  * Staff actions that need the server (AI, email, multi-row writes). Auth: Supabase JWT.
+ *   POST /staff/account/close-unused   { early? } → { closed } (before launch: removes a login with no venue and no invite)
  *   POST /staff/setup/extract         { tenantId, name, text, focus } → { text } | { error } (one file, only one step's part)
  *   POST /staff/setup/read            { tenantId, name, images[] } → { text } | { error } (one uploaded file, nothing saved)
  *   POST /staff/setup/turn            { tenantId, message, attachments[] } → proposed patch (saved, not applied)
@@ -41,6 +42,23 @@ export const handler = wrap(async (req) => {
   const [a, b, c] = segments(req, 'staff')
   // deno-lint-ignore no-explicit-any
   const input = await body<Record<string, any>>(req)
+
+  // Before launch: a login nobody invited (e.g. "Continue with Google" by a stranger) is removed again,
+  // so the only accounts are the team's. Never touches anyone with a venue or a pending invite.
+  if (a === 'account' && b === 'close-unused') {
+    if (input.early === true) return json({ closed: false })
+    // Read real rows (not a count) and stop at any doubt: an error never deletes.
+    const { data: mem, error: e1 } = await db().from('tenant_members').select('user_id').eq('user_id', userId).limit(1)
+    if (e1 || !Array.isArray(mem) || mem.length) return json({ closed: false })
+    const { data: who } = await db().auth.admin.getUserById(userId)
+    const email = who?.user?.email?.toLowerCase()
+    if (!email) return json({ closed: false })
+    const { data: inv, error: e2 } = await db().from('tenant_invites').select('id').ilike('email', email).is('accepted_at', null).limit(1)
+    if (e2 || !Array.isArray(inv) || inv.length) return json({ closed: false })
+    const { error } = await db().auth.admin.deleteUser(userId)
+    if (error) throw new HttpError(500, 'Could not close the account.')
+    return json({ closed: true })
+  }
 
   if (a === 'import' && b === 'venue') {
     const url = String(input.url ?? '').trim().slice(0, 500)

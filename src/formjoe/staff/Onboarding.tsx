@@ -12,6 +12,22 @@ import { PackageExample } from './package-example'
 import { fn } from '../lib/api'
 import { maySignUp } from '../lib/launch'
 import { NotOpenYet } from './Login'
+
+/** Before launch, a new login with no venue and no invite is closed again and signed out; they see the launch list. */
+function ClosedSignup() {
+  const [done, setDone] = useState(false)
+  const once = useRef(false)
+  useEffect(() => {
+    if (once.current) return
+    once.current = true
+    void fn<{ closed: boolean }>('staff', 'account/close-unused', { method: 'POST', body: { early: maySignUp() } })
+      .catch(() => null)
+      // Signed out, the app would bounce to sign-in; send them to the launch list instead.
+      .finally(() => { void supabase.auth.signOut().finally(() => { setDone(true); window.location.replace('/app/signup') }) })
+  }, [])
+  if (!done) return <main className="min-h-screen grid place-items-center text-soft">One moment…</main>
+  return <NotOpenYet />
+}
 import { supabase } from '../lib/supabase'
 import { checkRules } from '@domain/rules.ts'
 import { Label, LField, NumberField } from '../ui/fields'
@@ -150,7 +166,7 @@ export function Onboarding() {
 
   if (invite) return <AcceptInvite token={invite} />
   // Someone who came in with Google before launch: no new venues yet.
-  if (!tenant && !maySignUp()) return <NotOpenYet />
+  if (!tenant && !maySignUp()) return <ClosedSignup />
 
   const idx = STEPS.findIndex((s) => s.key === step)
   const next = STEPS[idx + 1]?.key ?? 'done'
