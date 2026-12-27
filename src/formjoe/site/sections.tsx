@@ -802,12 +802,9 @@ export function TwoWays({ v }: Props) {
           <h2 className="s-h2" style={{ flex: '1 1 520px', maxWidth: '800px' }}>
             The same event, booked two ways
           </h2>
-          <button className="s-btn s-wh" type="button" onClick={v.replay} style={{ minHeight: '50px', color: '#111111' }}>
-            Play it again
-          </button>
         </div>
-        <div className="s-race" data-race="">
-          <div className="s-lane" style={{ background: '#EEF0F4', color: '#111111' }}>
+        <div className="s-race">
+          <div className="s-lane" data-lane="mail" style={{ background: '#EEF0F4', color: '#111111' }}>
             <div className="s-lhead">
               <b className="s-mcount">{v.mc}</b>
               <p>
@@ -827,7 +824,7 @@ export function TwoWays({ v }: Props) {
               {v.leftNote}
             </p>
           </div>
-          <div className="s-lane" style={{ background: '#2F6BFF', color: '#FFFFFF' }}>
+          <div className="s-lane" data-lane="link" style={{ background: '#2F6BFF', color: '#FFFFFF' }}>
             <div className="s-lhead">
               <b className="s-mcount">1</b>
               <p>

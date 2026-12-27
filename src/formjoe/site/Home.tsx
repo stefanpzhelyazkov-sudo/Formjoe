@@ -26,6 +26,8 @@ import './site.css'
  * first one opens a "tell me when you open" form (Waitlist.tsx, lib/launch.ts).
  */
 type Timer = ReturnType<typeof setInterval>
+type Lane = 'mail' | 'link'
+const LANES: Lane[] = ['mail', 'link']
 type State = {
   /** Hero demo: which step of the chat, what the client picked, and whether it plays by itself. */
   step: number
@@ -88,6 +90,7 @@ export class Home extends Component<object, State> {
   private dt?: Timer
   private mt?: Timer
   private tt?: Timer
+  private again: Partial<Record<Lane, Timer>> = {}
   private raf = 0
   private tf = 0
   private taken = false
@@ -141,8 +144,12 @@ export class Home extends Component<object, State> {
     this.mq = mq
     this.onMq = () => {
       clearInterval(this.wt)
-      if (mq.matches) this.setState({ auto: false })
-      else this.wt = setInterval(() => this.setState((s) => ({ w: s.w + 1 })), 3200)
+      if (mq.matches) {
+        clearInterval(this.mt)
+        ;[this.tt, this.again.mail, this.again.link].forEach(clearTimeout)
+        this.mailIo?.disconnect()
+        this.setState({ auto: false, count: MAIL.length, tap: TAPS.length })
+      } else this.wt = setInterval(() => this.setState((s) => ({ w: s.w + 1 })), 3200)
     }
     mq.addEventListener('change', this.onMq)
     this.onMq()
@@ -196,18 +203,15 @@ export class Home extends Component<object, State> {
       if (n) this.demoIo.observe(n)
     }
     this.mailIo = new IntersectionObserver(
-      (es) => {
-        if (es.some((e) => e.isIntersecting)) {
-          this.mailIo?.disconnect()
-          this.pile()
-        }
-      },
-      { threshold: 0.45 },
+      (es) =>
+        es.forEach((e) => {
+          const k = e.target.getAttribute('data-lane') as Lane
+          if (!e.isIntersecting) this.resetLane(k)
+          else if (e.intersectionRatio >= 0.35 && !this.lane[k]) this.startLane(k)
+        }),
+      { threshold: [0, 0.35] },
     )
-    {
-      const n = one('[data-race]')
-      if (n) this.mailIo.observe(n)
-    }
+    all('[data-lane]').forEach((n) => this.mailIo?.observe(n))
     this.co = new IntersectionObserver(
       (es) => {
         if (es.some((e) => e.isIntersecting)) {
@@ -224,7 +228,7 @@ export class Home extends Component<object, State> {
   }
   override componentWillUnmount() {
     ;[this.wt, this.dt, this.mt].forEach(clearInterval)
-    clearTimeout(this.tt)
+    ;[this.tt, this.again.mail, this.again.link].forEach(clearTimeout)
     cancelAnimationFrame(this.raf)
     cancelAnimationFrame(this.tf)
     window.removeEventListener('scroll', this.track)
@@ -244,25 +248,46 @@ export class Home extends Component<object, State> {
     clearInterval(this.dt)
     this.setState((s) => ({ ...s, auto: false, tick: s.tick + 1, ...(typeof next === 'function' ? next(s) : next) }))
   }
-  pile() {
-    clearInterval(this.mt)
-    clearTimeout(this.tt)
-    if (this.mq && this.mq.matches) {
-      this.setState({ count: 28, tap: 14 })
-      return
-    }
-    this.setState({ count: 0, tap: 0 })
+  /* "Booked two ways": each card starts when the visitor reaches it, holds its ending for a moment and starts over.
+     It goes back to the beginning once it is off screen. Side by side, the two cards start over together. */
+  private lane = { mail: '', link: '' } as Record<Lane, '' | 'on' | 'done'>
+  startLane(k: Lane) {
+    this.resetLane(k)
+    this.lane[k] = 'on'
+    if (k === 'link') return this.tapNext(0)
     this.mt = setInterval(() => {
       const c = this.state.count + 1
       this.setState({ count: c })
-      if (c >= 28) clearInterval(this.mt)
+      if (c < MAIL.length) return
+      clearInterval(this.mt)
+      this.endLane('mail')
     }, 580)
-    this.tapNext(0)
+  }
+  resetLane(k: Lane) {
+    this.lane[k] = ''
+    clearTimeout(this.again[k])
+    if (k === 'mail') {
+      clearInterval(this.mt)
+      this.setState({ count: 0 })
+    } else {
+      clearTimeout(this.tt)
+      this.setState({ tap: 0 })
+      const cur = document.querySelector<HTMLElement>('[data-cur]')
+      if (cur) cur.style.opacity = '0'
+    }
+  }
+  endLane(k: Lane) {
+    this.lane[k] = 'done'
+    const [a, b] = [...document.querySelectorAll<HTMLElement>('[data-lane]')]
+    const together = !!a && !!b && a.offsetTop === b.offsetTop
+    if (together && LANES.some((l) => this.lane[l] === 'on')) return
+    this.again[k] = setTimeout(() => (together ? LANES : [k]).forEach((l) => this.startLane(l)), 4000)
   }
   tapNext(i: number) {
     const cur = document.querySelector<HTMLElement>('[data-cur]')
     if (i >= TAPS.length) {
       if (cur) cur.style.opacity = '0'
+      this.endLane('link')
       return
     }
     const [key, ms] = TAPS[i]
@@ -443,7 +468,6 @@ export class Home extends Component<object, State> {
         }),
       nextLabel: s.step === 4 ? 'Accept and pay deposit' : 'Send',
       mc: s.count,
-      replay: () => this.pile(),
       thread: MAIL.slice(0, s.count).map((t, i) => ({
         t,
         who: i % 2 ? 'You' : 'Client',
