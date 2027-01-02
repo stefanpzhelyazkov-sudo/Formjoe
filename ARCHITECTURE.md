@@ -151,6 +151,9 @@ Nothing in the catalog is a preset. F&B categories, setups, event types, extras 
 tenant data — created, renamed, reordered and deleted by the venue. Code never branches on a
 category's name or id; behaviour comes from `presentation` and explicit flags only.
 
+## Notifications (per venue)
+Each venue decides who gets which team email in Settings → Notifications, stored in `tenants.notifications` (`20261229000000_notifications.sql`). Kinds and rules live in `domain/notices.ts`: new request, client accepted or asked for changes, change request, function sheet, operations checklist. Each has on/off, "whoever handles the request" (`inquiries.assigned_to`), everyone on the team, chosen members and outside addresses. Empty settings start from the old `notify_emails` / `kitchen_emails` / `ops_emails` lists, and a request nobody handles yet goes to the whole team. `noticeTo()` in `workflows.ts` resolves the addresses. Client emails are sent as "{venue} via FormJoe" (`fromName`, the address stays `EMAIL_FROM`), replies go to the person handling the request. Team emails use FormJoe's look (`teamCard`, `formjoeLayout`) in the venue's language.
+
 ## Team: two access levels
 Everyone on a venue's team sees and works every request (inquiries RLS is `is_member`). Access is chosen per invite and changed by the account owner on the Team page (`staff/team/role`):
 - **Editor** (`manager`, and the owner): everything, including the setup (catalog, Setup assistant, Terms & rules, Settings, API) and inviting people.

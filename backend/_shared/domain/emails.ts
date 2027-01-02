@@ -111,26 +111,46 @@ export function confirmedClientEmail(catalog: Catalog, l: Locale, p: { who: Who;
   }
 }
 
-/** Staff notice: the client answered an offer. Venue's language. */
+/** Staff notice: the client answered an offer. FormJoe's team look, venue's language. */
 export function responseStaffEmail(catalog: Catalog, l: Locale, p: { who: Who; action: 'accept' | 'changes'; name?: string; note?: string; version: number; total: string; date?: string | null; adminUrl: string }): Email {
   const who = whoLabel(p.who)
   const accept = p.action === 'accept'
+  const when = p.date ? longDate(p.date, l) : ''
   return {
     subject: accept
       ? T({ en: `Accepted: ${who} · ${p.date ?? ''} · ${p.total}`, bg: `Приета: ${who} · ${p.date ?? ''} · ${p.total}` }, l)
       : T({ en: `Changes requested: ${who} · ${p.date ?? ''}`, bg: `Искани промени: ${who} · ${p.date ?? ''}` }, l),
-    html: layout({
-      catalog,
+    html: formjoeLayout({
       locale: l,
+      preheader: accept ? T({ en: `${p.name ?? who} accepted offer v${p.version}.`, bg: `${p.name ?? who} прие оферта v${p.version}.` }, l) : T({ en: `${who} asked for changes to offer v${p.version}.`, bg: `${who} иска промени по оферта v${p.version}.` }, l),
       heading: accept
-        ? T({ en: `${esc(p.name ?? who)} accepted offer v${p.version}`, bg: `${esc(p.name ?? who)} прие оферта v${p.version}` }, l)
-        : T({ en: `${esc(who)} asked for changes`, bg: `${esc(who)} иска промени` }, l),
-      body: `<p>${accept ? T({ en: `Total ${p.total}. Confirm the event in FormJoe when the deposit arrives; that sends the kitchen and operations sheets.`, bg: `Общо ${p.total}. Потвърдете събитието във FormJoe след депозита; това изпраща листовете за кухнята и операциите.` }, l) : T({ en: `On offer v${p.version}:`, bg: `По оферта v${p.version}:` }, l)}</p>
-${quote(p.note)}`,
-      cta: { label: T({ en: 'Open in FormJoe', bg: 'Отвори във FormJoe' }, l), url: p.adminUrl },
-      footer: 'FormJoe',
+        ? T({ en: `${esc(p.name ?? who)} accepted the offer.`, bg: `${esc(p.name ?? who)} прие офертата.` }, l)
+        : T({ en: `${esc(who)} asked for changes.`, bg: `${esc(who)} иска промени.` }, l),
+      body: `<p style="margin:0 0 12px">${[T({ en: `Offer v${p.version}`, bg: `Оферта v${p.version}` }, l), when, p.total].filter(Boolean).map(esc).join(' · ')}</p>
+${p.note ? `<p style="margin:0 0 12px;border-left:3px solid #2f6bff;padding:2px 0 2px 10px">${esc(p.note)}</p>` : ''}
+<p style="margin:0">${accept ? T({ en: 'Confirm the event once the deposit is in. That sends the function sheet and the operations checklist.', bg: 'Потвърдете събитието, когато депозитът пристигне. Това изпраща листа за кухнята и чеклиста за операциите.' }, l) : T({ en: 'Answer them or send a new version from the request.', bg: 'Отговорете или изпратете нова версия от запитването.' }, l)}</p>`,
+      cta: { label: T({ en: 'Open the request', bg: 'Отвори запитването' }, l), url: p.adminUrl },
+      footer: T({ en: 'You get this because of your Notifications settings in FormJoe.', bg: 'Получавате това заради настройките за известия във FormJoe.' }, l),
     }),
   }
+}
+
+/**
+ * A team notice card in FormJoe's look, placed above a document (offer, proposed offer)
+ * in the same email. A fragment, not a whole page.
+ */
+export function teamCard(l: Locale, o: { heading: string; lines: string[]; cta: { label: string; url: string } }): string {
+  const sans = "Manrope,'Segoe UI',Arial,sans-serif"
+  const serif = "'Literata',Georgia,'Times New Roman',serif"
+  return `<div style="background:#eef0f4;padding:20px 12px;font-family:${sans}"><div style="max-width:560px;margin:0 auto">
+<div style="padding:0 4px 12px"><span style="font-family:${serif};font-weight:600;font-size:20px;color:${INK}">form<i>joe</i></span><span style="display:inline-block;width:7px;height:7px;border-radius:50% 50% 50% 0;background:#2f6bff;margin-left:2px"></span></div>
+<div style="background:#ffffff;border:1px solid ${LINE};border-radius:14px;padding:22px 22px;font-size:15px;line-height:1.55;color:${INK}">
+<div style="font-family:${serif};font-weight:600;font-size:21px;line-height:1.25;margin:0 0 10px">${o.heading}</div>
+${o.lines.filter(Boolean).map((x) => `<p style="margin:0 0 8px">${x}</p>`).join('')}
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:14px 0 0"><tr><td style="background:#2f6bff;border:2px solid ${INK};border-radius:10px"><a href="${esc(o.cta.url)}" style="display:inline-block;padding:10px 18px;font-weight:700;font-size:14px;color:#ffffff;text-decoration:none">${o.cta.label}</a></td></tr></table>
+</div>
+<p style="margin:10px 4px 0;font-size:12px;color:${SOFT}">${T({ en: 'You get this because of your Notifications settings in FormJoe.', bg: 'Получавате това заради настройките за известия във FormJoe.' }, l)}</p>
+</div></div>`
 }
 
 /**

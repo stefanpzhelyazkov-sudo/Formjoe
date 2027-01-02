@@ -15,9 +15,10 @@ import { tx } from './domain/i18n.ts'
 import { priceSelection, type OfferLine, type Totals } from './domain/pricing.ts'
 import type { Catalog, Locale } from './domain/types.ts'
 import { sendMail } from './email.ts'
-import { acceptedClientEmail, confirmedClientEmail, linkEmail, responseStaffEmail } from './domain/emails.ts'
+import { acceptedClientEmail, confirmedClientEmail, linkEmail, longDate, responseStaffEmail, teamCard } from './domain/emails.ts'
 import { HttpError } from './http.ts'
 import { addMessages, appUrl, db, insertOffer, latestOffer, loadCatalog, saveFlow, tenantRow } from './store.ts'
+import { noticeRule, recipientsFor, type NoticeKind } from './domain/notices.ts'
 import { activity, upsertContact } from './crm-store.ts'
 import { canRespond } from './domain/crm.ts'
 import { diffLine, offerDiff, type DiffRow } from './domain/offer-diff.ts'
@@ -112,8 +113,42 @@ async function addToEvent(catalog: Catalog, child: Row, flow: FlowState, parentI
   return { inquiry: saved, offer: row }
 }
 
+// ── Who gets what (Settings → Notifications, per venue) ──
+
+async function teamEmails(tenantId: string): Promise<{ userId: string; email: string | null }[]> {
+  const { data } = await db().from('tenant_members').select('user_id').eq('tenant_id', tenantId)
+  return Promise.all((data ?? []).map(async (m: Row) => {
+    try {
+      const { data: u } = await db().auth.admin.getUserById(m.user_id)
+      return { userId: m.user_id as string, email: u?.user?.email ?? null }
+    } catch { return { userId: m.user_id as string, email: null } }
+  }))
+}
+
+/** The team addresses for one kind of email, as the venue set them up. */
+export async function noticeTo(tenantId: string, kind: NoticeKind, handlerId?: string | null): Promise<string[]> {
+  const t = await tenantRow(tenantId)
+  const rule = noticeRule(t.notifications, kind, { notify: t.notify_emails, kitchen: t.kitchen_emails, ops: t.ops_emails })
+  if (!rule.on) return []
+  const team = rule.everyone || rule.members.length || rule.handler ? await teamEmails(tenantId) : []
+  return recipientsFor(rule, team, handlerId)
+}
+
+/** Where a client's reply goes: the person handling the request, else the venue's request inbox. */
+async function clientReplyTo(tenantId: string, handlerId?: string | null): Promise<string | undefined> {
+  if (handlerId) {
+    try {
+      const { data } = await db().auth.admin.getUserById(handlerId)
+      if (data?.user?.email) return data.user.email
+    } catch { /* fall back */ }
+  }
+  return (await noticeTo(tenantId, 'new_request'))[0]
+}
+
+/** Shown as the sender of client emails: "Kitchen59 via FormJoe". */
+const viaFormJoe = (catalog: Catalog) => `${catalog.tenant.name} via FormJoe`
+
 export async function emailOffer(catalog: Catalog, inq: Row, offer: Row) {
-  const t = await tenantRow(inq.tenant_id)
   const ctx = docContext(catalog, inq, offer)
   const html = renderOffer(ctx)
   const l = ctx.locale
@@ -121,26 +156,36 @@ export async function emailOffer(catalog: Catalog, inq: Row, offer: Row) {
     to: [inq.email],
     subject: tx({ en: `Your event offer — ${catalog.tenant.name}`, bg: `Вашата оферта — ${catalog.tenant.name}` }, l),
     html,
-    replyTo: t.notify_emails?.[0],
+    fromName: viaFormJoe(catalog),
+    replyTo: await clientReplyTo(inq.tenant_id, inq.assigned_to),
     idempotencyKey: `offer:${offer.id}:client`,
   })
   const who = [inq.company, `${inq.first_name ?? ''} ${inq.last_name ?? ''}`.trim()].filter(Boolean).join(' · ')
+  const tl = catalog.tenant.defaultLocale
+  const total = `${(offer.totals.gross / 100).toFixed(2)} ${catalog.tenant.currency}`
+  const card = teamCard(tl, {
+    heading: offer.version > 1
+      ? tx({ en: `${esc(who)}: offer v${offer.version} sent`, bg: `${esc(who)}: изпратена оферта v${offer.version}` }, tl)
+      : tx({ en: `New request from ${esc(who)}`, bg: `Ново запитване от ${esc(who)}` }, tl),
+    lines: [[longDate(inq.event_date, tl), inq.guests ? tx({ en: `${inq.guests} guests`, bg: `${inq.guests} гости` }, tl) : ''].filter(Boolean).join(' · '), tx({ en: `Total <b>${esc(total)}</b>. The offer is below.`, bg: `Общо <b>${esc(total)}</b>. Офертата е по-долу.` }, tl)],
+    cta: { label: tx({ en: 'Open the request', bg: 'Отвори запитването' }, tl), url: appUrl(`/app/inquiries/${inq.id}`) },
+  })
   await sendMail({
-    to: t.notify_emails ?? [],
-    subject: `New offer: ${who} · ${inq.event_date} · ${inq.guests} pax · ${(offer.totals.gross / 100).toFixed(2)} ${catalog.tenant.currency}`,
-    html: renderOffer(docContext(catalog, inq, offer, catalog.tenant.defaultLocale)),
+    to: await noticeTo(inq.tenant_id, 'new_request', inq.assigned_to),
+    subject: `${offer.version > 1 ? `Offer v${offer.version}` : 'New request'}: ${who} · ${inq.event_date} · ${inq.guests} pax · ${total}`,
+    html: card + renderOffer(docContext(catalog, inq, offer, tl)),
+    fromName: 'FormJoe',
     replyTo: inq.email,
     idempotencyKey: `offer:${offer.id}:venue`,
   })
 }
 
 async function sendSheets(catalog: Catalog, inq: Row, offer: Row, update: boolean) {
-  const t = await tenantRow(inq.tenant_id)
   const ctx = docContext(catalog, inq, offer, catalog.tenant.defaultLocale)
   const prefix = update ? `UPDATED v${offer.version} · ` : ''
   const label = `${inq.company || `${inq.first_name ?? ''} ${inq.last_name ?? ''}`.trim()} · ${inq.event_date}`
-  await sendMail({ to: t.kitchen_emails ?? [], subject: `${prefix}Kitchen sheet: ${label}`, html: renderKitchenSheet(ctx), idempotencyKey: `sheet:${offer.id}:kitchen` })
-  await sendMail({ to: t.ops_emails ?? [], subject: `${prefix}Ops checklist: ${label}`, html: renderOpsSheet(ctx), idempotencyKey: `sheet:${offer.id}:ops` })
+  await sendMail({ to: await noticeTo(inq.tenant_id, 'function_sheet', inq.assigned_to), subject: `${prefix}Kitchen sheet: ${label}`, html: renderKitchenSheet(ctx), fromName: `${catalog.tenant.name} · FormJoe`, idempotencyKey: `sheet:${offer.id}:kitchen` })
+  await sendMail({ to: await noticeTo(inq.tenant_id, 'ops_sheet', inq.assigned_to), subject: `${prefix}Ops checklist: ${label}`, html: renderOpsSheet(ctx), fromName: `${catalog.tenant.name} · FormJoe`, idempotencyKey: `sheet:${offer.id}:ops` })
 }
 
 export async function setStatus(inquiryId: string, action: 'confirm' | 'decline' | 'payment_pending' | 'deposit_received' | 'final_paid' | 'reopen', opts: { lostReason?: string; by?: string } = {}) {
@@ -185,13 +230,13 @@ export async function setStatus(inquiryId: string, action: 'confirm' | 'decline'
   if (patch.status === 'confirmed' && offer) {
     await sendSheets(catalog, updated, offer, false)
     if (!updated.is_preview) {
-      const t = await tenantRow(inq.tenant_id)
       const l = (updated.locale as Locale) || catalog.tenant.defaultLocale
       const space = catalog.spaces.find((x) => x.id === (updated.flow as FlowState)?.selection?.spaceId)
       await sendMail({
         to: [updated.email],
         ...confirmedClientEmail(catalog, l, { who: { firstName: updated.first_name }, date: updated.event_date, startTime: updated.start_time, endTime: updated.end_time, guests: updated.guests, space: space ? tx(space.name, l) : undefined, offerUrl: appUrl(`/${catalog.tenant.slug}/o/${updated.token}`) }),
-        replyTo: t.notify_emails?.[0],
+        fromName: viaFormJoe(catalog),
+        replyTo: await clientReplyTo(inq.tenant_id, updated.assigned_to),
         idempotencyKey: `confirmed:${updated.id}:${offer.id}`,
       })
     }
@@ -236,14 +281,14 @@ export async function setEventFee(catalog: Catalog, inq: Row, feeId: string, on:
 }
 
 export async function sendClientLink(inq: Row, catalog: Catalog) {
-  const t = await tenantRow(inq.tenant_id)
   const url = appUrl(`/${catalog.tenant.slug}/i/${inq.token}`)
   const l = (inq.locale as Locale) || catalog.tenant.defaultLocale
   const mail = linkEmail(catalog, l, { who: { firstName: inq.first_name }, url, note: (inq.link_options as { note?: string } | null)?.note, expiresAt: inq.expires_at })
   await sendMail({
     to: [inq.email],
     ...mail,
-    replyTo: t.notify_emails?.[0],
+    fromName: viaFormJoe(catalog),
+    replyTo: await clientReplyTo(inq.tenant_id, inq.assigned_to),
     idempotencyKey: `link:${inq.id}:${Date.now() >> 16}`,
   })
   await activity({ tenantId: inq.tenant_id, inquiryId: inq.id, contactId: inq.contact_id, kind: 'link_sent', body: `Link emailed to ${inq.email}` })
@@ -277,13 +322,13 @@ export async function respondToOffer(catalog: Catalog, inq: Row, offer: Row, act
     body: action === 'accept' ? `${response.name} accepted offer v${offer.version}${response.note ? `: ${response.note}` : ''}` : `Changes requested on v${offer.version}: ${response.note}`,
   })
   if (!inq.is_preview) {
-    const t = await tenantRow(inq.tenant_id)
     const who = { firstName: inq.first_name, lastName: inq.last_name, company: inq.company }
     const total = `${(offer.totals.gross / 100).toFixed(2)} ${catalog.tenant.currency}`
     const staffMail = responseStaffEmail(catalog, catalog.tenant.defaultLocale, { who, action, name: response.name, note: response.note, version: offer.version, total, date: inq.event_date, adminUrl: appUrl(`/app/inquiries/${inq.id}`) })
     await sendMail({
-      to: t.notify_emails ?? [],
+      to: await noticeTo(inq.tenant_id, 'client_response', inq.assigned_to),
       ...staffMail,
+      fromName: 'FormJoe',
       replyTo: inq.email,
       idempotencyKey: `offer:${offer.id}:${action}`,
     })
@@ -292,7 +337,8 @@ export async function respondToOffer(catalog: Catalog, inq: Row, offer: Row, act
       await sendMail({
         to: [inq.email],
         ...acceptedClientEmail(catalog, l, { who, version: offer.version, total, date: inq.event_date, offerUrl: appUrl(`/${catalog.tenant.slug}/o/${inq.token}`) }),
-        replyTo: t.notify_emails?.[0],
+        fromName: viaFormJoe(catalog),
+        replyTo: await clientReplyTo(inq.tenant_id, inq.assigned_to),
         idempotencyKey: `offer:${offer.id}:accept:client`,
       })
     }
@@ -338,19 +384,24 @@ export async function requestChange(catalog: Catalog, inq: Row, offer: Row, p: {
     body: [`Change requested on v${offer.version}`, proposal ? `new total ${fmt(proposal.totals.gross)} (was ${fmt(offer.totals.gross)})` : '', note ? `"${note.slice(0, 300)}"` : '', ...summary.slice(0, 8)].filter(Boolean).join(' · '),
   })
   if (!inq.is_preview) {
-    const t = await tenantRow(inq.tenant_id)
     const who = [inq.company, `${inq.first_name ?? ''} ${inq.last_name ?? ''}`.trim()].filter(Boolean).join(' · ')
-    const header = `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5;padding:16px;border:2px solid #111;border-radius:12px;margin:0 0 20px">
-      <b>${esc(who)} asked for a change to offer v${offer.version}.</b>
-      ${note ? `<p style="margin:8px 0">“${esc(note)}”</p>` : ''}
-      ${summary.length ? `<ul style="margin:8px 0;padding-left:18px">${summary.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
-      ${proposal ? `<p style="margin:8px 0">Total: ${fmt(offer.totals.gross)} → <b>${fmt(proposal.totals.gross)}</b></p>` : ''}
-      <p style="margin:8px 0">Approve it as a new version, or answer the client: <a href="${appUrl(`/app/inquiries/${inq.id}`)}">open the request</a>.</p></div>`
+    const tl = catalog.tenant.defaultLocale
+    const header = teamCard(tl, {
+      heading: tx({ en: `${esc(who)} asked for a change`, bg: `${esc(who)} иска промяна` }, tl),
+      lines: [
+        tx({ en: `On offer v${offer.version}${inq.event_date ? ` for ${longDate(inq.event_date, tl)}` : ''}.`, bg: `По оферта v${offer.version}${inq.event_date ? ` за ${longDate(inq.event_date, tl)}` : '.'}` }, tl),
+        ...(note ? [`<span style="display:block;border-left:3px solid #2f6bff;padding:2px 0 2px 10px">${esc(note)}</span>`] : []),
+        ...(summary.length ? [`<span style="display:block">${summary.map((x) => esc(x)).join('<br>')}</span>`] : []),
+        ...(proposal ? [tx({ en: `Total ${esc(fmt(offer.totals.gross))} → <b>${esc(fmt(proposal.totals.gross))}</b>. The proposed offer is below.`, bg: `Общо ${esc(fmt(offer.totals.gross))} → <b>${esc(fmt(proposal.totals.gross))}</b>. Предложената оферта е по-долу.` }, tl)] : []),
+      ],
+      cta: { label: tx({ en: 'Review the change', bg: 'Прегледай промяната' }, tl), url: appUrl(`/app/inquiries/${inq.id}`) },
+    })
     const proposed = proposal ? renderOffer(docContext(catalog, proposedInquiry(inq, proposal.selection), { version: offer.version + 1, lines: proposal.lines, totals: proposal.totals }, catalog.tenant.defaultLocale)) : ''
     await sendMail({
-      to: t.notify_emails ?? [],
+      to: await noticeTo(inq.tenant_id, 'change_request', inq.assigned_to),
       subject: `Change requested: ${who} · v${offer.version}${proposal ? ` → ${fmt(proposal.totals.gross)}` : ''}`,
       html: header + proposed,
+      fromName: 'FormJoe',
       replyTo: inq.email,
       idempotencyKey: `offer:${offer.id}:change:${now}`,
     })
